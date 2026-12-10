@@ -63,7 +63,9 @@ pnpm infra:up       # Postgres + Redis
 pnpm dev            # frontend and backend together
 ```
 
-`pnpm dev:frontend` and `pnpm dev:backend` start one at a time. More in
+In VS Code, **Ctrl+Shift+B** runs the `dev` task instead, giving each server
+its own integrated terminal. `pnpm dev:frontend` and `pnpm dev:backend` start
+one at a time. More in
 [docs/development.md](docs/development.md).
 
 Never commit real keys or secrets.

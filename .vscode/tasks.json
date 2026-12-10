@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev",
+      "detail": "Backend and frontend dev servers, side by side in the terminal panel",
+      "dependsOn": ["dev: backend", "dev: frontend"],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "dev: backend",
+      "detail": "FastAPI on http://localhost:8000",
+      "type": "shell",
+      "command": "corepack pnpm dev:backend",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": {
+        "group": "dev",
+        "panel": "dedicated",
+        "reveal": "always",
+        "focus": false,
+        "clear": true,
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "dev: frontend",
+      "detail": "Next.js on http://localhost:3000",
+      "type": "shell",
+      "command": "corepack pnpm dev:frontend",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": {
+        "group": "dev",
+        "panel": "dedicated",
+        "reveal": "always",
+        "focus": false,
+        "clear": true,
+        "showReuseMessage": false
+      }
+    }
+  ]
+}

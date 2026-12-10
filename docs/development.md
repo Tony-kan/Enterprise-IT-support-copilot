@@ -57,11 +57,27 @@ provides shortcuts:
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Frontend and backend together, output prefixed per app |
+| `pnpm dev` | Outside VS Code: opens two GNOME Terminal windows, one per app. Inside VS Code's terminal, or without a graphical session: same as `dev:inline`. |
+| `pnpm dev:inline` | Both apps in the current terminal, output prefixed per app. One Ctrl+C stops both. |
 | `pnpm dev:frontend` | Next.js dev server on http://localhost:3000 |
 | `pnpm dev:backend` | FastAPI dev server on http://localhost:8000 (extra args go to uvicorn) |
 | `pnpm infra:up` | Start Postgres and Redis and wait until healthy |
 | `pnpm infra:down` | Stop them, keeping data |
+
+### In VS Code
+
+Run the **dev** task: **Ctrl+Shift+B** (it is the default build task), or
+*Terminal → Run Task… → dev*. Each server gets its own integrated terminal,
+split side by side in the panel. Stop one with the trash icon or Ctrl+C in its
+terminal. The task definitions are in `.vscode/tasks.json`; `dev: backend` and
+`dev: frontend` can also be run on their own.
+
+### In external windows
+
+In the two-window mode, Ctrl+C in a window stops that server; the window
+then stays open showing its last output until you press Enter. Set
+`DEV_TERMINAL=inline` to force the single-terminal mode, or
+`DEV_TERMINAL=windows` to open external windows from VS Code's terminal.
 
 The root `package.json` holds scripts only: no dependencies and no
 workspaces, so nothing needs installing at the root.
