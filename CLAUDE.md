@@ -13,7 +13,10 @@ is *planned*, not built.
 - `frontend/`: initialised (Next.js 16, pnpm). A placeholder page, the
   TanStack Query provider and a Zod-validated `NEXT_PUBLIC_API_BASE_URL`.
   See `frontend/README.md` for commands.
-- `backend/`: not yet initialised. Update this section as components land, and keep implemented and planned
+- `backend/`: initialised (FastAPI, Python 3.11+, pip + venv). `create_app()`
+  with settings-driven CORS and a `/api/v1/health` route only. SQLAlchemy,
+  Alembic, LangGraph and the provider SDKs are not installed yet. See
+  `backend/README.md` for commands. Update this section as components land, and keep implemented and planned
 features clearly separated in all documentation (overview §18.11).
 
 ## Non-negotiables carried from the overview
@@ -78,6 +81,10 @@ knowledge management screens, the admin dashboard, and user-facing auth and
 authorisation *states*. It enforces nothing: any gating it applies is UX only.
 
 ### Backend (`backend/`)
+
+Packaged with `pyproject.toml` and installed into `backend/.venv` with
+`pip install -e ".[dev]"`. Ruff, mypy (strict) and pytest must pass before a
+commit. Add a dependency with the first feature that needs it, not ahead of it.
 
 Python, FastAPI, Pydantic, SQLAlchemy 2.x, Alembic, LangChain, LangGraph,
 PostgreSQL + pgvector, Redis + Celery.

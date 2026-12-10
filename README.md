@@ -20,13 +20,13 @@ entirely fictional. The product itself is industry-agnostic.
 in the specification is planned, not built.
 
 - Frontend: initialised (Next.js, placeholder page only).
-- Backend: not yet initialised.
+- Backend: initialised (FastAPI, health check only).
 
 ## Repository layout
 
 ```text
 ├── frontend/          # Next.js application
-├── backend/           # FastAPI application (not yet initialised)
+├── backend/           # FastAPI application
 ├── docs/              # Technical docs, architecture decisions, diagrams
 ├── infrastructure/    # Docker, database and infrastructure configuration
 ├── scripts/           # Development and maintenance scripts
@@ -48,6 +48,7 @@ in the specification is planned, not built.
 Each application runs on its own. See its README for setup:
 
 - [frontend/README.md](frontend/README.md): Next.js, pnpm
+- [backend/README.md](backend/README.md): FastAPI, pip and a virtual environment
 
 Copy each `.env.example` to a local env file, and never commit real keys or
 secrets.
