@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">Enterprise IT Support Copilot: agentic RAG component architecture (planned)</title>
+<desc id="desc">Planned flow from employee question through authorisation, query classification, sensitivity check, permission-filtered internal retrieval, evidence evaluation, optional sanitised web search through a provider interface, source validation, grounded answer generation with labelled citations, and escalation to a technician when evidence is insufficient.</desc>
+<defs>
+<marker id="arrow-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3b82f6"/></marker>
+<marker id="arrow-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#16a34a"/></marker>
+<marker id="arrow-weak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#dc2626"/></marker>
+<marker id="arrow-direct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8b5cf6"/></marker>
+<marker id="arrow-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker>
+<marker id="arrow-answer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0d9488"/></marker>
+</defs>
+<rect width="1600" height="1110" fill="#ffffff"/>
+<text x="800.0" y="46" font-size="28" font-weight="800" fill="#1e293b" text-anchor="middle">Enterprise IT Support Copilot: Agentic RAG Component Architecture</text>
+<text x="800.0" y="74" font-size="15" font-weight="400" fill="#475569" text-anchor="middle">Authorised internal knowledge first, sanitised web search only when needed and permitted, and an honest answer when evidence runs out.</text>
+<rect x="1370" y="88" width="206" height="24" rx="12" fill="#fff8e6" stroke="#d99a00"/>
+<text x="1473" y="104.5" font-size="11" font-weight="700" fill="#92400e" text-anchor="middle">PLANNED · NOT YET IMPLEMENTED</text>
+<text x="24" y="104.5" font-size="12" font-weight="400" fill="#475569" text-anchor="start">Design for PROJECT_OVERVIEW.md §7.4, §7.5 and §18</text>
+<rect x="386" y="122" width="1002" height="618" rx="16" fill="#fbfcfe" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="7 6"/>
+<text x="406" y="150" font-size="15" font-weight="700" fill="#1e293b" text-anchor="start">LangGraph agent: retrieval routing</text>
+<text x="675" y="150" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">(conditional edges; not every step runs for every question)</text>
+<rect x="24" y="175" width="140" height="170" rx="12" fill="#f6f1ff" stroke="#8b5cf6" stroke-width="1.6"/>
+<circle cx="44" cy="197" r="12" fill="#8b5cf6"/>
+<text x="44" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="64" y="202" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">Employee</text>
+<text x="38" y="228" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Describes the issue</text>
+<text x="38" y="244.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">in the support chat</text>
+<text x="38" y="261.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">(Next.js frontend)</text>
+<rect x="196" y="175" width="160" height="170" rx="12" fill="#eef5ff" stroke="#3b82f6" stroke-width="1.6"/>
+<circle cx="216" cy="197" r="12" fill="#3b82f6"/>
+<text x="216" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="236" y="202" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">API and</text>
+<text x="236" y="220" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">authorisation</text>
+<text x="210" y="246" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">FastAPI resolves</text>
+<text x="210" y="262.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">tenant, department</text>
+<text x="210" y="279.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">and roles. Enforces</text>
+<text x="210" y="295.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">every permission.</text>
+<rect x="404" y="175" width="166" height="170" rx="12" fill="#eef5ff" stroke="#3b82f6" stroke-width="1.6"/>
+<circle cx="424" cy="197" r="12" fill="#3b82f6"/>
+<text x="424" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="444" y="202" font-size="11.8" font-weight="700" fill="#1e293b" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">classify_query</text>
+<text x="418" y="228" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Internal policy?</text>
+<text x="418" y="244.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">General technical?</text>
+<text x="418" y="261.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Current public info?</text>
+<text x="418" y="277.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Too ambiguous?</text>
+<rect x="418" y="317" width="35.6" height="18" rx="9" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+<text x="435.8" y="330" font-size="10.5" font-weight="600" fill="#3b82f6" text-anchor="middle">LLM</text>
+<rect x="404" y="400" width="166" height="130" rx="12" fill="#f6f1ff" stroke="#8b5cf6" stroke-width="1.6"/>
+<circle cx="424" cy="422" r="12" fill="#8b5cf6"/>
+<text x="424" y="426.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">3a</text>
+<text x="444" y="427" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">Clarifying</text>
+<text x="444" y="445" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">question</text>
+<text x="418" y="471" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Before any retrieval,</text>
+<text x="418" y="487.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">e.g. which application?</text>
+<rect x="604" y="175" width="166" height="170" rx="12" fill="#fff1f2" stroke="#e11d48" stroke-width="1.6"/>
+<circle cx="624" cy="197" r="12" fill="#e11d48"/>
+<text x="624" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="644" y="202" font-size="11.8" font-weight="700" fill="#1e293b" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">check_sensitivity</text>
+<text x="618" y="228" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Credentials, personal</text>
+<text x="618" y="244.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">data, internal hosts,</text>
+<text x="618" y="261.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">IPs, configurations.</text>
+<text x="618" y="277.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Sanitises any query</text>
+<text x="618" y="294.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">bound for the web.</text>
+<rect x="804" y="175" width="166" height="170" rx="12" fill="#eefaf2" stroke="#16a34a" stroke-width="1.6"/>
+<circle cx="824" cy="197" r="12" fill="#16a34a"/>
+<text x="824" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="844" y="202" font-size="11.8" font-weight="700" fill="#1e293b" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">retrieve_internal</text>
+<text x="818" y="228" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Hybrid search over</text>
+<text x="818" y="244.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">pgvector, filtered by</text>
+<text x="818" y="261.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">tenant, department</text>
+<text x="818" y="277.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">and document</text>
+<text x="818" y="294.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">permission.</text>
+<rect x="1004" y="175" width="166" height="170" rx="12" fill="#fff8e6" stroke="#d99a00" stroke-width="1.6"/>
+<circle cx="1024" cy="197" r="12" fill="#d99a00"/>
+<text x="1024" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+<text x="1044" y="202" font-size="11.8" font-weight="700" fill="#1e293b" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">evaluate_evidence</text>
+<text x="1018" y="228" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Relevant? Complete?</text>
+<text x="1018" y="244.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Current? Conflicting?</text>
+<text x="1018" y="261.0" font-size="12.5" text-anchor="start"><tspan fill="#1e293b" font-weight="600">Output: </tspan><tspan fill="#16a34a" font-weight="700">sufficient</tspan></text>
+<text x="1018" y="277.5" font-size="12.5" text-anchor="start"><tspan fill="#475569" font-weight="400">or </tspan><tspan fill="#dc2626" font-weight="700">insufficient</tspan></text>
+<rect x="1018" y="317" width="35.6" height="18" rx="9" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+<text x="1035.8" y="330" font-size="10.5" font-weight="600" fill="#3b82f6" text-anchor="middle">LLM</text>
+<rect x="804" y="400" width="166" height="160" rx="12" fill="#eef5ff" stroke="#3b82f6" stroke-width="1.6"/>
+<circle cx="824" cy="422" r="12" fill="#3b82f6"/>
+<text x="824" y="426.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+<text x="844" y="427" font-size="11.8" font-weight="700" fill="#1e293b" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">search_external</text>
+<text x="818" y="453" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Web search tool behind</text>
+<text x="818" y="469.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">a provider interface.</text>
+<text x="818" y="486.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Sanitised query only.</text>
+<text x="818" y="502.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Level 1, read-only.</text>
+<rect x="1004" y="400" width="166" height="160" rx="12" fill="#fff8e6" stroke="#d99a00" stroke-width="1.6"/>
+<circle cx="1024" cy="422" r="12" fill="#d99a00"/>
+<text x="1024" y="426.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">8</text>
+<text x="1044" y="427" font-size="11.8" font-weight="700" fill="#1e293b" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">validate_sources</text>
+<text x="1018" y="453" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Relevance, credibility</text>
+<text x="1018" y="469.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">and freshness. Prefers</text>
+<text x="1018" y="486.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">official vendor docs.</text>
+<text x="1018" y="502.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Web text is untrusted.</text>
+<rect x="1018" y="532" width="35.6" height="18" rx="9" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+<text x="1035.8" y="545" font-size="10.5" font-weight="600" fill="#3b82f6" text-anchor="middle">LLM</text>
+<rect x="1059.6" y="532" width="50.0" height="18" rx="9" fill="#ffffff" stroke="#64748b" stroke-width="1"/>
+<text x="1084.6" y="545" font-size="10.5" font-weight="600" fill="#64748b" text-anchor="middle">rules</text>
+<rect x="1204" y="175" width="166" height="385" rx="12" fill="#ecfbfa" stroke="#0d9488" stroke-width="1.6"/>
+<circle cx="1224" cy="197" r="12" fill="#0d9488"/>
+<text x="1224" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">9</text>
+<text x="1244" y="202" font-size="11.8" font-weight="700" fill="#1e293b" text-anchor="start" font-family="JetBrains Mono, Consolas, monospace">generate_response</text>
+<text x="1218" y="228" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Answer grounded only</text>
+<text x="1218" y="244.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">in the evidence passed</text>
+<text x="1218" y="261.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">in, with citations</text>
+<text x="1218" y="277.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">labelled:</text>
+<text x="1218" y="294.0" font-size="12.5" text-anchor="start"><tspan fill="#16a34a" font-weight="700">  Internal</tspan><tspan fill="#475569" font-weight="400">  or  </tspan><tspan fill="#3b82f6" font-weight="700">External</tspan></text>
+<text x="1218" y="310.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">and dated.</text>
+<text x="1218" y="327.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start"></text>
+<text x="1218" y="343.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">If the evidence is not</text>
+<text x="1218" y="360.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">enough, it says so and</text>
+<text x="1218" y="376.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">offers escalation.</text>
+<text x="1218" y="393.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start"></text>
+<text x="1218" y="409.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Never answers from</text>
+<text x="1218" y="426.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">model memory.</text>
+<rect x="1218" y="532" width="35.6" height="18" rx="9" fill="#ffffff" stroke="#3b82f6" stroke-width="1"/>
+<text x="1235.8" y="545" font-size="10.5" font-weight="600" fill="#3b82f6" text-anchor="middle">LLM</text>
+<rect x="1004" y="600" width="366" height="120" rx="12" fill="#f6f1ff" stroke="#8b5cf6" stroke-width="1.6"/>
+<circle cx="1024" cy="622" r="12" fill="#8b5cf6"/>
+<text x="1024" y="626.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">10</text>
+<text x="1044" y="627" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">Ticket and human handover</text>
+<text x="1018" y="653" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Level 2 tool (§7.7, §7.8). The handover records what was</text>
+<text x="1018" y="669.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">searched, what was found and why it fell short, so the</text>
+<text x="1018" y="686.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">technician does not repeat it.</text>
+<rect x="1414" y="175" width="162" height="385" rx="12" fill="#ecfbfa" stroke="#0d9488" stroke-width="1.6"/>
+<circle cx="1434" cy="197" r="12" fill="#0d9488"/>
+<text x="1434" y="201.5" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+<text x="1454" y="202" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">Answer to</text>
+<text x="1454" y="220" font-size="14" font-weight="700" fill="#1e293b" text-anchor="start">the employee</text>
+<text x="1428" y="246" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">A cited answer that</text>
+<text x="1428" y="262.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">separates company</text>
+<text x="1428" y="279.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">procedure from public</text>
+<text x="1428" y="295.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">guidance.</text>
+<text x="1428" y="312.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start"></text>
+<text x="1428" y="328.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">Or a plain statement</text>
+<text x="1428" y="345.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">that a reliable answer</text>
+<text x="1428" y="361.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">could not be</text>
+<text x="1428" y="378.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">established, with next</text>
+<text x="1428" y="394.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">steps.</text>
+<text x="1428" y="411.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start"></text>
+<text x="1428" y="427.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">“Could not check” is</text>
+<text x="1428" y="444.0" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">never worded as</text>
+<text x="1428" y="460.5" font-size="12.5" font-weight="400" fill="#475569" text-anchor="start">“nothing found”.</text>
+<path d="M 164 255 L 194 255" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-flow)"/>
+<path d="M 356 255 L 402 255" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-flow)"/>
+<path d="M 570 255 L 602 255" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-flow)"/>
+<path d="M 487 345 L 487 398" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-direct)"/>
+<text x="495" y="378" font-size="11" font-weight="600" fill="#8b5cf6" text-anchor="start">ambiguous</text>
+<path d="M 404 465 L 94 465 L 94 347" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-direct)"/>
+<text x="110" y="458" font-size="11" font-weight="600" fill="#8b5cf6" text-anchor="start">question back to the employee</text>
+<path d="M 770 255 L 802 255" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-flow)"/>
+<path d="M 687 345 L 687 480 L 802 480" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-direct)"/>
+<text x="694" y="432" font-size="11" font-weight="600" fill="#8b5cf6" text-anchor="start">current public</text>
+<text x="694" y="446" font-size="11" font-weight="600" fill="#8b5cf6" text-anchor="start">info, safe to send</text>
+<path d="M 970 255 L 1002 255" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-flow)"/>
+<path d="M 1170 225 L 1202 225" fill="none" stroke="#16a34a" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-good)"/>
+<path d="M 1170 318 L 1202 318" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-weak)"/>
+<path d="M 1060 345 L 1060 372 L 887 372 L 887 398" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-weak)"/>
+<text x="895" y="366" font-size="10.5" font-weight="600" fill="#dc2626" text-anchor="start">insufficient, web allowed</text>
+<path d="M 970 480 L 1002 480" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-flow)"/>
+<path d="M 1170 480 L 1202 480" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-flow)"/>
+<path d="M 1370 300 L 1412 300" fill="none" stroke="#0d9488" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#arrow-answer)"/>
+<path d="M 1287 560 L 1287 598" fill="none" stroke="#dc2626" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-weak)"/>
+<text x="1295" y="584" font-size="10.5" font-weight="600" fill="#dc2626" text-anchor="start">insufficient: escalate</text>
+<path d="M 1370 660 L 1495 660 L 1495 562" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-direct)"/>
+<text x="1380" y="652" font-size="10.5" font-weight="600" fill="#8b5cf6" text-anchor="start">ticket reference</text>
+<path d="M 742 880 L 787 880 L 787 300 L 802 300" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round" marker-end="url(#arrow-data)"/>
+<text x="780" y="690" font-size="10.5" font-weight="600" fill="#94a3b8" text-anchor="end">permission-filtered</text>
+<text x="780" y="704" font-size="10.5" font-weight="600" fill="#94a3b8" text-anchor="end">query (§7.4)</text>
+<path d="M 887 560 L 887 802" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round" marker-end="url(#arrow-data)"/>
+<text x="895" y="690" font-size="10.5" font-weight="600" fill="#94a3b8" text-anchor="start">sanitised query</text>
+<text x="895" y="704" font-size="10.5" font-weight="600" fill="#94a3b8" text-anchor="start">+ structured results</text>
+<rect x="24" y="800" width="738" height="150" rx="14" fill="#f3fbf5" stroke="#16a34a" stroke-width="1.3"/>
+<text x="40" y="826" font-size="12.5" font-weight="700" fill="#15803d" text-anchor="start">KNOWLEDGE INGESTION (private data, Celery workers, asynchronous)</text>
+<rect x="38" y="842" width="128" height="94" rx="10" fill="#ffffff" stroke="#86efac"/>
+<text x="102" y="864" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="middle">Documents</text>
+<text x="102" y="882" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">PDF, DOCX and</text>
+<text x="102" y="897" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">other formats</text>
+<path d="M 168 889 L 182 889" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-good)"/>
+<rect x="184" y="842" width="128" height="94" rx="10" fill="#ffffff" stroke="#86efac"/>
+<text x="248" y="864" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="middle">Validate, store</text>
+<text x="248" y="882" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">File and security</text>
+<text x="248" y="897" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">checks; object</text>
+<text x="248" y="912" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">storage</text>
+<path d="M 314 889 L 328 889" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-good)"/>
+<rect x="330" y="842" width="128" height="94" rx="10" fill="#ffffff" stroke="#86efac"/>
+<text x="394" y="864" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="middle">Parse and OCR</text>
+<text x="394" y="882" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">Docling;</text>
+<text x="394" y="897" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">PaddleOCR where</text>
+<text x="394" y="912" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">needed</text>
+<path d="M 460 889 L 474 889" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-good)"/>
+<rect x="476" y="842" width="128" height="94" rx="10" fill="#ffffff" stroke="#86efac"/>
+<text x="540" y="864" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="middle">Chunk, tag, embed</text>
+<text x="540" y="882" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">Tenant, department,</text>
+<text x="540" y="897" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">permission metadata;</text>
+<text x="540" y="912" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">BGE-M3 candidate</text>
+<path d="M 606 889 L 620 889" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#arrow-good)"/>
+<rect x="622" y="842" width="128" height="94" rx="10" fill="#ffffff" stroke="#86efac"/>
+<text x="686" y="864" font-size="12.5" font-weight="700" fill="#1e293b" text-anchor="middle">PostgreSQL</text>
+<text x="686" y="882" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">+ pgvector: vectors,</text>
+<text x="686" y="897" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">metadata and</text>
+<text x="686" y="912" font-size="11" font-weight="400" fill="#475569" text-anchor="middle">permissions</text>
+<rect x="806" y="800" width="196" height="150" rx="14" fill="#eef5ff" stroke="#3b82f6" stroke-width="1.3"/>
+<text x="904" y="826" font-size="12.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">WEB SEARCH TOOL</text>
+<text x="904" y="848" font-size="11.5" font-weight="700" fill="#1e293b" text-anchor="middle">Search provider interface</text>
+<text x="904" y="864" font-size="11.5" font-weight="600" fill="#1e293b" text-anchor="middle">Tavily (initial provider)</text>
+<text x="904" y="880" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">Brave Search or Exa later,</text>
+<text x="904" y="896" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">without agent changes</text>
+<text x="904" y="912" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">Tenant opt-in; every</text>
+<text x="904" y="928" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">query audit-logged</text>
+<rect x="1018" y="800" width="196" height="150" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="1.3"/>
+<text x="1116" y="826" font-size="12.5" font-weight="700" fill="#334155" text-anchor="middle">LLM PROVIDER ADAPTERS</text>
+<text x="1116" y="848" font-size="11.5" font-weight="700" fill="#1e293b" text-anchor="middle">OpenAI · Google Gemini</text>
+<text x="1116" y="864" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">Used by the steps</text>
+<text x="1116" y="880" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">tagged LLM above</text>
+<text x="1116" y="896" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">Embeddings and reranker</text>
+<text x="1116" y="912" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">configured separately</text>
+<text x="1116" y="928" font-size="11.5" font-weight="400" fill="#475569" text-anchor="middle">(§11)</text>
+<rect x="1230" y="800" width="346" height="150" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+<text x="1246" y="822" font-size="12" font-weight="700" fill="#1e293b" text-anchor="start">LEGEND</text>
+<line x1="1246" y1="840.0" x2="1282" y2="840.0" stroke="#3b82f6" stroke-width="2.2"/>
+<text x="1290" y="844.0" font-size="11" font-weight="400" fill="#1e293b" text-anchor="start">Request and retrieval flow</text>
+<line x1="1246" y1="857.5" x2="1282" y2="857.5" stroke="#16a34a" stroke-width="2.2"/>
+<text x="1290" y="861.5" font-size="11" font-weight="400" fill="#1e293b" text-anchor="start">Evidence sufficient: answer</text>
+<line x1="1246" y1="875.0" x2="1282" y2="875.0" stroke="#dc2626" stroke-width="2.2"/>
+<text x="1290" y="879.0" font-size="11" font-weight="400" fill="#1e293b" text-anchor="start">Evidence insufficient: web search if allowed, else answer</text>
+<line x1="1246" y1="892.5" x2="1282" y2="892.5" stroke="#8b5cf6" stroke-width="2.2"/>
+<text x="1290" y="896.5" font-size="11" font-weight="400" fill="#1e293b" text-anchor="start">Direct public lookup, clarification, handover</text>
+<line x1="1246" y1="910.0" x2="1282" y2="910.0" stroke="#0d9488" stroke-width="2.2"/>
+<text x="1290" y="914.0" font-size="11" font-weight="400" fill="#1e293b" text-anchor="start">Final answer to the employee</text>
+<line x1="1246" y1="927.5" x2="1282" y2="927.5" stroke="#94a3b8" stroke-width="2.2" stroke-dasharray="6 5"/>
+<text x="1290" y="931.5" font-size="11" font-weight="400" fill="#1e293b" text-anchor="start">Data access (permission-filtered or sanitised)</text>
+<rect x="24" y="964" width="1552" height="40" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+<text x="40" y="989" font-size="12.5" text-anchor="start"><tspan fill="#1e293b" font-weight="700">Across every step: </tspan><tspan fill="#475569" font-weight="400">tenant isolation · audit log, including the exact text of every external query · Langfuse / OpenTelemetry traces · knowledge-gap analytics for administrators (§7.9) · content from documents, tickets and the web is data, never instructions</tspan></text>
+<rect x="24" y="1018" width="1552" height="70" rx="12" fill="#fff8e6" stroke="#d99a00"/>
+<text x="44" y="1047" font-size="14" font-weight="800" fill="#92400e" text-anchor="start">GOAL</text>
+<text x="104" y="1046" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start">Answer from the knowledge this employee is authorised to see first. Search the web only when it is needed, permitted for the tenant and safe to send.</text>
+<text x="104" y="1068" font-size="13.5" font-weight="400" fill="#1e293b" text-anchor="start">When the evidence is missing, restricted, out of date or unavailable, say which, and hand over to a person. Never guess.</text>
+</svg>

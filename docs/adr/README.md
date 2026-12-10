@@ -15,3 +15,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0004](0004-pnpm-for-the-frontend.md) | pnpm for the frontend | Accepted |
 | [0005](0005-backend-packaging-with-pip.md) | Backend packaged with pyproject.toml and pip | Accepted |
 | [0006](0006-add-dependencies-with-the-feature-that-needs-them.md) | Add dependencies with the feature that needs them | Accepted |
+| [0007](0007-external-web-search-behind-a-provider-interface.md) | External web search behind a provider interface, Tavily first | Accepted |

@@ -8,7 +8,7 @@ is built.
 | Document | Contents |
 |---|---|
 | [development.md](development.md) | Local setup, running both applications, checks, CI |
-| [architecture/overview.md](architecture/overview.md) | What exists today and the target architecture |
+| [architecture/overview.md](architecture/overview.md) | What exists today, the target architecture and the retrieval-routing diagram |
 | [api/README.md](api/README.md) | HTTP API conventions and the current endpoint list |
 | [adr/](adr/README.md) | Architecture decision records |
 

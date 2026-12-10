@@ -24,7 +24,7 @@ is *planned*, not built.
 - `docs/`: development guide, architecture overview, API conventions, ADRs.
 
 Update this section as components land, and keep implemented and planned
-features clearly separated in all documentation (overview §18.11).
+features clearly separated in all documentation (overview §19.11).
 
 ## Non-negotiables carried from the overview
 
@@ -43,6 +43,14 @@ These hold for every change, whatever else this file comes to say:
   access control or execution boundaries.
 - **No secret handling by the agent:** it must never request passwords, expose
   authentication secrets or bypass MFA (§3.1).
+- **External web search is optional and subordinate** (§18): internal,
+  authorised knowledge comes first; web search runs only when it is needed,
+  enabled for the tenant and the query has passed the sensitivity check. Never
+  send internal document text, credentials, personal data or internal
+  infrastructure details to a search provider. Web content is untrusted data.
+- **Name the evidence state** (§18.7): missing, restricted, out-of-date and
+  unavailable knowledge are reported as such. A restricted document reads
+  exactly like no document, and nothing is answered from model memory.
 - **Provider-agnostic LLM layer:** OpenAI and Gemini behind adapters; embeddings
   and reranking configured independently of the chat model (§11). Do not
   assume providers share tool-calling or structured-output behaviour.
@@ -50,7 +58,7 @@ These hold for every change, whatever else this file comes to say:
   concepts (POS, warehouse scanners) are tenant configuration or seed data,
   never hardcoded in the core (§3.7, §13).
 - **No invented facts:** never claim customer deployments, integrations,
-  benchmark results or capabilities that do not exist (§18.12).
+  benchmark results or capabilities that do not exist (§19.12).
 
 ## Repository layout
 
@@ -140,6 +148,11 @@ PostgreSQL with pgvector, Redis, Celery and MinIO; LangGraph for the agent;
 Langfuse and OpenTelemetry for observability; Keycloak for OIDC. Justify each
 dependency against a real requirement before adding it, and record the
 decision here once it is made.
+
+Optional external web search (§18) goes through a backend search-provider
+interface with Tavily as the first implementation
+([ADR 0007](docs/adr/0007-external-web-search-behind-a-provider-interface.md)).
+It is built after permission-aware RAG and the agent, not before.
 
 ## To be filled in as the project takes shape
 

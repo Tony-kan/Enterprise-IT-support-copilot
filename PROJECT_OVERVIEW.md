@@ -7,7 +7,7 @@
 **Initial reference customer:** Chuma Retail & Distribution Group (CRDG)  
 **Customer status:** Fictional reference organization
 
-**Contents:** [1. Problem Statement](#1-problem-statement) · [2. Proposed Solution](#2-proposed-solution) · [3. Problems the System Must Address](#3-problems-the-system-must-address) · [4. Internal IT Knowledge Sources](#4-internal-it-knowledge-sources) · [5. Primary Users and System Actors](#5-primary-users-and-system-actors) · [6. Fictional Reference Customer](#6-fictional-reference-customer) · [7. Core Functional Modules](#7-core-functional-modules) · [8. Example End-to-End Workflows](#8-example-end-to-end-workflows) · [9. Agent Execution Permissions](#9-agent-execution-permissions) · [10. Security and Governance](#10-security-and-governance) · [11. LLM Provider Strategy](#11-llm-provider-strategy) · [12. Proposed Technical Architecture](#12-proposed-technical-architecture) · [13. Multi-Tenant and Industry-Agnostic Architecture](#13-multi-tenant-and-industry-agnostic-architecture) · [14. Non-Functional Requirements](#14-non-functional-requirements) · [15. AI Evaluation and Quality Assurance](#15-ai-evaluation-and-quality-assurance) · [16. Initial MVP Scope](#16-initial-mvp-scope) · [17. Expected Product Outcome](#17-expected-product-outcome) · [18. Instructions to Claude Code](#18-instructions-to-claude-code)
+**Contents:** [1. Problem Statement](#1-problem-statement) · [2. Proposed Solution](#2-proposed-solution) · [3. Problems the System Must Address](#3-problems-the-system-must-address) · [4. Internal IT Knowledge Sources](#4-internal-it-knowledge-sources) · [5. Primary Users and System Actors](#5-primary-users-and-system-actors) · [6. Fictional Reference Customer](#6-fictional-reference-customer) · [7. Core Functional Modules](#7-core-functional-modules) · [8. Example End-to-End Workflows](#8-example-end-to-end-workflows) · [9. Agent Execution Permissions](#9-agent-execution-permissions) · [10. Security and Governance](#10-security-and-governance) · [11. LLM Provider Strategy](#11-llm-provider-strategy) · [12. Proposed Technical Architecture](#12-proposed-technical-architecture) · [13. Multi-Tenant and Industry-Agnostic Architecture](#13-multi-tenant-and-industry-agnostic-architecture) · [14. Non-Functional Requirements](#14-non-functional-requirements) · [15. AI Evaluation and Quality Assurance](#15-ai-evaluation-and-quality-assurance) · [16. Initial MVP Scope](#16-initial-mvp-scope) · [17. Expected Product Outcome](#17-expected-product-outcome) · [18. External Web Search and Knowledge Retrieval](#18-external-web-search-and-knowledge-retrieval) · [19. Instructions to Claude Code](#19-instructions-to-claude-code)
 
 ---
 
@@ -623,6 +623,8 @@ Support:
 
 The system must enforce access permissions before restricted content reaches the LLM.
 
+Optional external web search supplements internal retrieval as a second tier; see [§18](#18-external-web-search-and-knowledge-retrieval).
+
 ## 7.5 Agentic IT Support
 
 Use LangGraph to orchestrate multi-step workflows.
@@ -841,6 +843,8 @@ Instructions embedded in retrieved documents must never override system policies
 
 Authorization must be enforced by application logic, not delegated to the LLM.
 
+External web content is untrusted in the same way, and queries sent to external search providers are sanitized and audit-logged ([§18.4](#184-security-and-data-protection)).
+
 ---
 
 # 11. LLM Provider Strategy
@@ -896,7 +900,7 @@ The following stack is the initial technical direction. Inspect the existing rep
 | Frontend | Next.js · React · Strict TypeScript · Tailwind CSS · shadcn/ui · TanStack Query · Zod |
 | Backend | Python · FastAPI · Pydantic · SQLAlchemy 2.x · Alembic |
 | Data and Infrastructure | PostgreSQL · pgvector · Redis · Celery · MinIO or compatible object storage · Docker Compose |
-| AI and RAG | LangChain · LangGraph · OpenAI and Google Gemini integrations · BGE-M3 or an evaluated embedding alternative · BGE reranker or an evaluated alternative · Hybrid retrieval · Langfuse |
+| AI and RAG | LangChain · LangGraph · OpenAI and Google Gemini integrations · BGE-M3 or an evaluated embedding alternative · BGE reranker or an evaluated alternative · Hybrid retrieval · Langfuse · Tavily web search behind a provider abstraction (optional, §18) |
 | Document Processing | Docling · PaddleOCR where required |
 | Security and Observability | Keycloak / OIDC · OpenTelemetry · Structured logging · Audit trails |
 | Testing | pytest · Vitest · Playwright |
@@ -968,6 +972,7 @@ The system must be evaluated on actual support task performance, not merely whet
 | Retrieval evaluation | Recall@K · Precision@K · Mean Reciprocal Rank (MRR) · Normalized Discounted Cumulative Gain (NDCG) |
 | Generation evaluation | Faithfulness · Answer relevance · Context relevance · Citation correctness · Groundedness · Hallucination rate |
 | Agent evaluation | Task completion rate · Tool selection accuracy · Tool execution success rate · Correct escalation rate · Workflow completion rate · Recovery from tool failures |
+| Retrieval routing evaluation (§18) | External search precision (searched only when needed) · External search recall (searched when needed) · Sensitive-query leakage to external providers (target: none) · Correct abstention when evidence is insufficient · Out-of-date source detection |
 | Security evaluation | Cross-tenant data isolation · Department permission enforcement · Unauthorized retrieval prevention · Prompt injection resistance · Tool authorization enforcement · Audit completeness |
 
 Maintain a representative evaluation dataset containing support questions, relevant documents, expected answers, and expected escalation decisions.
@@ -1020,7 +1025,372 @@ The product is intended to augment IT support personnel, not eliminate the need 
 
 ---
 
-# 18. Instructions to Claude Code
+# 18. External Web Search and Knowledge Retrieval
+
+> **Status:** planned, optional. This capability depends on permission-aware RAG, the LangGraph agent and source-grounded responses (§16 items 4, 6 and 7), so it is built after them. [§18.7](#187-missing-insufficient-and-out-of-date-knowledge) and the additional safeguards in [§18.4](#184-security-and-data-protection) extend the original feature brief.
+
+![Agentic RAG component architecture (planned)](docs/architecture/agentic-rag-architecture.svg)
+
+Extend the Enterprise IT Support Copilot with an optional external web search capability to complement its internal Retrieval-Augmented Generation (RAG) system.
+
+The copilot must prioritize authorized enterprise knowledge sources, but it should also be capable of retrieving publicly available technical information when internal documentation is insufficient or when a query explicitly requires current external information.
+
+The objective is to provide more comprehensive, up-to-date technical assistance without compromising enterprise data confidentiality, access controls, or organizational policies.
+
+**Core architectural principle:** The Enterprise IT Support Copilot prioritizes authorized internal knowledge sources and selectively accesses public web resources when additional external information is required. External retrieval must never expose confidential enterprise information or override internal organizational policies.
+
+| § | Topic |
+|---|---|
+| [18.1](#181-retrieval-strategy) | Retrieval Strategy: two tiers, internal first |
+| [18.2](#182-external-search-provider) | External Search Provider: Tavily behind a provider abstraction |
+| [18.3](#183-intelligent-retrieval-routing) | Intelligent Retrieval Routing: the LangGraph nodes and routes |
+| [18.4](#184-security-and-data-protection) | Security and Data Protection |
+| [18.5](#185-response-and-source-attribution) | Response and Source Attribution |
+| [18.6](#186-example-scenarios) | Example Scenarios |
+| [18.7](#187-missing-insufficient-and-out-of-date-knowledge) | Missing, Insufficient and Out-of-Date Knowledge |
+| [18.8](#188-proposed-backend-structure) | Proposed Backend Structure |
+| [18.9](#189-configuration) | Configuration |
+| [18.10](#1810-testing-and-evaluation) | Testing and Evaluation |
+| [18.11](#1811-architectural-principles) | Architectural Principles |
+
+## 18.1 Retrieval Strategy
+
+Implement a two-tier knowledge retrieval architecture:
+
+| Tier | Source | Role |
+|---|---|---|
+| **Tier 1** | Internal enterprise knowledge (RAG, §7.4) | The primary and authoritative source for company-specific information |
+| **Tier 2** | External web search | Selective retrieval of publicly available information when internal knowledge is insufficient |
+
+### Tier 1: Internal Enterprise Knowledge Retrieval
+
+The internal knowledge base remains the primary and authoritative source for company-specific information.
+
+<details>
+<summary>It includes (8 items)</summary>
+
+It includes:
+
+- IT policies and procedures.
+- Employee IT support documentation.
+- VPN and network configuration guides.
+- Password and MFA policies.
+- Software installation and troubleshooting guides.
+- Hardware and device support documentation.
+- Internal infrastructure and system documentation.
+- Access management procedures.
+
+</details>
+
+Use the RAG pipeline described in §7.4 to retrieve relevant information from authorized internal documents.
+
+### Tier 2: External Web Search
+
+When internal knowledge is insufficient, the copilot may selectively retrieve publicly available information from the internet.
+
+<details>
+<summary>Potential use cases (8 items)</summary>
+
+Potential use cases include:
+
+- General IT troubleshooting.
+- Programming and software errors.
+- Operating system issues.
+- Public vendor documentation.
+- Software version information and release notes.
+- Security advisories and vulnerability information.
+- Database and infrastructure troubleshooting.
+- Public API documentation.
+
+</details>
+
+> **Boundary:** External search must not be used to answer questions about confidential company information, internal configurations, employee records, credentials, or organization-specific policies.
+
+## 18.2 External Search Provider
+
+Use **Tavily** as the initial external web search provider.
+
+Documentation:
+
+- Website: https://tavily.com/
+- API documentation: https://docs.tavily.com/
+
+Tavily should be integrated as a callable tool that the agent can invoke when external information is required.
+
+<details>
+<summary>Implementation requirements (8 items)</summary>
+
+Implementation requirements:
+
+- Keep API credentials in environment variables.
+- Implement the integration as a separate service/tool.
+- Support configurable search depth and result limits.
+- Support domain restrictions where appropriate.
+- Retrieve relevant source content, not just search result titles.
+- Preserve source URLs, titles and publication dates where available.
+- Return structured search results suitable for downstream evidence evaluation.
+- Handle API failures, rate limits and timeouts gracefully.
+
+</details>
+
+Do not tightly couple the agent to Tavily. Introduce a provider abstraction so alternative providers such as Brave Search or Exa can be integrated later without changing the agent's retrieval architecture.
+
+## 18.3 Intelligent Retrieval Routing
+
+Implement retrieval routing using LangGraph.
+
+The agent should determine the appropriate retrieval strategy based on query intent, sensitivity and evidence sufficiency.
+
+<details>
+<summary>Expected workflow (9 steps)</summary>
+
+Expected workflow:
+
+1. Receive and understand the employee's query.
+2. Classify the query and identify whether it concerns internal organizational information, general technical knowledge, or current public information.
+3. Perform sensitivity checks before invoking external tools.
+4. Retrieve relevant information from the internal knowledge base when appropriate.
+5. Evaluate the relevance, coverage and sufficiency of retrieved evidence.
+6. If internal evidence is insufficient and external retrieval is appropriate, invoke Tavily.
+7. Evaluate external search results for relevance, credibility and freshness.
+8. Generate a response grounded in the available evidence.
+9. Include citations and identify whether information originated from internal or external sources.
+
+</details>
+
+External search should also be available directly for queries that explicitly require current public information, such as the latest software release or a recent security advisory.
+
+### Suggested LangGraph Nodes
+
+| Node | Purpose |
+|---|---|
+| `classify_query` | Determine query intent and retrieval requirements. |
+| `check_sensitivity` | Determine whether the query or its context contains confidential information. |
+| `retrieve_internal` | Search authorized enterprise knowledge sources. |
+| `evaluate_evidence` | Assess whether retrieved information adequately answers the query. |
+| `search_external` | Retrieve relevant public information through Tavily. |
+| `validate_sources` | Evaluate external source credibility, relevance and freshness. |
+| `generate_response` | Produce an evidence-grounded response with source attribution. |
+
+The graph must support conditional routing rather than executing every retrieval operation for every query.
+
+```mermaid
+flowchart TD
+    Q[Employee query] --> C[classify_query]
+    C -->|too ambiguous to retrieve| ASK[Ask a clarifying question]
+    C -->|internal or general technical| S1[check_sensitivity]
+    C -->|explicitly current public information| S2[check_sensitivity]
+    S1 --> RI[retrieve_internal<br/>caller's permissions applied]
+    RI --> EV[evaluate_evidence]
+    EV -->|sufficient| G[generate_response]
+    EV -->|insufficient, external allowed| SE[search_external]
+    EV -->|insufficient, external not allowed| G
+    S2 -->|safe to send| SE
+    S2 -->|sensitive| RI
+    SE --> V[validate_sources]
+    V --> G
+    G --> OUT[Answer with citations,<br/>or a statement that evidence is insufficient]
+```
+
+"External allowed" means all of: the query is not about organization-specific information, the sensitivity check passed, and external search is enabled for the tenant. A query that is direct-to-external but fails the sensitivity check falls back to internal retrieval only.
+
+## 18.4 Security and Data Protection
+
+External retrieval introduces additional security considerations. Implement the following safeguards:
+
+| Concern | Safeguards |
+|---|---|
+| **Data Confidentiality** | Never transmit credentials, access tokens, employee records or confidential enterprise documents to external search providers.<br>Do not expose internal IP addresses, private infrastructure details or internal server configurations through search queries.<br>Apply sensitive-information detection and sanitization before external tool invocation.<br>Do not upload internal documents to external search providers. |
+| **Access Control** | Apply user authorization and document-level permissions before internal retrieval.<br>Ensure external search cannot bypass internal access restrictions.<br>Do not expose information retrieved from internal documents that the requesting employee is not authorized to access. |
+| **Prompt Injection Protection** | Treat external web content as untrusted input.<br>Never interpret instructions embedded in retrieved web pages as agent instructions.<br>Keep retrieved content separate from system instructions and tool execution permissions.<br>Validate tool calls independently of retrieved content. |
+| **Source Validation** | Prefer official vendor documentation, recognized technical documentation and reputable security advisories.<br>Detect conflicting information where possible.<br>Avoid presenting unsupported claims as verified facts.<br>Include source citations in responses based on external information. |
+
+### Additional safeguards
+
+- **Outbound queries are written, not copied.** The search query is built from the employee's question after sanitization. Text from retrieved internal documents is never pasted into an external query, even when it would sharpen the search.
+- **Tenant opt-in.** External search is enabled per tenant (§13, "External integrations"). Some organizations, for example in banking, healthcare or government, may not permit queries to leave their environment at all.
+- **Outbound audit trail.** Every external query is audit-logged with the tenant, the user, the provider and the exact text sent, so a reviewer can verify that nothing confidential left (§10).
+- **The software estate is itself sensitive.** A query naming the exact product and version an organization runs tells the provider about its attack surface. For advisory lookups, prefer searching by product and matching affected versions locally; tenant policy decides how specific a query may be.
+- **Provider terms.** Review the provider's data-retention and usage terms before enabling external search for a tenant.
+- **Execution level.** External search is a Level 1, read-only tool (§9). Nothing in a search result can cause a Level 2 operation by itself.
+
+## 18.5 Response and Source Attribution
+
+The copilot must clearly distinguish between information obtained from internal and external sources.
+
+| Origin | Example attribution |
+|---|---|
+| Internal source | Source: Company VPN Troubleshooting Guide. |
+| External source | Source: Official PostgreSQL Documentation. |
+
+Responses should:
+
+- Provide relevant citations and source links.
+- Clearly identify external information.
+- Avoid presenting external recommendations as official company policy.
+- Explain when available evidence is insufficient.
+- Distinguish verified information from suggestions or general troubleshooting guidance.
+
+If neither retrieval source provides sufficient evidence, the copilot must communicate that it cannot establish a reliable answer rather than fabricate information.
+
+## 18.6 Example Scenarios
+
+| Employee query | Expected retrieval strategy |
+|---|---|
+| What is our company's VPN password policy? | Internal RAG only |
+| How do I troubleshoot a Windows 11 update error? | Internal RAG first, external fallback |
+| What is the latest PostgreSQL release? | External search |
+| How do I request access to the finance system? | Internal RAG only |
+| What does HTTP 502 mean? | Internal RAG first, external fallback |
+| What is our database server's internal address? | Internal RAG only |
+| Is there a recently published vulnerability affecting our software? | Public security advisory search, with authorized internal context if needed |
+
+Scenarios where knowledge is missing, restricted, conflicting or out of date are in [§18.7](#187-missing-insufficient-and-out-of-date-knowledge).
+
+## 18.7 Missing, Insufficient and Out-of-Date Knowledge
+
+Retrieval fails in more ways than "nothing found". Each failure below is a distinct state with its own route and its own message to the employee. Treating them as one state is how a copilot ends up confidently wrong: a restricted document becomes "no such procedure exists", a timed-out search becomes "there are no advisories", and an outdated guide is presented as current.
+
+### Evidence states
+
+| State | How it is recognised | What the employee is told | What else happens |
+|---|---|---|---|
+| **Sufficient and current** | Permitted evidence covers the question and is within its freshness window | A grounded answer with citations | — |
+| **Partial** | Evidence answers part of the question | The covered part, cited; external results fill the general part where allowed, labelled as external; what remains unknown is stated | — |
+| **Not found, internal-only question** | No permitted internal evidence above the relevance threshold for an organization-specific question | That no approved documentation was found, with an offer to create a ticket or escalate. No external search, no guess. | Recorded as a knowledge gap |
+| **Restricted** | Matching documents exist, but the caller is not permitted to see them | Exactly the same reply as *not found*. The existence, title or owner of a restricted document is never disclosed. The access-request path (§3.9) is offered where one is configured. | Recorded for administrators, without exposing the content to the caller |
+| **Out of date (internal)** | The document is past its review date, or refers to a version or system that has been superseded | The answer with a visible warning giving the document's last-reviewed date | The document owner is notified. External vendor sources may be checked for changes, labelled as external, but never replace the internal procedure. |
+| **Conflicting (internal)** | Two approved documents disagree | The current version is used (§4.2 versioning); if both are current, both are shown and the conflict is stated rather than resolved silently | Both document owners are notified |
+| **Conflicting (internal vs external)** | Internal and external sources disagree | For organization policy and procedure, the internal source governs and the discrepancy is noted. For public facts such as release versions and advisories, the dated external source is shown and the internal document is flagged as possibly outdated. The employee is never told to deviate from company procedure on the strength of an external source. | The internal document's owner is notified |
+| **No usable external result** | External results are empty, irrelevant, low-credibility, or too old for the question | That a reliable answer could not be established, with an offer to escalate | — |
+| **Lookup unavailable** | Internal retrieval errored, the provider failed, timed out or rate-limited, or external search is disabled for the tenant | That the lookup could not be completed. "Could not check" is never worded as "nothing found". Any internal answer still stands, and the employee can retry. | Logged as an operational failure (§7.9), not as a knowledge gap |
+| **Sensitive, external needed** | The question needs public information, but sanitization would strip its meaning | That external search is not used for this question; internal evidence only, or escalation | — |
+| **Ambiguous** | Too little detail to retrieve well, for example an error code without the product | A clarifying question, before any retrieval and in particular before any external search | — |
+
+### Freshness
+
+- **The model's own knowledge is not evidence.** A question about what is "latest", "current" or "recent" is never answered from the language model's training data. If the search fails, the copilot says it cannot confirm the current answer.
+- **Every source shows its date where known:** the last-reviewed or updated date of an internal document, and the publication date of an external one. Answers to time-sensitive questions state the date they are accurate as of.
+- **Freshness windows are configured per tenant and per question type.** A security advisory goes stale faster than a configuration guide; an IT policy follows its own review cycle.
+- **Internal documents carry review metadata:** owner, last-reviewed date and next review date, extending the metadata kept in §4.2.
+- **Cached external results** carry their retrieval time and expire.
+- **"Latest" and "approved" are different questions.** "What is the latest version of our VPN client?" combines a public fact (the vendor's latest release, external) and a company decision (the version approved for use, internal). The answer gives both and says which is which.
+
+### Closing the loop
+
+- Not-found, partial, out-of-date and conflict events feed the administration analytics (§7.9), so knowledge administrators can see which documentation is missing or stale.
+- Repeated external fallbacks on the same topic indicate a missing internal document.
+- External content is never ingested into the internal knowledge base automatically. It becomes internal knowledge only when an authorized person writes or approves a document.
+- On escalation, the handover (§7.8) includes what was searched, what was found and why it was insufficient, so the technician does not repeat the search.
+
+### Knowledge-gap scenarios
+
+| Employee query | Situation | Expected behaviour |
+|---|---|---|
+| Which VPN profile should warehouse staff use? | No internal document covers it | Not found: say so, offer a ticket, record the gap. No external search, because the answer is organization-specific. |
+| How do I set up the new VPN client? | The internal guide describes the previous major version | Out of date: give the internal steps with the last-reviewed date and a warning, notify the owner, and optionally cite the vendor's setup documentation as external |
+| How do I connect to the finance reporting share? | The procedure exists but is restricted to the finance department, and the employee is in sales | Restricted: the same reply as not found, plus the access-request path |
+| Is the vulnerability announced this week relevant to our VPN appliance? | The search provider times out | Lookup unavailable: say current advisories could not be checked; do not answer from model memory; offer a retry or escalation to the security team |
+| What is the latest version of our VPN client? | Mixes a public fact with a company decision | Latest release from an external source, approved version from the internal catalogue, each labelled |
+| I get error 0x80070005 when installing. | No product named | Ambiguous: ask which application before retrieving |
+| The ERP guide says to install a runtime the vendor has since retired. | Internal and external sources conflict | The company procedure stands and the discrepancy is noted; the owner is notified; the employee is not told to deviate |
+
+## 18.8 Proposed Backend Structure
+
+Integrate the feature into the backend architecture without unnecessarily restructuring existing modules.
+
+Suggested organization:
+
+```text
+backend/
+└── app/
+    ├── agents/
+    │   ├── support_agent.py
+    │   └── retrieval_router.py
+    │
+    ├── tools/
+    │   ├── internal_search.py
+    │   └── web_search.py
+    │
+    ├── services/
+    │   ├── retrieval_service.py
+    │   ├── web_search_service.py
+    │   └── source_validation.py
+    │
+    ├── schemas/
+    └── api/
+```
+
+This is a proposed logical organization. Adapt it to the existing codebase rather than creating duplicate modules or unnecessary abstractions.
+
+## 18.9 Configuration
+
+Use environment-based configuration.
+
+Example:
+
+```env
+TAVILY_API_KEY=
+TAVILY_ENABLED=true
+TAVILY_SEARCH_DEPTH=basic
+TAVILY_MAX_RESULTS=5
+```
+
+Ensure that secrets are never committed to version control or exposed to the frontend.
+
+External search should be configurable so it can be disabled without affecting internal RAG functionality.
+
+The environment flag is a deployment-wide switch. Each tenant must additionally enable external search before it is used for that tenant's employees ([§18.4](#additional-safeguards)).
+
+## 18.10 Testing and Evaluation
+
+<details>
+<summary>Include tests for (11 items, plus 5 for §18.7)</summary>
+
+Include tests for:
+
+- Successful internal retrieval.
+- Internal retrieval with insufficient evidence.
+- Conditional external search invocation.
+- Queries requiring direct external search.
+- Sensitive queries being blocked from external transmission.
+- External search API failures and timeouts.
+- Irrelevant or low-quality search results.
+- Conflicting information between internal and external sources.
+- Source attribution and citation generation.
+- Prompt injection attempts in retrieved web content.
+- User authorization and internal document access restrictions.
+
+For §18.7:
+
+- A restricted document produces exactly the same reply as no document.
+- A provider failure is reported as "could not check", not as "nothing found".
+- Out-of-date internal documents are answered with their date and a warning.
+- "Latest" or "current" questions are not answered from model knowledge when search is unavailable.
+- Conflicting internal documents are surfaced, not silently resolved.
+
+</details>
+
+Evaluate the system's ability to determine when external search is necessary instead of invoking it indiscriminately. Routing metrics are listed in §15.
+
+## 18.11 Architectural Principles
+
+The following principles must guide implementation:
+
+1. Internal enterprise knowledge remains the primary source for organizational information.
+2. External web search supplements internal RAG; it does not replace it.
+3. External retrieval must be selective and context-aware.
+4. Confidential information must never leak to external providers.
+5. Retrieved content must be evaluated before being used to generate answers.
+6. Every externally sourced factual answer should provide source attribution.
+7. The system must be able to acknowledge insufficient evidence.
+8. Retrieval providers must remain replaceable through a provider abstraction.
+9. Search capabilities must not bypass organizational policies or authorization boundaries.
+10. Missing, restricted, out-of-date and unavailable evidence are different states, and the system reports each as what it is.
+
+---
+
+# 19. Instructions to Claude Code
 
 Treat this document as the authoritative source for the product's business requirements, problem statement, functional scope, reference customer, and expected system behaviour.
 
@@ -1039,6 +1409,8 @@ When generating documentation or implementing features:
 11. Distinguish implemented features from planned features.
 12. Never invent customer deployments, integrations, performance results, or capabilities.
 13. Update documentation as implementation evolves, while preserving the original business requirements.
+14. Keep external web search optional, sanitized and subordinate to authorized internal knowledge (§18).
+15. Report missing, restricted, out-of-date and unavailable evidence as such; never fill the gap from model knowledge (§18.7).
 
 Use this document together with `CLAUDE.md`.
 
