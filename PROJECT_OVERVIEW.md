@@ -7,6 +7,8 @@
 **Initial reference customer:** Chuma Retail & Distribution Group (CRDG)  
 **Customer status:** Fictional reference organization
 
+**Contents:** [1. Problem Statement](#1-problem-statement) · [2. Proposed Solution](#2-proposed-solution) · [3. Problems the System Must Address](#3-problems-the-system-must-address) · [4. Internal IT Knowledge Sources](#4-internal-it-knowledge-sources) · [5. Primary Users and System Actors](#5-primary-users-and-system-actors) · [6. Fictional Reference Customer](#6-fictional-reference-customer) · [7. Core Functional Modules](#7-core-functional-modules) · [8. Example End-to-End Workflows](#8-example-end-to-end-workflows) · [9. Agent Execution Permissions](#9-agent-execution-permissions) · [10. Security and Governance](#10-security-and-governance) · [11. LLM Provider Strategy](#11-llm-provider-strategy) · [12. Proposed Technical Architecture](#12-proposed-technical-architecture) · [13. Multi-Tenant and Industry-Agnostic Architecture](#13-multi-tenant-and-industry-agnostic-architecture) · [14. Non-Functional Requirements](#14-non-functional-requirements) · [15. AI Evaluation and Quality Assurance](#15-ai-evaluation-and-quality-assurance) · [16. Initial MVP Scope](#16-initial-mvp-scope) · [17. Expected Product Outcome](#17-expected-product-outcome) · [18. Instructions to Claude Code](#18-instructions-to-claude-code)
+
 ---
 
 # 1. Problem Statement
@@ -49,14 +51,11 @@ However, employees typically describe problems in everyday language rather than 
 
 For example:
 
-- User description: "The internet works, but I cannot open company resources from home."
-- Potential technical issue: Corporate VPN connectivity or authentication failure.
-
-- User description: "My phone was replaced, and now the company login keeps asking me to approve something I cannot access."
-- Potential technical issue: MFA device enrollment or recovery.
-
-- User description: "I can log into the system, but I cannot see the inventory menu."
-- Potential technical issue: Application role assignment or authorization configuration.
+| User description | Potential technical issue |
+|---|---|
+| "The internet works, but I cannot open company resources from home." | Corporate VPN connectivity or authentication failure. |
+| "My phone was replaced, and now the company login keeps asking me to approve something I cannot access." | MFA device enrollment or recovery. |
+| "I can log into the system, but I cannot see the inventory menu." | Application role assignment or authorization configuration. |
 
 The support system must understand the user's description, identify the likely technical issue, and locate the relevant organizational knowledge.
 
@@ -142,7 +141,26 @@ The objective is to resolve suitable low-risk IT problems without requiring dire
 
 The following issue categories define the initial IT support domain.
 
+## Categories at a glance
+
+One row per category. The full problem and behaviour lists are in the collapsible sections below; expand a category to read it.
+
+| § | Category | Typical problems (examples) | Copilot focus | Boundary / escalation |
+|---|---|---|---|---|
+| [3.1](#31-identity-authentication-and-account-access) | Identity, Authentication and Account Access | Password resets, lockouts, MFA enrolment or lost devices, missing permissions, onboarding/offboarding (12) | Guide approved password and MFA recovery; raise access requests | Never requests passwords, exposes secrets, bypasses MFA or grants privileged access |
+| [3.2](#32-network-and-connectivity) | Network and Connectivity | Wi-Fi, LAN, VPN, DNS, IP configuration, network drives, branch-wide outages (11) | Establish whether one user, one device or many are affected; guide safe diagnostics | Infrastructure-level problems go to network administrators |
+| [3.3](#33-laptop-and-desktop-support) | Laptop and Desktop Support | Slow performance, crashes, startup failures, disk space, battery, peripherals, drivers, updates, compliance (12) | Ask diagnostic questions; give sequential troubleshooting steps | No destructive or unauthorised device operations; hardware faults escalate |
+| [3.4](#34-software-installation-and-application-support) | Software Installation and Application Support | Approved software installs, install or update failures, licensing, crashes, dependencies, versions (10) | Check authorisation; explain install procedure; raise install or access requests | Issues needing application administrators escalate |
+| [3.5](#35-enterprise-business-applications) | Enterprise Business Applications | ERP, CRM, HR, inventory and finance apps: login, missing menus, sync and integration failures (9) | Separate authentication, authorisation and application errors; create structured tickets | Application-level incidents go to the owning support team |
+| [3.6](#36-printers-and-peripheral-devices) | Printers and Peripheral Devices | Printer unavailable, stuck queues, configuration, scanners, barcode scanners, USB devices (8) | Decide whether the fault is device-specific or shared; guide safe checks | Hardware or infrastructure problems escalate |
+| [3.7](#37-retail-and-warehouse-technology) | Retail and Warehouse Technology | POS terminals and apps, payment terminals, handheld scanners, warehouse system, stock sync, receipt printers (9) | Identify outlet, device and app; assess operational impact across terminals | Critical incidents escalate by configured rules; never hardcoded into the core product |
+| [3.8](#38-email-and-collaboration-tools) | Email and Collaboration Tools | Email login and sync, mailboxes, calendars, shared mailboxes, video calls, file sharing (8) | Guide setup and troubleshooting checks; raise access requests | Service-wide problems escalate |
+| [3.9](#39-security-and-policy-related-it-requests) | Security and Policy-Related IT Requests | Suspicious logins, phishing, lost or stolen devices, account compromise, restricted access, unapproved software (8) | Recognise security-sensitive requests; direct users to approved reporting channels | No independent investigation or remediation; escalate to authorised personnel |
+
 ## 3.1 Identity, Authentication and Account Access
+
+<details>
+<summary>12 typical problems · 6 expected behaviours</summary>
 
 Typical problems:
 
@@ -168,9 +186,14 @@ Expected copilot behaviour:
 - Initiate access requests when necessary.
 - Escalate account problems requiring administrator intervention.
 
-The agent must not request passwords, expose authentication secrets, bypass MFA, or independently grant privileged access.
+</details>
+
+> **Boundary:** The agent must not request passwords, expose authentication secrets, bypass MFA, or independently grant privileged access.
 
 ## 3.2 Network and Connectivity
+
+<details>
+<summary>11 typical problems · 6 expected behaviours</summary>
 
 Typical problems:
 
@@ -195,7 +218,12 @@ Expected copilot behaviour:
 - Identify potential wider incidents.
 - Escalate infrastructure-level problems to network administrators.
 
+</details>
+
 ## 3.3 Laptop and Desktop Support
+
+<details>
+<summary>12 typical problems · 6 expected behaviours</summary>
 
 Typical problems:
 
@@ -221,7 +249,12 @@ Expected copilot behaviour:
 - Avoid destructive or unauthorized device operations.
 - Escalate hardware failures or issues requiring physical inspection.
 
+</details>
+
 ## 3.4 Software Installation and Application Support
+
+<details>
+<summary>10 typical problems · 6 expected behaviours</summary>
 
 Typical problems:
 
@@ -245,7 +278,12 @@ Expected copilot behaviour:
 - Initiate an installation or access request when required.
 - Escalate issues requiring application administrators.
 
+</details>
+
 ## 3.5 Enterprise Business Applications
+
+<details>
+<summary>9 typical problems · 6 expected behaviours</summary>
 
 Typical problems:
 
@@ -268,7 +306,12 @@ Expected copilot behaviour:
 - Create structured tickets with relevant application and impact information.
 - Escalate application-level incidents to the appropriate support team.
 
+</details>
+
 ## 3.6 Printers and Peripheral Devices
+
+<details>
+<summary>8 typical problems · 5 expected behaviours</summary>
 
 Typical problems:
 
@@ -289,9 +332,14 @@ Expected copilot behaviour:
 - Determine whether the issue is device-specific or shared.
 - Escalate hardware or infrastructure problems.
 
+</details>
+
 ## 3.7 Retail and Warehouse Technology
 
-These are additional scenarios associated with the initial fictional retail customer.
+> These are additional scenarios associated with the initial fictional retail customer.
+
+<details>
+<summary>9 typical problems · 6 expected behaviours</summary>
 
 Typical problems:
 
@@ -314,9 +362,14 @@ Expected copilot behaviour:
 - Recognize incidents affecting multiple terminals or business operations.
 - Escalate critical operational incidents according to configured rules.
 
-These scenarios must not become hardcoded assumptions in the core product.
+</details>
+
+> **Boundary:** These scenarios must not become hardcoded assumptions in the core product.
 
 ## 3.8 Email and Collaboration Tools
+
+<details>
+<summary>8 typical problems · 5 expected behaviours</summary>
 
 Typical problems:
 
@@ -337,7 +390,12 @@ Expected copilot behaviour:
 - Initiate access requests when required.
 - Escalate service-wide problems.
 
+</details>
+
 ## 3.9 Security and Policy-Related IT Requests
+
+<details>
+<summary>8 typical problems · 5 expected behaviours</summary>
 
 Typical problems:
 
@@ -358,7 +416,9 @@ Expected copilot behaviour:
 - Direct users to approved reporting channels.
 - Escalate security incidents to authorized personnel.
 
-The copilot must not attempt to independently investigate or remediate sensitive security incidents beyond its explicitly authorized capabilities.
+</details>
+
+> **Boundary:** The copilot must not attempt to independently investigate or remediate sensitive security incidents beyond its explicitly authorized capabilities.
 
 ---
 
@@ -409,48 +469,12 @@ The system must preserve document metadata and access-control information throug
 
 # 5. Primary Users and System Actors
 
-## 5.1 Employees
-
-Employees use the copilot to:
-
-- Ask IT-related questions.
-- Report technical problems.
-- Follow troubleshooting instructions.
-- Check support request status.
-- Submit IT support requests.
-- Request human assistance.
-
-## 5.2 IT Support Technicians
-
-Technicians use the system to:
-
-- Investigate reported incidents.
-- Search internal technical documentation.
-- Retrieve previous incident resolutions.
-- Receive AI-generated investigation summaries.
-- Review troubleshooting activities.
-- Manage assigned tickets.
-- Document resolutions.
-- Escalate incidents.
-
-## 5.3 IT Administrators
-
-IT administrators manage:
-
-- Users and permissions.
-- Departments and support teams.
-- Knowledge sources.
-- Document ingestion.
-- Support categories.
-- Escalation rules.
-- System configurations.
-- Audit records.
-- AI provider settings.
-- Analytics and evaluation.
-
-## 5.4 Organization Administrators
-
-Authorized organization administrators manage tenant-level configurations, organizational structure, and access to the platform.
+| Actor | Role in the system |
+|---|---|
+| **5.1 Employees** | Employees use the copilot to:<br>• Ask IT-related questions.<br>• Report technical problems.<br>• Follow troubleshooting instructions.<br>• Check support request status.<br>• Submit IT support requests.<br>• Request human assistance. |
+| **5.2 IT Support Technicians** | Technicians use the system to:<br>• Investigate reported incidents.<br>• Search internal technical documentation.<br>• Retrieve previous incident resolutions.<br>• Receive AI-generated investigation summaries.<br>• Review troubleshooting activities.<br>• Manage assigned tickets.<br>• Document resolutions.<br>• Escalate incidents. |
+| **5.3 IT Administrators** | IT administrators manage:<br>• Users and permissions.<br>• Departments and support teams.<br>• Knowledge sources.<br>• Document ingestion.<br>• Support categories.<br>• Escalation rules.<br>• System configurations.<br>• Audit records.<br>• AI provider settings.<br>• Analytics and evaluation. |
+| **5.4 Organization Administrators** | Authorized organization administrators manage tenant-level configurations, organizational structure, and access to the platform. |
 
 # 6. Fictional Reference Customer
 
@@ -515,7 +539,22 @@ These systems provide realistic support scenarios. They do not imply that the MV
 
 # 7. Core Functional Modules
 
+| § | Module | Scope | Rule |
+|---|---|---|---|
+| [7.1](#71-authentication-and-identity-management) | Authentication and Identity Management | Login, roles, tenant and department membership, sessions, OIDC | — |
+| [7.2](#72-enterprise-knowledge-management) | Enterprise Knowledge Management | Documents, categories, metadata, versions, permissions | — |
+| [7.3](#73-document-ingestion) | Document Ingestion | Pipeline from upload to searchable, permission-tagged vectors | Use asynchronous processing for document ingestion. |
+| [7.4](#74-retrieval-augmented-generation) | Retrieval-Augmented Generation | Hybrid, permission-aware search with source attribution | The system must enforce access permissions before restricted content reaches the LLM. |
+| [7.5](#75-agentic-it-support) | Agentic IT Support | LangGraph agent: classify, clarify, retrieve, guide, ticket, escalate | Use LangGraph to orchestrate multi-step workflows. Use explicit workflow states, controlled transitions, execution limits, and error handling. |
+| [7.6](#76-guided-troubleshooting) | Guided Troubleshooting | Step-by-step troubleshooting grounded in approved documentation | Provide interactive, sequential troubleshooting rather than generic blocks of instructions. Troubleshooting must be grounded in approved documentation and adapted to the issue being investigated. |
+| [7.7](#77-ticket-and-incident-management) | Ticket and Incident Management | Ticket lifecycle from creation to resolution and escalation | — |
+| [7.8](#78-human-handover) | Human Handover | What a technician receives when an issue is escalated | — |
+| [7.9](#79-administration-and-analytics) | Administration and Analytics | Volumes, resolution times, ingestion and agent failures, AI cost, evaluation | — |
+
 ## 7.1 Authentication and Identity Management
+
+<details>
+<summary>Capabilities (6 items)</summary>
 
 - Secure authentication.
 - Role-based access control.
@@ -524,7 +563,12 @@ These systems provide realistic support scenarios. They do not imply that the MV
 - Session management.
 - OIDC identity provider integration.
 
+</details>
+
 ## 7.2 Enterprise Knowledge Management
+
+<details>
+<summary>Capabilities (6 items)</summary>
 
 - Document upload and management.
 - Knowledge categorization.
@@ -533,7 +577,12 @@ These systems provide realistic support scenarios. They do not imply that the MV
 - Permission assignment.
 - Knowledge source administration.
 
+</details>
+
 ## 7.3 Document Ingestion
+
+<details>
+<summary>Expected processing pipeline (11 steps)</summary>
 
 Expected processing pipeline:
 
@@ -549,9 +598,14 @@ Expected processing pipeline:
 10. Store vectors and metadata in PostgreSQL with pgvector.
 11. Make successfully processed content available for retrieval.
 
+</details>
+
 Use asynchronous processing for document ingestion.
 
 ## 7.4 Retrieval-Augmented Generation
+
+<details>
+<summary>Support (9 items)</summary>
 
 Support:
 
@@ -565,11 +619,16 @@ Support:
 - Context construction.
 - Source attribution.
 
+</details>
+
 The system must enforce access permissions before restricted content reaches the LLM.
 
 ## 7.5 Agentic IT Support
 
 Use LangGraph to orchestrate multi-step workflows.
+
+<details>
+<summary>The agent should (11 items)</summary>
 
 The agent should:
 
@@ -585,6 +644,8 @@ The agent should:
 - Create or update tickets.
 - Escalate when necessary.
 
+</details>
+
 Use explicit workflow states, controlled transitions, execution limits, and error handling.
 
 ## 7.6 Guided Troubleshooting
@@ -594,6 +655,9 @@ Provide interactive, sequential troubleshooting rather than generic blocks of in
 Troubleshooting must be grounded in approved documentation and adapted to the issue being investigated.
 
 ## 7.7 Ticket and Incident Management
+
+<details>
+<summary>Support (11 items)</summary>
 
 Support:
 
@@ -609,7 +673,12 @@ Support:
 - Resolution documentation.
 - Escalation.
 
+</details>
+
 ## 7.8 Human Handover
+
+<details>
+<summary>Escalations should include (8 items)</summary>
 
 Escalations should include:
 
@@ -622,7 +691,12 @@ Escalations should include:
 - Operational impact.
 - Suggested next steps.
 
+</details>
+
 ## 7.9 Administration and Analytics
+
+<details>
+<summary>Provide visibility into (10 items)</summary>
 
 Provide visibility into:
 
@@ -637,11 +711,24 @@ Provide visibility into:
 - AI usage and cost.
 - Retrieval and generation evaluation results.
 
+</details>
+
 ---
 
 # 8. Example End-to-End Workflows
 
+| Workflow | Starts with | Ends with |
+|---|---|---|
+| [Workflow A: VPN Connection Failure](#workflow-a-vpn-connection-failure) | Employee reports that the corporate VPN is not connecting | If unresolved, a support ticket is created with the diagnostic information and escalated to the appropriate team |
+| [Workflow B: MFA Device Replacement](#workflow-b-mfa-device-replacement) | Employee reports that they replaced their phone and cannot complete MFA | The agent does not bypass MFA or attempt to disable authentication controls |
+| [Workflow C: Software Installation Request](#workflow-c-software-installation-request) | Employee requests installation of a business application | The request is routed through the appropriate workflow |
+| [Workflow D: POS Terminal Failure](#workflow-d-pos-terminal-failure) | Cashier reports a POS connectivity failure | The incident is escalated according to the configured priority and support rules |
+| [Workflow E: IT Technician Investigation](#workflow-e-it-technician-investigation) | Technician receives an incident | Technician reviews the recommendations and performs authorized actions |
+
 ## Workflow A: VPN Connection Failure
+
+<details>
+<summary>8 steps</summary>
 
 1. Employee reports that the corporate VPN is not connecting.
 2. Agent identifies the issue as a remote access problem.
@@ -652,7 +739,12 @@ Provide visibility into:
 7. Agent evaluates the outcome.
 8. If unresolved, a support ticket is created with the diagnostic information and escalated to the appropriate team.
 
+</details>
+
 ## Workflow B: MFA Device Replacement
+
+<details>
+<summary>6 steps</summary>
 
 1. Employee reports that they replaced their phone and cannot complete MFA.
 2. Agent identifies an MFA recovery request.
@@ -661,7 +753,12 @@ Provide visibility into:
 5. If identity verification or administrator intervention is required, the agent initiates a support request.
 6. The agent does not bypass MFA or attempt to disable authentication controls.
 
+</details>
+
 ## Workflow C: Software Installation Request
+
+<details>
+<summary>6 steps</summary>
 
 1. Employee requests installation of a business application.
 2. Agent identifies the software and intended use.
@@ -670,7 +767,12 @@ Provide visibility into:
 5. If approval is required, the agent creates an installation request.
 6. The request is routed through the appropriate workflow.
 
+</details>
+
 ## Workflow D: POS Terminal Failure
+
+<details>
+<summary>7 steps</summary>
 
 1. Cashier reports a POS connectivity failure.
 2. Agent identifies the affected outlet and terminal.
@@ -680,7 +782,12 @@ Provide visibility into:
 6. If the issue affects multiple terminals, it recognizes the wider operational impact.
 7. The incident is escalated according to the configured priority and support rules.
 
+</details>
+
 ## Workflow E: IT Technician Investigation
+
+<details>
+<summary>7 steps</summary>
 
 1. Technician receives an incident.
 2. Technician describes the issue to the copilot.
@@ -690,41 +797,21 @@ Provide visibility into:
 6. Agent produces an evidence-grounded investigation summary.
 7. Technician reviews the recommendations and performs authorized actions.
 
+</details>
+
 ---
 
 # 9. Agent Execution Permissions
 
 Separate AI assistance from autonomous execution.
 
-### Level 1: Read-only
+| Level | Operations | Conditions |
+|---|---|---|
+| **Level 1**<br>Read-only | Search knowledge<br>Retrieve documents<br>Read permitted tickets<br>Search historical incidents<br>Explain procedures | — |
+| **Level 2**<br>Controlled operations | Create tickets<br>Update tickets<br>Submit access requests<br>Escalate incidents<br>Initiate approved diagnostic workflows | These operations require authorization and workflow validation. Human approval must be required where organizational policy or risk demands it. |
+| **Level 3**<br>Privileged infrastructure operations | Change network configurations<br>Restart production services<br>Modify identity policies<br>Execute privileged commands<br>Modify production databases | These operations are outside the initial MVP. |
 
-- Search knowledge.
-- Retrieve documents.
-- Read permitted tickets.
-- Search historical incidents.
-- Explain procedures.
-
-### Level 2: Controlled operations
-
-- Create tickets.
-- Update tickets.
-- Submit access requests.
-- Escalate incidents.
-- Initiate approved diagnostic workflows.
-
-These operations require authorization and workflow validation. Human approval must be required where organizational policy or risk demands it.
-
-### Level 3: Privileged infrastructure operations
-
-- Change network configurations.
-- Restart production services.
-- Modify identity policies.
-- Execute privileged commands.
-- Modify production databases.
-
-These operations are outside the initial MVP.
-
-Never give the agent unrestricted access to enterprise infrastructure.
+**Never give the agent unrestricted access to enterprise infrastructure.**
 
 ---
 
@@ -804,60 +891,15 @@ Keep embeddings and reranking independently configurable from the conversational
 
 The following stack is the initial technical direction. Inspect the existing repository before making implementation decisions.
 
-### Frontend
-
-- Next.js.
-- React.
-- Strict TypeScript.
-- Tailwind CSS.
-- shadcn/ui.
-- TanStack Query.
-- Zod.
-
-### Backend
-
-- Python.
-- FastAPI.
-- Pydantic.
-- SQLAlchemy 2.x.
-- Alembic.
-
-### Data and Infrastructure
-
-- PostgreSQL.
-- pgvector.
-- Redis.
-- Celery.
-- MinIO or compatible object storage.
-- Docker Compose.
-
-### AI and RAG
-
-- LangChain.
-- LangGraph.
-- OpenAI and Google Gemini integrations.
-- BGE-M3 or an evaluated embedding alternative.
-- BGE reranker or an evaluated alternative.
-- Hybrid retrieval.
-- Langfuse.
-
-### Document Processing
-
-- Docling.
-- PaddleOCR where required.
-
-### Security and Observability
-
-- Keycloak / OIDC.
-- OpenTelemetry.
-- Structured logging.
-- Audit trails.
-
-### Testing
-
-- pytest.
-- Vitest.
-- Playwright.
+| Layer | Technologies |
+|---|---|
+| Frontend | Next.js · React · Strict TypeScript · Tailwind CSS · shadcn/ui · TanStack Query · Zod |
+| Backend | Python · FastAPI · Pydantic · SQLAlchemy 2.x · Alembic |
+| Data and Infrastructure | PostgreSQL · pgvector · Redis · Celery · MinIO or compatible object storage · Docker Compose |
+| AI and RAG | LangChain · LangGraph · OpenAI and Google Gemini integrations · BGE-M3 or an evaluated embedding alternative · BGE reranker or an evaluated alternative · Hybrid retrieval · Langfuse |
+| Document Processing | Docling · PaddleOCR where required |
+| Security and Observability | Keycloak / OIDC · OpenTelemetry · Structured logging · Audit trails |
+| Testing | pytest · Vitest · Playwright |
 
 Technology selection should be justified by actual requirements. Avoid unnecessary dependencies and infrastructure.
 
@@ -921,39 +963,12 @@ The platform should provide:
 
 The system must be evaluated on actual support task performance, not merely whether its responses sound convincing.
 
-### Retrieval evaluation
-
-- Recall@K.
-- Precision@K.
-- Mean Reciprocal Rank (MRR).
-- Normalized Discounted Cumulative Gain (NDCG).
-
-### Generation evaluation
-
-- Faithfulness.
-- Answer relevance.
-- Context relevance.
-- Citation correctness.
-- Groundedness.
-- Hallucination rate.
-
-### Agent evaluation
-
-- Task completion rate.
-- Tool selection accuracy.
-- Tool execution success rate.
-- Correct escalation rate.
-- Workflow completion rate.
-- Recovery from tool failures.
-
-### Security evaluation
-
-- Cross-tenant data isolation.
-- Department permission enforcement.
-- Unauthorized retrieval prevention.
-- Prompt injection resistance.
-- Tool authorization enforcement.
-- Audit completeness.
+| Area | Metrics |
+|---|---|
+| Retrieval evaluation | Recall@K · Precision@K · Mean Reciprocal Rank (MRR) · Normalized Discounted Cumulative Gain (NDCG) |
+| Generation evaluation | Faithfulness · Answer relevance · Context relevance · Citation correctness · Groundedness · Hallucination rate |
+| Agent evaluation | Task completion rate · Tool selection accuracy · Tool execution success rate · Correct escalation rate · Workflow completion rate · Recovery from tool failures |
+| Security evaluation | Cross-tenant data isolation · Department permission enforcement · Unauthorized retrieval prevention · Prompt injection resistance · Tool authorization enforcement · Audit completeness |
 
 Maintain a representative evaluation dataset containing support questions, relevant documents, expected answers, and expected escalation decisions.
 
