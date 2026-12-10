@@ -117,6 +117,13 @@ logging and observability.
 5. Provide a root-level workflow to start both together when it becomes useful.
 6. No monorepo tooling or shared packages until there is a demonstrated need.
 
+### Continuous integration
+
+`.github/workflows/frontend.yml` and `backend.yml` run on pushes to `main` and
+on pull requests that touch their application. Each runs the same checks
+listed in that application's README. Keep the workflow steps and the READMEs
+in step when a check is added or changed.
+
 ## Proposed stack (not yet adopted)
 
 The overview's §12 is the starting direction: Next.js + TypeScript + Tailwind +
