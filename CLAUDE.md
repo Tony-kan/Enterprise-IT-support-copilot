@@ -7,10 +7,13 @@ the overview disagree about product behaviour, the overview wins.
 
 ## Current status
 
-**Nothing is implemented yet.** The repository holds the documents, the root
-`.gitignore` and `.env.example`, and empty top-level directories. Neither
-application has been initialised. Every capability in the overview is
-*planned*, not built. Update this section as components land, and keep implemented and planned
+**No product features are implemented yet.** Every capability in the overview
+is *planned*, not built.
+
+- `frontend/`: initialised (Next.js 16, pnpm). A placeholder page, the
+  TanStack Query provider and a Zod-validated `NEXT_PUBLIC_API_BASE_URL`.
+  See `frontend/README.md` for commands.
+- `backend/`: not yet initialised. Update this section as components land, and keep implemented and planned
 features clearly separated in all documentation (overview §18.11).
 
 ## Non-negotiables carried from the overview
@@ -61,6 +64,11 @@ duplicate configuration, and do not overwrite, recreate or reorganise code
 without a stated reason.
 
 ### Frontend (`frontend/`)
+
+Package manager: **pnpm**, pinned in `package.json` (`packageManager`), run via
+corepack. Do not add `package-lock.json` or `yarn.lock`. Next.js 16 differs
+from older versions: read the guides in `frontend/node_modules/next/dist/docs/`
+before writing Next.js code (see `frontend/AGENTS.md`).
 
 Next.js, React, strict TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Zod.
 

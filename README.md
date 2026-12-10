@@ -16,15 +16,16 @@ entirely fictional. The product itself is industry-agnostic.
 
 ## Status
 
-**Planning stage. No application code exists yet.** The repository currently
-holds the product specification, the working conventions and the empty
-directory layout below. Everything described in the specification is planned,
-not implemented.
+**Early setup. No product features are implemented yet.** Everything described
+in the specification is planned, not built.
+
+- Frontend: initialised (Next.js, placeholder page only).
+- Backend: not yet initialised.
 
 ## Repository layout
 
 ```text
-├── frontend/          # Next.js application (not yet initialised)
+├── frontend/          # Next.js application
 ├── backend/           # FastAPI application (not yet initialised)
 ├── docs/              # Technical docs, architecture decisions, diagrams
 ├── infrastructure/    # Docker, database and infrastructure configuration
@@ -44,6 +45,9 @@ not implemented.
 
 ## Getting started
 
-Setup and run instructions will be added here once the frontend and backend
-are initialised. Copy `.env.example` to `.env` for local configuration, and
-never commit real keys or secrets.
+Each application runs on its own. See its README for setup:
+
+- [frontend/README.md](frontend/README.md): Next.js, pnpm
+
+Copy each `.env.example` to a local env file, and never commit real keys or
+secrets.
