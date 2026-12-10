@@ -51,6 +51,7 @@ enterprise-it-support-copilot/
 ├── .gitignore
 ├── .env.example       # Placeholders only
 ├── docker-compose.yml # Not yet created
+├── README.md
 ├── CLAUDE.md
 └── PROJECT_OVERVIEW.md
 ```
