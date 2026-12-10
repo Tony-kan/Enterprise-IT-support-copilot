@@ -21,6 +21,7 @@ in the specification is planned, not built.
 
 - Frontend: initialised (Next.js, placeholder page only).
 - Backend: initialised (FastAPI, health check only).
+- Infrastructure: Docker Compose for PostgreSQL with pgvector and Redis.
 
 ## Repository layout
 
@@ -30,7 +31,8 @@ in the specification is planned, not built.
 ├── docs/              # Technical docs, architecture decisions, diagrams
 ├── infrastructure/    # Docker, database and infrastructure configuration
 ├── scripts/           # Development and maintenance scripts
-├── .env.example       # Environment variable placeholders
+├── .env.example       # Placeholders for docker-compose.yml
+├── docker-compose.yml # Local data services
 ├── CLAUDE.md
 └── PROJECT_OVERVIEW.md
 ```
@@ -47,7 +49,8 @@ in the specification is planned, not built.
 
 ## Getting started
 
-Each application runs on its own. See its README for setup:
+Start the data services with `docker compose up -d` (after copying
+`.env.example` to `.env`), then set up each application from its README:
 
 - [frontend/README.md](frontend/README.md): Next.js, pnpm
 - [backend/README.md](backend/README.md): FastAPI, pip and a virtual environment

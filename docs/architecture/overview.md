@@ -7,6 +7,7 @@
 | Frontend (`frontend/`) | Next.js app with a placeholder page, TanStack Query provider and validated API URL config. No product screens. |
 | Backend (`backend/`) | FastAPI app with CORS and `GET /api/v1/health`. No database, auth, RAG or agent code. |
 | CI | GitHub Actions running lint, typecheck and tests for each app. |
+| Data services | Docker Compose runs PostgreSQL 18 with pgvector and Redis 8 locally. Nothing connects to them yet. No object storage. |
 
 No product feature from [PROJECT_OVERVIEW.md](../../PROJECT_OVERVIEW.md) §16
 is implemented yet. Everything below this section is the **target**, not the
@@ -113,3 +114,6 @@ Decisions not yet made. Each becomes an ADR once settled.
   query filters, row-level security, or both.
 - Standard API error response format (see [api/README.md](../api/README.md)).
 - Whether Keycloak runs in local development or is stubbed.
+- Object storage for uploaded documents. MinIO no longer publishes a public
+  community image; SeaweedFS, RustFS and Garage are S3-compatible
+  candidates.

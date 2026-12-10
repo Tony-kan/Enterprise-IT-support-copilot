@@ -16,7 +16,14 @@ is *planned*, not built.
 - `backend/`: initialised (FastAPI, Python 3.11+, pip + venv). `create_app()`
   with settings-driven CORS and a `/api/v1/health` route only. SQLAlchemy,
   Alembic, LangGraph and the provider SDKs are not installed yet. See
-  `backend/README.md` for commands. Update this section as components land, and keep implemented and planned
+  `backend/README.md` for commands.
+- `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector and
+  Redis 8 for local development, on localhost ports 5434 and 6380. No object
+  storage yet (see `infrastructure/README.md`).
+- CI: GitHub Actions workflows for each application.
+- `docs/`: development guide, architecture overview, API conventions, ADRs.
+
+Update this section as components land, and keep implemented and planned
 features clearly separated in all documentation (overview §18.11).
 
 ## Non-negotiables carried from the overview
@@ -56,7 +63,7 @@ enterprise-it-support-copilot/
 ├── scripts/           # Development and maintenance scripts
 ├── .gitignore
 ├── .env.example       # Placeholders only
-├── docker-compose.yml # Not yet created
+├── docker-compose.yml # Local data services (Postgres + pgvector, Redis)
 ├── README.md
 ├── CLAUDE.md
 └── PROJECT_OVERVIEW.md

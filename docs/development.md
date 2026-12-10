@@ -12,6 +12,19 @@ run on its own; neither depends on the other to start.
 | Python | 3.11 or later | Backend |
 | Docker with Compose | Any recent version | Local data services (see infrastructure) |
 
+## Data services
+
+PostgreSQL (with pgvector) and Redis run in Docker. No application code uses
+them yet.
+
+```bash
+cp .env.example .env       # repository root, first time only
+docker compose up -d --wait
+```
+
+Postgres listens on `127.0.0.1:5434` and Redis on `127.0.0.1:6380`. Details:
+[infrastructure/README.md](../infrastructure/README.md).
+
 ## Frontend
 
 ```bash
@@ -65,5 +78,6 @@ GitHub Actions run on pushes to `main` and on pull requests:
 ## Environment files
 
 Each application has its own `.env.example`. Copy it to `.env.local`
-(frontend) or `.env` (backend). Real env files are gitignored. Anything
+(frontend) or `.env` (backend). The root `.env.example` is read by
+`docker-compose.yml` only. Real env files are gitignored. Anything
 prefixed `NEXT_PUBLIC_` is shipped to the browser and must never hold a secret.
