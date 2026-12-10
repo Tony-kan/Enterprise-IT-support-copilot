@@ -1,0 +1,17 @@
+# Architecture decision records
+
+Each ADR records one decision: the context, what was decided, and what follows
+from it. ADRs are not rewritten once accepted. A changed decision gets a new
+ADR that supersedes the old one, and the old one's status is updated to point
+at it.
+
+Copy [template.md](template.md) and number the file sequentially.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-separate-frontend-and-backend-in-one-repository.md) | Separate frontend and backend in one repository | Accepted |
+| [0003](0003-authorisation-enforced-in-the-backend.md) | Authorisation enforced in the backend, before retrieval reaches the LLM | Accepted |
+| [0004](0004-pnpm-for-the-frontend.md) | pnpm for the frontend | Accepted |
+| [0005](0005-backend-packaging-with-pip.md) | Backend packaged with pyproject.toml and pip | Accepted |
+| [0006](0006-add-dependencies-with-the-feature-that-needs-them.md) | Add dependencies with the feature that needs them | Accepted |

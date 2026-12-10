@@ -40,6 +40,8 @@ in the specification is planned, not built.
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md): the authoritative product
   specification. It covers the problem, users, scope, security and agent
   boundaries, and the MVP.
+- [docs/](docs/README.md): local development, architecture, API conventions
+  and architecture decision records.
 - [CLAUDE.md](CLAUDE.md): engineering rules and conventions for working on the
   repository.
 
