@@ -33,6 +33,7 @@ in the specification is planned, not built.
 ├── scripts/           # Development and maintenance scripts
 ├── .env.example       # Placeholders for docker-compose.yml
 ├── docker-compose.yml # Local data services
+├── package.json       # Root dev scripts only (no dependencies)
 ├── CLAUDE.md
 └── PROJECT_OVERVIEW.md
 ```
@@ -49,11 +50,20 @@ in the specification is planned, not built.
 
 ## Getting started
 
-Start the data services with `docker compose up -d` (after copying
-`.env.example` to `.env`), then set up each application from its README:
+Set up each application once from its README, and copy `.env.example` to
+`.env` at the root for the data services:
 
 - [frontend/README.md](frontend/README.md): Next.js, pnpm
 - [backend/README.md](backend/README.md): FastAPI, pip and a virtual environment
 
-Copy each `.env.example` to a local env file, and never commit real keys or
-secrets.
+Then, from the repository root:
+
+```bash
+pnpm infra:up       # Postgres + Redis
+pnpm dev            # frontend and backend together
+```
+
+`pnpm dev:frontend` and `pnpm dev:backend` start one at a time. More in
+[docs/development.md](docs/development.md).
+
+Never commit real keys or secrets.

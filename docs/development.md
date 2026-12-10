@@ -50,9 +50,28 @@ uvicorn app.main:app --reload   # http://localhost:8000
 
 Full command list: [backend/README.md](../backend/README.md).
 
-## Running both
+## Running from the repository root
 
-Start each in its own terminal as above. The frontend reads the backend's
+After each application has been set up once (above), the root `package.json`
+provides shortcuts:
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Frontend and backend together, output prefixed per app |
+| `pnpm dev:frontend` | Next.js dev server on http://localhost:3000 |
+| `pnpm dev:backend` | FastAPI dev server on http://localhost:8000 (extra args go to uvicorn) |
+| `pnpm infra:up` | Start Postgres and Redis and wait until healthy |
+| `pnpm infra:down` | Stop them, keeping data |
+
+The root `package.json` holds scripts only: no dependencies and no
+workspaces, so nothing needs installing at the root.
+
+Typing plain `pnpm` needs `corepack enable` once. Where Node.js is installed
+system-wide (for example in `/usr/local/bin`), that needs `sudo corepack
+enable`. Without it, prefix commands with `corepack`, e.g.
+`corepack pnpm dev`.
+
+The frontend reads the backend's
 address from `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`), and
 the backend allows the frontend's origin through `CORS_ORIGINS` (default
 `["http://localhost:3000"]`).

@@ -64,6 +64,7 @@ enterprise-it-support-copilot/
 ├── .gitignore
 ├── .env.example       # Placeholders only
 ├── docker-compose.yml # Local data services (Postgres + pgvector, Redis)
+├── package.json       # Root dev scripts only: no dependencies, no workspaces
 ├── README.md
 ├── CLAUDE.md
 └── PROJECT_OVERVIEW.md
