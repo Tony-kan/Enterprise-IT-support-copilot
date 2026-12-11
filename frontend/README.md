@@ -10,7 +10,7 @@ area exist; no product feature is implemented.
 ## Stack
 
 Next.js 16, React 19, strict TypeScript, Tailwind CSS 4, shadcn/ui, TanStack
-Query, Zod, Vitest with Testing Library.
+Query, Zod, Motion for animation, Vitest with Testing Library.
 
 ## Requirements
 

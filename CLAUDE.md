@@ -95,7 +95,8 @@ corepack. Do not add `package-lock.json` or `yarn.lock`. Next.js 16 differs
 from older versions: read the guides in `frontend/node_modules/next/dist/docs/`
 before writing Next.js code (see `frontend/AGENTS.md`).
 
-Next.js, React, strict TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Zod.
+Next.js, React, strict TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, Zod,
+Motion (`motion` package, imported from `motion/react`) for animation.
 
 It owns the employee support and conversational interface, guided
 troubleshooting, ticket and incident screens, the technician workspace,
