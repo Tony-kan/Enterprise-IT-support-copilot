@@ -17,3 +17,5 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0006](0006-add-dependencies-with-the-feature-that-needs-them.md) | Add dependencies with the feature that needs them | Accepted |
 | [0007](0007-external-web-search-behind-a-provider-interface.md) | External web search behind a provider interface, Tavily first | Accepted |
 | [0008](0008-single-organisation-deployment.md) | Single-organisation deployment; multi-tenancy out of scope | Accepted |
+| [0009](0009-rfc-9457-problem-details-for-errors.md) | RFC 9457 problem details for API errors | Accepted |
+| [0010](0010-database-access-with-sqlalchemy-and-alembic.md) | Database access with async SQLAlchemy, psycopg 3 and Alembic | Accepted |

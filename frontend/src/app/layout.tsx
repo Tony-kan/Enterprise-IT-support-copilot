@@ -14,7 +14,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Enterprise IT Support Copilot",
+  title: {
+    default: "Enterprise IT Support Copilot",
+    template: "%s · IT Support Copilot",
+  },
   description: "AI-assisted internal IT support and troubleshooting",
 };
 

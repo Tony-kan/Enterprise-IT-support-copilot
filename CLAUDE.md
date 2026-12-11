@@ -10,13 +10,16 @@ the overview disagree about product behaviour, the overview wins.
 **No product features are implemented yet.** Every capability in the overview
 is *planned*, not built.
 
-- `frontend/`: initialised (Next.js 16, pnpm). A placeholder page, the
-  TanStack Query provider and a Zod-validated `NEXT_PUBLIC_API_BASE_URL`.
-  See `frontend/README.md` for commands.
-- `backend/`: initialised (FastAPI, Python 3.11+, pip + venv). `create_app()`
-  with settings-driven CORS and a `/api/v1/health` route only. SQLAlchemy,
-  Alembic, LangGraph and the provider SDKs are not installed yet. See
-  `backend/README.md` for commands.
+- `frontend/`: scaffolded (Next.js 16, pnpm). App shell with sidebar and one
+  placeholder page per area under `src/app/(app)/`, all marked planned. Call
+  the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
+  `ApiError`). See `frontend/README.md` for layout and commands.
+- `backend/`: scaffolded (FastAPI, Python 3.11+, pip + venv). App factory
+  `create_app()`, RFC 9457 errors (`app/core/errors.py`, ADR 0009), async
+  SQLAlchemy + psycopg 3 + Alembic (ADR 0010), liveness and readiness checks.
+  One package per functional area in `app/modules/`, routers mounted, no
+  routes yet. LangGraph and the provider SDKs are not installed. See
+  `backend/README.md` for layout and commands.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector and
   Redis 8 for local development, on localhost ports 5434 and 6380. No object
   storage yet (see `infrastructure/README.md`).
@@ -151,6 +154,11 @@ PostgreSQL with pgvector, Redis, Celery and MinIO; LangGraph for the agent;
 Langfuse and OpenTelemetry for observability; Keycloak for OIDC. Justify each
 dependency against a real requirement before adding it, and record the
 decision here once it is made.
+
+Adopted so far: async SQLAlchemy 2, psycopg 3 and Alembic for database access
+([ADR 0010](docs/adr/0010-database-access-with-sqlalchemy-and-alembic.md));
+RFC 9457 problem details for API errors
+([ADR 0009](docs/adr/0009-rfc-9457-problem-details-for-errors.md)).
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation

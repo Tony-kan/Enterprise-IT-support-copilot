@@ -14,8 +14,8 @@ run on its own; neither depends on the other to start.
 
 ## Data services
 
-PostgreSQL (with pgvector) and Redis run in Docker. No application code uses
-them yet.
+PostgreSQL (with pgvector) and Redis run in Docker. The backend needs
+PostgreSQL; nothing uses Redis yet.
 
 ```bash
 cp .env.example .env       # repository root, first time only
@@ -44,9 +44,13 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env
-uvicorn app.main:app --reload   # http://localhost:8000
+cp .env.example .env            # DATABASE_URL must match the root .env
+alembic upgrade head            # apply database migrations
+uvicorn --factory app.main:create_app --reload   # http://localhost:8000
 ```
+
+The backend refuses to start without `DATABASE_URL`. With the database down it
+still starts, and `GET /api/v1/health/ready` answers 503.
 
 Full command list: [backend/README.md](../backend/README.md).
 
@@ -63,6 +67,7 @@ provides shortcuts:
 | `pnpm dev:backend` | FastAPI dev server on http://localhost:8000 (extra args go to uvicorn) |
 | `pnpm infra:up` | Start Postgres and Redis and wait until healthy |
 | `pnpm infra:down` | Stop them, keeping data |
+| `pnpm db:migrate` | Apply backend database migrations (`alembic upgrade head`) |
 
 ### In VS Code
 
@@ -100,6 +105,17 @@ These are the same checks CI runs.
 |---|---|
 | Frontend | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` |
 | Backend | `ruff check .`, `ruff format --check .`, `mypy app tests`, `pytest` |
+
+Backend tests marked `db` run only when `TEST_DATABASE_URL` points at a
+PostgreSQL database with pgvector. They migrate it up and down, so use a
+disposable database, never the development one:
+
+```bash
+docker compose exec postgres psql -U copilot -d copilot -c "CREATE DATABASE copilot_test"
+TEST_DATABASE_URL=postgresql+psycopg://copilot:<password>@localhost:5434/copilot_test pytest
+```
+
+CI runs them against a PostgreSQL service container.
 
 ## Continuous integration
 

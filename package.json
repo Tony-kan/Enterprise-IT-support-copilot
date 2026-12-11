@@ -9,6 +9,7 @@
     "dev:frontend": "corepack pnpm --dir frontend dev",
     "dev:backend": "bash scripts/dev-backend.sh",
     "infra:up": "docker compose up -d --wait",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "db:migrate": "cd backend && .venv/bin/alembic upgrade head"
   }
 }

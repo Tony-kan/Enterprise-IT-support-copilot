@@ -19,8 +19,12 @@ entirely fictional. The product itself is industry-agnostic.
 **Early setup. No product features are implemented yet.** Everything described
 in the specification is planned, not built.
 
-- Frontend: initialised (Next.js, placeholder page only).
-- Backend: initialised (FastAPI, health check only).
+- Frontend: application shell with sidebar navigation and a page per area
+  (support chat, tickets, technician workspace, knowledge, administration),
+  each marked as planned; a typed API client; a backend status card.
+- Backend: one package per functional area with routers mounted but no
+  routes yet; PostgreSQL access through SQLAlchemy and Alembic; a standard
+  error format; liveness and readiness checks.
 - Infrastructure: Docker Compose for PostgreSQL with pgvector and Redis.
 
 ## Repository layout

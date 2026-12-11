@@ -4,10 +4,10 @@
 
 | Component | State |
 |---|---|
-| Frontend (`frontend/`) | Next.js app with a placeholder page, TanStack Query provider and validated API URL config. No product screens. |
-| Backend (`backend/`) | FastAPI app with CORS and `GET /api/v1/health`. No database, auth, RAG or agent code. |
-| CI | GitHub Actions running lint, typecheck and tests for each app. |
-| Data services | Docker Compose runs PostgreSQL 18 with pgvector and Redis 8 locally. Nothing connects to them yet. No object storage. |
+| Frontend (`frontend/`) | App shell with sidebar navigation and one placeholder page per area, each marked planned. Typed API client (Zod-validated responses, one `ApiError` type) and a backend status card. No product screens. |
+| Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. One package per functional area with its router mounted but no routes. No auth, RAG or agent code. |
+| CI | GitHub Actions running lint, typecheck and tests for each app; backend database tests run against a pgvector service container. |
+| Data services | Docker Compose runs PostgreSQL 18 with pgvector and Redis 8 locally. The backend connects to PostgreSQL; nothing uses Redis yet. No object storage. |
 
 No product feature from [PROJECT_OVERVIEW.md](../../PROJECT_OVERVIEW.md) §16
 is implemented yet. Everything below this section is the **target**, not the
@@ -138,7 +138,6 @@ Decisions not yet made. Each becomes an ADR once settled.
   and how they are hosted.
 - How document permissions are enforced in PostgreSQL: filters built into
   every retrieval query, row-level security, or both.
-- Standard API error response format (see [api/README.md](../api/README.md)).
 - Whether Keycloak runs in local development or is stubbed.
 - How sensitivity detection works before an external call: rules,
   a classifier, an LLM check, or a combination, and how it is evaluated.

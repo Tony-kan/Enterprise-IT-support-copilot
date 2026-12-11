@@ -11,4 +11,4 @@ if [[ ! -x .venv/bin/uvicorn ]]; then
   exit 1
 fi
 
-exec .venv/bin/uvicorn app.main:app --reload "$@"
+exec .venv/bin/uvicorn --factory app.main:create_app --reload "$@"
