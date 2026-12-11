@@ -383,8 +383,8 @@ for the fictional CRDG and is not a measurement.
 Each step is a complete screen with its sub-pages, checked and committed on
 its own:
 
-1. Foundation: tokens, fonts, shell, sample data, services, this document.
-2. Chat with Relay, including the small-screen layout and `/m/chat`.
+1. Foundation: tokens, fonts, shell, sample data, services, this document. **Done.**
+2. Chat with Relay, including the small-screen layout and `/m/chat`. **Done.**
 3. My tickets: list, detail, new ticket and confirmation.
 4. Incident workspace: queue, investigation, handover.
 5. Knowledge sources.

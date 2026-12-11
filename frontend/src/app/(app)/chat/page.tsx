@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 
-import { PlannedArea } from "@/components/app-shell/planned-area";
+import { ChatPage } from "@/features/chat/chat-page";
 import { areaByHref } from "@/lib/navigation";
 
-const area = areaByHref("/chat");
-
-export const metadata: Metadata = { title: area.title };
+export const metadata: Metadata = { title: areaByHref("/chat").title };
 
 export default function Page() {
-  return <PlannedArea area={area} />;
+  return <ChatPage />;
 }

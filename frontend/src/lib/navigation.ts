@@ -45,7 +45,7 @@ export const APP_AREAS: AppArea[] = [
     title: "Chat with Relay",
     icon: MessageSquare,
     audience: "employees",
-    status: "planned",
+    status: "prototype",
     summary: "Describe an IT problem in your own words and get guided, cited help.",
     planned: [
       "Conversational support grounded in approved IT documentation, with citations.",
