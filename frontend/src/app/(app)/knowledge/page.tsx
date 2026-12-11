@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 
-import { PlannedArea } from "@/components/app-shell/planned-area";
+import { KnowledgePage } from "@/features/knowledge/knowledge-page";
 import { areaByHref } from "@/lib/navigation";
 
-const area = areaByHref("/knowledge");
-
-export const metadata: Metadata = { title: area.title };
+export const metadata: Metadata = { title: areaByHref("/knowledge").title };
 
 export default function Page() {
-  return <PlannedArea area={area} />;
+  return <KnowledgePage />;
 }

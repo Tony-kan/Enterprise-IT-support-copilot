@@ -89,7 +89,7 @@ export const APP_AREAS: AppArea[] = [
     title: "Knowledge sources",
     icon: BookOpen,
     audience: "it",
-    status: "planned",
+    status: "prototype",
     summary: "What Relay may answer from. Every answer cites one of these.",
     planned: [
       "Upload PDF, DOCX and other approved formats.",

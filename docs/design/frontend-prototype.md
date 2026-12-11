@@ -332,6 +332,8 @@ unit-tested function.
   schedule / Owner / Cited this week; **Re-sync now** (→ "Re-sync queued",
   per source) and **Test a question**.
 - Opens on Store Systems runbooks. Footer "Sample data for the prototype."
+- Add a source, Test a question and the issue buttons are visual only;
+  Re-sync only changes its label.
 
 ### 5.6 Analytics & evaluation (`/analytics`)
 
@@ -394,7 +396,7 @@ its own:
 2. Chat with Relay, including the small-screen layout and `/m/chat`. **Done.**
 3. My tickets: list, detail, new ticket and confirmation. **Done.**
 4. Incident workspace: queue, investigation, handover. **Done.**
-5. Knowledge sources.
+5. Knowledge sources. **Done.**
 6. Analytics & evaluation.
 
 ## 10. Acceptance checks
