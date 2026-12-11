@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import type { Tone } from "@/types";
 
 export type DotTone = "ok" | "warn" | "info" | "neutral";
 
@@ -10,6 +11,11 @@ const DOT: Record<DotTone, string> = {
   info: "bg-info",
   neutral: "bg-line-strong",
 };
+
+/** The dot tone for a status tone; anything else reads as neutral. */
+export function dotTone(tone: Tone): DotTone {
+  return tone === "ok" || tone === "warn" || tone === "info" ? tone : "neutral";
+}
 
 /** Text beside the dot: muted when healthy, the tone's ink and bold when it needs attention. */
 const TEXT: Record<DotTone, string> = {

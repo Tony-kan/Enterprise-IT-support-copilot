@@ -468,6 +468,8 @@ Adopted as revised unless listed here.
 | Revision | In this repository | Why |
 |---|---|---|
 | Chat send button filled terracotta | Unfilled icon button inside the composer | Steps in B and C already show a filled option; a filled Send would break the one-filled-button rule the revision sets |
+| Knowledge: one primary fix button per issue | Fix buttons are secondary | A source can have several issues (Store Systems runbooks has two); filled buttons would break the one-filled-button rule |
+| Knowledge: lower-case the audience in "Visible to …" | Lower-cased except the pronoun I and acronyms | "IT team only" must not become "iT team only" (`lib/text.ts`) |
 | Remove "Was this helpful?" from the resolved card | Kept as one quiet line ("Did this help? Yes / No") | The Employee rating on Analytics needs a source; the line does not compete with the card |
 | Weekly bars `#E6C9B9`, last bar accent | Kept `--terra-tint` (#de9470) | `#E6C9B9` is about 1.5:1 against white and the bars fade out; #de9470 passed the dataviz palette checks (§5.6) |
 | Weekly chart: labels on first and last bars only | Kept, plus the hover readout and "Show as a table" | Every value stays reachable without colour or hover |
@@ -484,7 +486,7 @@ Adopted as revised unless listed here.
 2. Chat with Relay and `/m/chat`. **Done.**
 3. My tickets. **Done.**
 4. Incident workspace. **Done.**
-5. Knowledge sources.
+5. Knowledge sources. **Done.**
 6. Analytics & evaluation.
 
 ### 11.5 Acceptance checks

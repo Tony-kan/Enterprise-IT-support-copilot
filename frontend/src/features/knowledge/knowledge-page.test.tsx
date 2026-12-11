@@ -36,19 +36,48 @@ describe("KnowledgePage", () => {
   });
   afterEach(cleanup);
 
-  it("opens on Store Systems runbooks with its two failed documents", async () => {
+  it("opens on Store Systems runbooks with its two failed documents above ingestion", async () => {
     renderKnowledge();
     expect(await screen.findByRole("heading", { level: 2, name: "Store Systems runbooks" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Store Systems runbooks/ }).getAttribute("aria-pressed")).toBe("true");
     expect(within(detail()).getByText("POS-Till-Rebuild-v3.pdf")).toBeTruthy();
     expect(within(detail()).getByText("PINpad-Swap-Procedure.pdf")).toBeTruthy();
-    expect(stage("Read and parse")?.textContent).toContain("needs attention");
+    expect(stage("Read")?.textContent).toContain("needs attention");
+    expect(within(detail()).queryByRole("button", { name: "Exclude" })).toBeNull();
+
+    const attention = within(detail()).getByRole("heading", { name: "Needs your attention" });
+    const ingestion = within(detail()).getByRole("heading", { name: "Ingestion" });
+    expect(attention.compareDocumentPosition(ingestion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("shows the summary, with the sources that need attention flagged", async () => {
+  it("says who can see a source in one sentence, keeping acronyms", async () => {
     renderKnowledge();
-    expect(await screen.findByText("10,672")).toBeTruthy();
-    expect(screen.getByText("Need attention").nextSibling?.textContent).toBe("2");
+    await screen.findByRole("heading", { level: 2, name: "Store Systems runbooks" });
+    expect(
+      within(detail()).getByText("Visible to store managers and IT · syncs nightly · owned by Store Systems"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /PIN pad vendor manuals/ }));
+    expect(within(detail()).getByText("Visible to IT team only · syncs weekly · owned by POS Platform")).toBeTruthy();
+  });
+
+  it("sums up the sources in a sentence instead of KPI cards", async () => {
+    renderKnowledge();
+    expect(await screen.findByText("Relay only answers from these. 10,672 items, synced 06:00.")).toBeTruthy();
+    expect(screen.queryByText("Need attention")).toBeNull();
+  });
+
+  it("says when the summary fails instead of showing nothing", async () => {
+    getKnowledgeSummary.mockRejectedValue(new Error("boom"));
+    renderKnowledge();
+    expect((await screen.findByRole("alert")).textContent).toContain("The summary could not be loaded.");
+    expect(screen.getByRole("heading", { level: 2, name: "Store Systems runbooks" })).toBeTruthy();
+  });
+
+  it("shows status in each row as words beside a dot", async () => {
+    renderKnowledge();
+    const row = await screen.findByRole("button", { name: /PIN pad vendor manuals/ });
+    expect(row.textContent).toContain("34 documents");
+    expect(row.textContent).toContain("Out of date");
   });
 
   it("updates the detail, pipeline and issues when another source is selected", async () => {
@@ -56,8 +85,8 @@ describe("KnowledgePage", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Software catalogue/ }));
     expect(screen.getByRole("heading", { level: 2, name: "Software catalogue" })).toBeTruthy();
     expect(stage("Split into passages")?.textContent).toContain("in progress");
-    expect(stage("Embed and index")?.textContent).toContain("waiting");
-    expect(screen.queryByRole("heading", { name: "Needs attention" })).toBeNull();
+    expect(stage("Index")?.textContent).toContain("waiting");
+    expect(screen.queryByRole("heading", { name: "Needs your attention" })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "Software catalogue" }));
   });
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { Pill } from "@/components/common/pill";
+import { dotTone, StatusDot } from "@/components/common/status-dot";
+import { LIST_ROW, SELECTED_ROW } from "@/components/common/surfaces";
 import { cn } from "@/lib/utils";
 import type { KnowledgeSource } from "@/types";
 
-/** Every connected source as a selectable row. */
+/** Every connected source as a borderless, selectable row: name and size, status on the right. */
 export function SourceList({
   sources,
   selectedId,
@@ -15,39 +16,28 @@ export function SourceList({
   onSelect: (id: string) => void;
 }) {
   return (
-    <section aria-labelledby="sources-heading" className="flex min-w-0 flex-[999_1_480px] flex-col gap-3">
-      <h2 id="sources-heading" className="text-xl font-bold text-ink">
-        Sources
-      </h2>
-      <ul className="flex flex-col gap-2">
-        {sources.map((source) => {
-          const selected = source.id === selectedId;
-          return (
-            <li key={source.id}>
-              <button
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onSelect(source.id)}
-                className={cn(
-                  "flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[14px] border-2 bg-surface p-4 text-left transition-colors",
-                  selected ? "border-terra shadow-card" : "border-line hover:border-line-strong",
-                )}
-              >
-                <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
-                  <span className="text-base font-semibold text-ink">{source.name}</span>
-                  <span className="text-sm text-muted-foreground">
-                    {source.kind} · {source.items} · {source.audience}
-                  </span>
-                </span>
-                <span className="flex flex-col items-end gap-1">
-                  <Pill tone={source.tone}>{source.status}</Pill>
-                  <span className="text-[13px] text-muted-foreground">{source.synced}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <ul aria-label="Sources" className="flex flex-col gap-1">
+      {sources.map((source) => {
+        const selected = source.id === selectedId;
+        return (
+          <li key={source.id}>
+            <button
+              type="button"
+              aria-pressed={selected}
+              onClick={() => onSelect(source.id)}
+              className={cn(LIST_ROW, "flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1", selected && SELECTED_ROW)}
+            >
+              <span className="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5">
+                <span className="text-base font-semibold text-ink">{source.name}</span>
+                <span className="text-sm text-muted-foreground">{source.items}</span>
+              </span>
+              <StatusDot tone={dotTone(source.tone)} className="text-sm">
+                {source.status}
+              </StatusDot>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

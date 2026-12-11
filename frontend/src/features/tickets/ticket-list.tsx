@@ -1,14 +1,9 @@
 "use client";
 
-import { type DotTone, StatusDot } from "@/components/common/status-dot";
+import { dotTone, StatusDot } from "@/components/common/status-dot";
 import { GROUP_LABEL, LIST_ROW, SELECTED_ROW } from "@/components/common/surfaces";
 import { cn } from "@/lib/utils";
-import type { Ticket, Tone } from "@/types";
-
-/** Status dot colour for a ticket's tone. */
-export function dotTone(tone: Tone): DotTone {
-  return tone === "ok" || tone === "warn" || tone === "info" ? tone : "neutral";
-}
+import type { Ticket } from "@/types";
 
 /** The person's tickets in two groups, Open and Closed; each row is selectable. */
 export function TicketList({

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SCENARIOS } from "@/mocks/scenarios";
 import type { Scenario, ScenarioId, StepOption } from "@/types";
 
-import { answerPhrase, type ChatState, chatStatus, choose, priorityCode, startChat } from "./chat-machine";
+import { type ChatState, chatStatus, choose, priorityCode, startChat } from "./chat-machine";
 
 function scenario(id: ScenarioId): Scenario {
   const found = SCENARIOS.find((candidate) => candidate.id === id);
@@ -118,17 +118,6 @@ describe("chatStatus", () => {
       tone: "info",
       label: "Handed to Store Systems",
     });
-  });
-});
-
-describe("answerPhrase", () => {
-  it("lower-cases the first letter so the answer reads mid-sentence", () => {
-    expect(answerPhrase("Done, still not working")).toBe("done, still not working");
-  });
-
-  it("keeps the pronoun I", () => {
-    expect(answerPhrase("I’ve entered the code")).toBe("I’ve entered the code");
-    expect(answerPhrase("I don’t have that number")).toBe("I don’t have that number");
   });
 });
 

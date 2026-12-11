@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { Ref } from "react";
 
-import { Pill } from "@/components/common/pill";
+import { DIVIDER_LIST, FOCAL_CARD } from "@/components/common/surfaces";
 import { Button } from "@/components/ui/button";
+import { midSentence } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { INGESTION_STAGES } from "@/mocks/knowledge";
 import type { KnowledgeSource, StageState } from "@/types";
@@ -12,7 +12,7 @@ import type { KnowledgeSource, StageState } from "@/types";
 const DOT: Record<StageState, string> = {
   done: "bg-ok",
   warn: "bg-warn-dot",
-  active: "bg-terra",
+  active: "bg-info",
   todo: "bg-line-strong",
 };
 
@@ -23,7 +23,7 @@ const STATE_TEXT: Record<StageState, string> = {
   todo: "waiting",
 };
 
-/** One source: its ingestion pipeline, what needs fixing, and who can see it. */
+/** One source: who it is for, what needs fixing first, then how ingestion is going. */
 export function SourceDetail({
   source,
   resyncQueued,
@@ -36,35 +36,58 @@ export function SourceDetail({
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   return (
-    <article
-      aria-labelledby="source-name"
-      className="flex min-w-0 flex-[1_1_380px] flex-col gap-5 rounded-2xl border border-line bg-surface p-5"
-    >
-      <header className="flex flex-col gap-1.5">
-        <Pill tone={source.tone}>{source.status}</Pill>
+    <article aria-labelledby="source-name" className="flex max-w-[600px] min-w-0 flex-col gap-7">
+      <header className="flex flex-col gap-2">
+        <p className="font-mono text-[13px] break-all text-muted-foreground">
+          {source.kind} · {source.path}
+        </p>
         <h2
           id="source-name"
           ref={headingRef}
           tabIndex={-1}
-          className="text-[22px] leading-tight font-bold text-ink outline-none"
+          className="text-[28px] leading-tight font-bold text-ink outline-none"
         >
           {source.name}
         </h2>
-        <p className="text-[15px] text-muted-foreground">
-          {source.kind} · <span className="font-mono text-sm">{source.path}</span>
+        <p className="text-base text-ink-2">
+          Visible to {midSentence(source.audience)} · syncs {midSentence(source.schedule)} · owned by {source.owner}
         </p>
       </header>
 
-      <section aria-labelledby="ingestion-heading" className="flex flex-col gap-2">
+      {source.issues.length > 0 && (
+        <section aria-labelledby="attention-heading" className="flex flex-col gap-3">
+          <h3 id="attention-heading" className="text-lg font-bold text-ink">
+            Needs your attention
+          </h3>
+          <ul className="flex flex-col gap-3">
+            {source.issues.map((issue) => (
+              <li key={issue.doc} className={cn(FOCAL_CARD, "flex flex-wrap items-center gap-x-4 gap-y-3")}>
+                <span className="flex min-w-0 flex-[1_1_240px] flex-col gap-0.5">
+                  <span className="font-mono text-sm font-semibold break-all text-ink">{issue.doc}</span>
+                  <span className="text-[15px] text-ink-2">{issue.why}</span>
+                </span>
+                {/* Secondary, not filled: a source can have several issues, and only one
+                    filled button may be in view (§11.3). Visual only in the prototype.
+                    TODO: wire to the ingestion API. */}
+                <Button variant="secondaryOutline" size="touch">
+                  {issue.fix}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="ingestion-heading" className="flex flex-col gap-1">
         <h3 id="ingestion-heading" className="text-lg font-bold text-ink">
           Ingestion
         </h3>
-        <ol aria-labelledby="ingestion-heading" className="flex flex-col divide-y divide-line-soft rounded-xl border border-line">
+        <ol aria-labelledby="ingestion-heading" className={DIVIDER_LIST}>
           {INGESTION_STAGES.map((stage, index) => {
             const state = source.stages[index] ?? "todo";
             return (
-              <li key={stage} className="flex items-center gap-3 px-3 py-2.5">
-                <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", DOT[state])} />
+              <li key={stage} className="flex items-center gap-3">
+                <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[state])} />
                 <span className="flex-1 text-[15px] text-ink">
                   {stage}
                   <span className="sr-only">: {STATE_TEXT[state]}</span>
@@ -83,65 +106,12 @@ export function SourceDetail({
         </ol>
       </section>
 
-      {source.issues.length > 0 && (
-        <section aria-labelledby="attention-heading" className="flex flex-col gap-2">
-          <h3 id="attention-heading" className="text-lg font-bold text-ink">
-            Needs attention
-          </h3>
-          <ul className="flex flex-col gap-2">
-            {source.issues.map((issue) => (
-              <li
-                key={issue.doc}
-                className="flex flex-col gap-2 rounded-xl border border-warn-border bg-warn-soft p-3"
-              >
-                <span className="flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn-ink" aria-hidden />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="font-mono text-sm font-semibold break-all text-ink">{issue.doc}</span>
-                    <span className="text-[15px] text-ink-2">{issue.why}</span>
-                  </span>
-                </span>
-                {/* Visual only in the prototype. TODO: wire to the ingestion API. */}
-                <span className="flex flex-wrap gap-2 pl-6">
-                  <Button variant="secondaryOutline" size="touch">
-                    {issue.fix}
-                  </Button>
-                  <Button variant="ghost" size="touch" className="text-ink-3">
-                    Exclude
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <dl className="grid gap-3 rounded-xl bg-surface-2 p-4 sm:grid-cols-2">
-        {(
-          [
-            ["Who can see answers from it", source.audience],
-            ["Sync schedule", source.schedule],
-            ["Owner", source.owner],
-            ["Cited this week", source.cited],
-          ] as const
-        ).map(([term, value]) => (
-          <div key={term} className="flex flex-col gap-0.5">
-            <dt className="text-sm text-muted-foreground">{term}</dt>
-            <dd className="text-[15px] font-semibold text-ink">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {/* TODO: queue a re-sync through the ingestion API. */}
-        <Button size="touch" onClick={onResync} disabled={resyncQueued}>
-          <RefreshCw aria-hidden />
+        <Button variant="secondaryOutline" size="touch" onClick={onResync} disabled={resyncQueued}>
           {resyncQueued ? "Re-sync queued" : "Re-sync now"}
         </Button>
-        {/* Visual only in the prototype. TODO: open a retrieval test against this source. */}
-        <Button variant="secondaryOutline" size="touch">
-          Test a question
-        </Button>
+        <span className="text-sm text-muted-foreground">Cited {source.cited} this week</span>
       </div>
     </article>
   );

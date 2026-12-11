@@ -8,9 +8,9 @@ import type { KnowledgeSource, KnowledgeSummary } from "@/types";
 
 export const INGESTION_STAGES = [
   "Fetch",
-  "Read and parse",
+  "Read",
   "Split into passages",
-  "Embed and index",
+  "Index",
   "Quality and privacy checks",
 ];
 
@@ -44,7 +44,7 @@ export const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     synced: "Synced 07:30",
     schedule: "Nightly",
     owner: "Service Desk",
-    cited: "146 times (IT)",
+    cited: "146 times by IT",
     stages: ["done", "done", "done", "done", "done"],
     stageNotes: ["9,860", "9,860", "22,340 chunks", "Done", "Personal data removed"],
     issues: [],
