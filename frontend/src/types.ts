@@ -200,8 +200,8 @@ export type KnowledgeGap = {
 export type Analytics = {
   ranges: Record<RangeKey, AnalyticsRange>;
   byCategory: { label: string; value: number; lagging?: string }[];
-  weekly: number[];
-  weeklyLabels: { first: string; last: string };
+  /** Self-resolution % per week, oldest first; the last is this week. */
+  weekly: { week: string; value: number }[];
   evalRuns: EvalRun[];
   gates: string;
   gaps: KnowledgeGap[];

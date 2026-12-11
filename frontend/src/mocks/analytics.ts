@@ -60,8 +60,20 @@ export const ANALYTICS: Analytics = {
     },
     { label: "Laptops", value: 22 },
   ],
-  weekly: [38, 40, 41, 44, 45, 47, 49, 50, 52, 54, 55, 58],
-  weeklyLabels: { first: "21 Sep", last: "This week" },
+  weekly: [
+    { week: "21 Sep", value: 38 },
+    { week: "28 Sep", value: 40 },
+    { week: "5 Oct", value: 41 },
+    { week: "12 Oct", value: 44 },
+    { week: "19 Oct", value: 45 },
+    { week: "26 Oct", value: 47 },
+    { week: "2 Nov", value: 49 },
+    { week: "9 Nov", value: 50 },
+    { week: "16 Nov", value: 52 },
+    { week: "23 Nov", value: 54 },
+    { week: "30 Nov", value: 55 },
+    { week: "This week", value: 58 },
+  ],
   evalRuns: [
     {
       run: "8 Dec",

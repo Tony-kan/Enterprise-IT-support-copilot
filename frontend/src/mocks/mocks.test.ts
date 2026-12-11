@@ -81,7 +81,8 @@ describe("knowledge sources", () => {
 describe("analytics", () => {
   it("ends the 12-week trend at this week's self-resolution rate", () => {
     expect(ANALYTICS.weekly).toHaveLength(12);
-    expect(`${ANALYTICS.weekly.at(-1)}%`).toBe(ANALYTICS.ranges["7d"].self);
+    expect(`${ANALYTICS.weekly.at(-1)?.value}%`).toBe(ANALYTICS.ranges["7d"].self);
+    expect(ANALYTICS.weekly.at(-1)?.week).toBe("This week");
   });
 
   it("has the same five KPIs for every range", () => {

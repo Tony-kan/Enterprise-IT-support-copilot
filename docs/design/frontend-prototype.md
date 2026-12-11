@@ -344,9 +344,12 @@ unit-tested function.
 - Two charts side by side, wrapping:
   - **Self-resolution by category**: BarRows; the lagging category uses the
     lighter terracotta tint and a caption explaining why.
-  - **Self-resolution, last 12 weeks**: 12 vertical CSS bars, the last full
-    terracotta and the rest tinted, values on the first and last only, x
-    labels "21 Sep" … "This week", `role="img"` with a descriptive label.
+  - **Self-resolution, last 12 weeks**: 12 vertical CSS bars from a zero
+    baseline, the last full terracotta and the rest tinted, values on the
+    first and last only, x labels "21 Sep" … "This week", `role="img"` with
+    a descriptive label. Hovering a bar shows its week and value, and a
+    "Show as a table" disclosure lists every week, because the tint is below
+    3:1 against white (checked with the dataviz palette validator).
 - **Answer quality: weekly evaluation** table (scroll, min-width 640): Run,
   Grounded in sources, Right source in top 3, Correct answer, Policy breaches,
   Risky actions blocked; latest row highlighted; pill "All release gates
@@ -397,7 +400,7 @@ its own:
 3. My tickets: list, detail, new ticket and confirmation. **Done.**
 4. Incident workspace: queue, investigation, handover. **Done.**
 5. Knowledge sources. **Done.**
-6. Analytics & evaluation.
+6. Analytics & evaluation. **Done.**
 
 ## 10. Acceptance checks
 

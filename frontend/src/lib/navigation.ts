@@ -104,7 +104,7 @@ export const APP_AREAS: AppArea[] = [
     title: "Analytics & evaluation",
     icon: BarChart3,
     audience: "it",
-    status: "planned",
+    status: "prototype",
     summary: "How support is going and whether Relay’s answers can be trusted.",
     planned: [
       "Volumes, self-resolution and resolution times.",

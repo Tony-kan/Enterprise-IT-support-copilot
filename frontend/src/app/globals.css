@@ -109,7 +109,7 @@
   --terra-ink: #7e3819; /* text on terra-soft */
   --terra-soft: #f4e3d9;
   --terra-border: #e8c9b8;
-  --terra-tint: #dfa88f; /* lighter bars in charts */
+  --terra-tint: #de9470; /* lighter bars in charts; validated against white with the dataviz palette checks */
   --ok: #2f6b4a;
   --ok-ink: #1f4a33;
   --ok-soft: #e3efe6;
