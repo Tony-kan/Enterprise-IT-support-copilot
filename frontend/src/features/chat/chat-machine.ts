@@ -3,8 +3,8 @@ import type { Scenario, ScenarioId, StepOption, Tone } from "@/types";
 /*
  * The guided-troubleshooting conversation as pure functions
  * (docs/design/frontend-prototype.md §5.1). The screens hold a ChatState and
- * derive everything they show from it, so the status pill, the progress dots
- * and the rail cannot disagree.
+ * derive everything they show from it, so the step label, the progress dots
+ * and the status strip cannot disagree.
  */
 
 export type Outcome = null | "resolved" | "ticket";
@@ -30,7 +30,7 @@ export function choose(state: ChatState, scenario: Scenario, option: StepOption)
   if (state.outcome !== null || current === undefined || state.scenarioId !== scenario.id) {
     return state;
   }
-  const done = [...state.done, { n: state.step + 1, title: current.title, result: option.label }];
+  const done = [...state.done, { n: state.step + 1, title: current.title, result: answerPhrase(option.label) }];
   switch (option.kind) {
     case "next":
       // A "next" on the last step has nowhere to go; hand off rather than stall.
@@ -55,49 +55,16 @@ export function chatStatus(state: ChatState, scenario: Scenario): ChatStatus {
   };
 }
 
-export type StageState = "done" | "active" | "pending";
-
-export type RailStage = { label: string; detail: string; state: StageState };
-
-/** The four stages of "What Relay is doing". */
-export function railStages(state: ChatState, scenario: Scenario): RailStage[] {
-  const total = scenario.steps.length;
-  const current = scenario.steps[state.step];
-  const guide: RailStage =
-    state.outcome === null
-      ? {
-          label: "Guide you through it",
-          detail: `Step ${state.step + 1} of ${total}: ${current?.title ?? ""}`,
-          state: "active",
-        }
-      : {
-          label: "Guide you through it",
-          detail: `${state.done.length} of ${total} steps tried`,
-          state: "done",
-        };
-  const final: RailStage =
-    state.outcome === "resolved"
-      ? { label: scenario.finalStage, detail: "Resolved, no ticket needed", state: "done" }
-      : state.outcome === "ticket"
-        ? {
-            label: scenario.finalStage,
-            detail: `${scenario.ticket.id} sent to ${scenario.ticket.team}`,
-            state: "done",
-          }
-        : { label: scenario.finalStage, detail: "", state: "pending" };
-  return [
-    { label: "Understand the problem", detail: `Classified as ${scenario.category}`, state: "done" },
-    {
-      label: "Find trusted answers",
-      detail: `${scenario.sources.length} approved sources matched`,
-      state: "done",
-    },
-    guide,
-    final,
-  ];
-}
-
 /** "P2" from "P2 · Trading impact". */
 export function priorityCode(priority: string): string {
   return priority.split(" · ")[0] ?? priority;
+}
+
+/**
+ * An answer as it reads mid-sentence ("Check the cable · done, still not
+ * working"): the first letter lower-cased, except the pronoun "I".
+ */
+export function answerPhrase(label: string): string {
+  if (/^I(\s|’|')/.test(label)) return label;
+  return label.charAt(0).toLowerCase() + label.slice(1);
 }

@@ -90,7 +90,7 @@ function MobileSession({ scenarios }: { scenarios: Scenario[] }) {
               <li key={done.n} className="flex items-start gap-2 text-sm text-ink-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-ok" strokeWidth={2.5} aria-hidden />
                 <span>
-                  {done.title} · {done.result.toLowerCase()}
+                  {done.title} · {done.result}
                 </span>
               </li>
             ))}
@@ -103,7 +103,7 @@ function MobileSession({ scenarios }: { scenarios: Scenario[] }) {
             {...appear}
             initial={state.done.length > 0 ? appear.initial : false}
             aria-labelledby="mobile-step"
-            className="flex flex-col gap-2 rounded-2xl border border-terra-border bg-surface p-4 shadow-card"
+            className="flex flex-col gap-2 rounded-[18px] bg-surface p-4 shadow-focal"
           >
             <ProgressDots total={scenario.steps.length} current={state.step} />
             <h2
@@ -115,16 +115,13 @@ function MobileSession({ scenarios }: { scenarios: Scenario[] }) {
               {step.title}
             </h2>
             <p className="text-[15px] text-ink-2">{step.body}</p>
-            <p className="text-[13px] text-muted-foreground">
-              From <span className="font-mono">{step.src}</span>
-            </p>
           </motion.section>
         ) : state.outcome === "resolved" ? (
           <motion.section
             key="resolved"
             {...appear}
             aria-labelledby="mobile-outcome"
-            className="flex flex-col gap-2 rounded-2xl border border-ok-border bg-ok-soft p-4"
+            className="flex flex-col gap-2 rounded-[18px] bg-ok-soft p-4"
           >
             <div className="flex items-center gap-2 text-ok-ink">
               <CheckCircle2 className="size-5 shrink-0" aria-hidden />
@@ -142,7 +139,7 @@ function MobileSession({ scenarios }: { scenarios: Scenario[] }) {
             key="ticket"
             {...appear}
             aria-labelledby="mobile-outcome"
-            className="flex flex-col gap-3 rounded-2xl border-2 border-terra-border bg-surface p-4 shadow-card"
+            className="flex flex-col gap-3 rounded-[18px] bg-surface p-4 shadow-focal"
           >
             <h2 id="mobile-outcome" ref={focusRef} tabIndex={-1} className="text-lg font-bold text-ink outline-none">
               {scenario.ticket.heading}
@@ -172,7 +169,7 @@ function MobileSession({ scenarios }: { scenarios: Scenario[] }) {
             className="grid grid-cols-2 pt-0 [&>*]:min-h-12 [&>*]:whitespace-normal"
           />
         )}
-        <Composer compact />
+        <Composer id="composer-compact" />
       </div>
     </>
   );

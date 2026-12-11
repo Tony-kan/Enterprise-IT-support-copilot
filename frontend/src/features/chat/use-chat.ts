@@ -19,6 +19,8 @@ export function useScenarios() {
  */
 export function useChatSession(scenarios: Scenario[], initial: ScenarioId) {
   const [state, setState] = useState<ChatState>(() => startChat(initial));
+  // UI state beside the conversation: the details panel closes when it restarts.
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const focusRef = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef(false);
 
@@ -42,7 +44,8 @@ export function useChatSession(scenarios: Scenario[], initial: ScenarioId) {
   const restart = useCallback((id: ScenarioId) => {
     moveFocus.current = true;
     setState(startChat(id));
+    setDetailsOpen(false);
   }, []);
 
-  return { state, scenario, answer, restart, focusRef };
+  return { state, scenario, answer, restart, focusRef, detailsOpen, setDetailsOpen };
 }

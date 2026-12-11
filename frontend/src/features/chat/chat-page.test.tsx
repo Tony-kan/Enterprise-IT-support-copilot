@@ -20,19 +20,19 @@ function renderChat() {
   );
 }
 
-/** The wide-screen status pill (the small-screen strip says the same thing). */
-async function statusPill() {
-  const statuses = await screen.findAllByRole("status");
-  const pill = statuses.find((element) => element.tagName === "SPAN");
-  if (!pill) throw new Error("No status pill");
-  return pill;
-}
-
 /** Options appear in the step card and in the small-screen bar; use the step card's. */
-function clickOption(name: string) {
+function stepCard() {
   const card = document.getElementById("current-step")?.closest("section");
   if (!card) throw new Error("No current step");
-  fireEvent.click(within(card).getByRole("button", { name }));
+  return card;
+}
+
+function clickOption(name: string) {
+  fireEvent.click(within(stepCard()).getByRole("button", { name }));
+}
+
+function detailsToggle() {
+  return screen.getByRole("button", { name: /How Relay worked this out|Hide details/ });
 }
 
 describe("ChatPage", () => {
@@ -42,54 +42,77 @@ describe("ChatPage", () => {
   });
   afterEach(cleanup);
 
-  it("opens on scenario D at step 1", async () => {
+  it("opens on scenario D at step 1 with one progress indicator", async () => {
     renderChat();
     expect(await screen.findByRole("heading", { name: "Check the reader cable" })).toBeTruthy();
-    expect((await statusPill()).textContent).toContain("Guiding you · step 1 of 4");
-    expect(screen.getByRole("button", { name: "D · POS terminal down" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
+    expect(within(stepCard()).getByText("Step 1 of 4")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("button", { name: "Till" }).getAttribute("aria-pressed")).toBe("true");
+    // The source is in the details panel, not on the step.
+    expect(within(stepCard()).queryByText(/KB-0520/)).toBeNull();
+  });
+
+  it("shows how Relay worked it out only on request, without confidence", async () => {
+    renderChat();
+    await screen.findByRole("heading", { name: "Check the reader cable" });
+    expect(detailsToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
+
+    fireEvent.click(detailsToggle());
+    expect(detailsToggle().getAttribute("aria-expanded")).toBe("true");
+    const sources = screen.getByRole("list", { name: "Sources" });
+    expect(within(sources).getByText("KB-0520")).toBeTruthy();
+    expect(screen.getByText("Understood as Store systems › POS card reader · P2 · Trading impact")).toBeTruthy();
+    expect(screen.queryByText(/96/)).toBeNull();
+  });
+
+  it("closes the details when another scenario is chosen", async () => {
+    renderChat();
+    await screen.findByRole("heading", { name: "Check the reader cable" });
+    fireEvent.click(detailsToggle());
+    clickOption("Done, still not working");
+    fireEvent.click(screen.getByRole("button", { name: "MFA" }));
+
+    expect(screen.getByRole("heading", { name: "Confirm it’s you" })).toBeTruthy();
+    expect(detailsToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("list", { name: "Steps you have tried" })).toBeNull();
   });
 
   it("walks to a handoff and links to My tickets", async () => {
     renderChat();
     await screen.findByRole("heading", { name: "Check the reader cable" });
     clickOption("Done, still not working");
+    expect(screen.getByText("Check the reader cable · done, still not working")).toBeTruthy();
     clickOption("Done, still not working");
     clickOption("Done, still not working");
-    expect((await statusPill()).textContent).toContain("Guiding you · step 4 of 4");
+    expect(within(stepCard()).getByText("Step 4 of 4")).toBeTruthy();
     clickOption("Still not working");
 
-    expect(screen.getByRole("heading", { name: "Store Systems is on it" })).toBeTruthy();
-    expect((await statusPill()).textContent).toBe("Handed to Store Systems");
-    expect(screen.getByText("Your words + 4 steps you tried")).toBeTruthy();
-    expect(screen.getByText("INC-48213 sent to Store Systems")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "View in My tickets" }).getAttribute("href")).toBe("/tickets");
+    const heading = screen.getByRole("heading", { name: "Store Systems is on it" });
+    const card = heading.closest("section");
+    if (!card) throw new Error("No outcome card");
+    expect(within(card).getByText("INC-48213")).toBeTruthy();
+    expect(
+      within(card).getByText("Technician response within 30 min · your 4 steps are on the ticket"),
+    ).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Track this ticket" }).getAttribute("href")).toBe("/tickets");
     // Focus follows the conversation to the outcome.
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Store Systems is on it" }));
+    expect(document.activeElement).toBe(heading);
   });
 
-  it("resolves and starts again", async () => {
+  it("resolves, takes feedback and starts again", async () => {
     renderChat();
     await screen.findByRole("heading", { name: "Check the reader cable" });
     clickOption("That fixed it");
     expect(screen.getByRole("heading", { name: "Sorted. You’re back up and running." })).toBeTruthy();
-    expect((await statusPill()).textContent).toBe("Resolved");
-    expect(screen.getByText("1 of 4 steps tried")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Start this scenario again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    expect(screen.getByRole("button", { name: "Yes" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status").textContent).toBe("Thanks, noted.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
     expect(screen.getByRole("heading", { name: "Check the reader cable" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Start this scenario again" })).toBeNull();
-  });
-
-  it("restarts when another scenario is chosen", async () => {
-    renderChat();
-    await screen.findByRole("heading", { name: "Check the reader cable" });
-    clickOption("Done, still not working");
-    fireEvent.click(screen.getByRole("button", { name: "B · MFA new phone" }));
-    expect(screen.getByRole("heading", { name: "Confirm it’s you" })).toBeTruthy();
-    expect((await statusPill()).textContent).toContain("Guiding you · step 1 of 5");
-    expect(screen.queryByRole("list", { name: "Steps you have done" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
   });
 
   it("shows a failed read as an error with a retry, not as an empty chat", async () => {

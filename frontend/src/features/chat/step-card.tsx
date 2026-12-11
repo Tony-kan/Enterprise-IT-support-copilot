@@ -4,11 +4,12 @@ import { motion } from "motion/react";
 import type { Ref } from "react";
 
 import { ProgressDots } from "@/components/common/progress-dots";
+import { FOCAL_CARD } from "@/components/common/surfaces";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Step, StepOption } from "@/types";
 
-/** The step Relay is guiding the person through now. */
+/** The step Relay is guiding the person through now: the focal card of the chat. */
 export function StepCard({
   step,
   index,
@@ -35,7 +36,7 @@ export function StepCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       aria-labelledby="current-step"
-      className="flex flex-col gap-3 rounded-2xl border border-terra-border bg-surface p-5 shadow-card"
+      className={cn(FOCAL_CARD, "flex flex-col gap-3")}
     >
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm font-semibold text-terra-text">
@@ -52,14 +53,12 @@ export function StepCard({
         {step.title}
       </h2>
       <p className="text-base text-ink-2">{step.body}</p>
-      <p className="text-sm text-muted-foreground">
-        From <span className="font-mono">{step.src}</span>
-      </p>
       <StepOptions options={step.options} onAnswer={onAnswer} className={optionsClassName} />
     </motion.section>
   );
 }
 
+/** Filled only for an option marked primary (B and C); troubleshooting answers share one weight. */
 export function StepOptions({
   options,
   onAnswer,

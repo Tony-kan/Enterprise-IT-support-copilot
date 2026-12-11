@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 import { ProductMark } from "./product-mark";
 
-/** One message. The person's on the right; Relay's on the left with its mark. */
+/** One message. The person's sits in a bubble on the right; Relay's sits beside its mark, unboxed. */
 export function ChatBubble({
   from,
   children,
@@ -17,7 +17,7 @@ export function ChatBubble({
   if (from === "user") {
     return (
       <div className={cn("flex justify-end", className)}>
-        <p className="max-w-[85%] rounded-[16px_16px_4px_16px] bg-bubble-user px-4 py-3 text-base text-ink">
+        <p className="max-w-[80%] rounded-[18px_18px_4px_18px] bg-bubble-user px-4 py-3 text-base text-ink">
           <span className="sr-only">You said: </span>
           {children}
         </p>
@@ -26,8 +26,8 @@ export function ChatBubble({
   }
   return (
     <div className={cn("flex items-start gap-3", className)}>
-      <ProductMark className="size-8 rounded-[9px]" />
-      <div className="min-w-0 max-w-[85%] rounded-[4px_16px_16px_16px] border border-line bg-surface px-4 py-3 text-base text-ink">
+      <ProductMark className="size-[30px] rounded-[9px]" />
+      <div className="min-w-0 flex-1 pt-0.5 text-base text-ink">
         <span className="sr-only">Relay said: </span>
         {children}
       </div>

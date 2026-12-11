@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SCENARIOS } from "@/mocks/scenarios";
 import type { Scenario, ScenarioId, StepOption } from "@/types";
 
-import { type ChatState, chatStatus, choose, priorityCode, railStages, startChat } from "./chat-machine";
+import { answerPhrase, type ChatState, chatStatus, choose, priorityCode, startChat } from "./chat-machine";
 
 function scenario(id: ScenarioId): Scenario {
   const found = SCENARIOS.find((candidate) => candidate.id === id);
@@ -32,7 +32,7 @@ describe("choose", () => {
     expect(state.step).toBe(1);
     expect(state.outcome).toBeNull();
     expect(state.done).toEqual([
-      { n: 1, title: "Check the reader cable", result: "Done, still not working" },
+      { n: 1, title: "Check the reader cable", result: "done, still not working" },
     ]);
   });
 
@@ -99,39 +99,54 @@ describe("every scenario", () => {
   );
 });
 
-describe("chatStatus and railStages", () => {
+describe("chatStatus", () => {
   const d = scenario("D");
 
   it("guides with step N of M while there is no outcome", () => {
     const state = choose(startChat("D"), d, option(startChat("D"), d, "next"));
     expect(chatStatus(state, d)).toEqual({ tone: "accent", label: "Guiding you · step 2 of 4" });
-    const stages = railStages(state, d);
-    expect(stages.map((stage) => stage.state)).toEqual(["done", "done", "active", "pending"]);
-    expect(stages[2]?.detail).toBe("Step 2 of 4: Restart the PIN pad");
-    expect(stages[1]?.detail).toBe("3 approved sources matched");
   });
 
-  it("reports a resolution in the pill and the rail", () => {
+  it("reports a resolution", () => {
     const start = startChat("D");
-    const state = choose(start, d, option(start, d, "resolved"));
-    expect(chatStatus(state, d)).toEqual({ tone: "ok", label: "Resolved" });
-    const stages = railStages(state, d);
-    expect(stages.every((stage) => stage.state === "done")).toBe(true);
-    expect(stages[2]?.detail).toBe("1 of 4 steps tried");
-    expect(stages[3]?.detail).toBe("Resolved, no ticket needed");
+    expect(chatStatus(choose(start, d, option(start, d, "resolved")), d)).toEqual({ tone: "ok", label: "Resolved" });
   });
 
-  it("reports a handoff in the pill and the rail", () => {
+  it("reports a handoff", () => {
     const last = walkToLastStep(d);
-    const state = choose(last, d, option(last, d, "ticket"));
-    expect(chatStatus(state, d)).toEqual({ tone: "info", label: "Handed to Store Systems" });
-    const stages = railStages(state, d);
-    expect(stages[2]?.detail).toBe("4 of 4 steps tried");
-    expect(stages[3]?.detail).toBe("INC-48213 sent to Store Systems");
+    expect(chatStatus(choose(last, d, option(last, d, "ticket")), d)).toEqual({
+      tone: "info",
+      label: "Handed to Store Systems",
+    });
+  });
+});
+
+describe("answerPhrase", () => {
+  it("lower-cases the first letter so the answer reads mid-sentence", () => {
+    expect(answerPhrase("Done, still not working")).toBe("done, still not working");
   });
 
-  it("names scenario C's last stage for a request", () => {
-    expect(railStages(startChat("C"), scenario("C"))[3]?.label).toBe("Submit the request");
+  it("keeps the pronoun I", () => {
+    expect(answerPhrase("I’ve entered the code")).toBe("I’ve entered the code");
+    expect(answerPhrase("I don’t have that number")).toBe("I don’t have that number");
+  });
+});
+
+describe("option weight", () => {
+  it("never offers more than one filled (primary) answer on a step", () => {
+    for (const s of SCENARIOS) {
+      for (const step of s.steps) {
+        expect(step.options.filter((candidate) => candidate.primary).length).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it("gives troubleshooting answers in A and D equal weight", () => {
+    for (const id of ["A", "D"] as const) {
+      for (const step of scenario(id).steps) {
+        expect(step.options.some((candidate) => candidate.primary)).toBe(false);
+      }
+    }
   });
 });
 

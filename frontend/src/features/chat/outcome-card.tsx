@@ -5,8 +5,8 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { type Ref, useState } from "react";
 
-import { IdBadge } from "@/components/common/mono";
-import { buttonVariants } from "@/components/ui/button";
+import { FOCAL_CARD } from "@/components/common/surfaces";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Scenario } from "@/types";
 
@@ -24,23 +24,22 @@ export function OutcomeCard({
   scenario,
   stepsTried,
   headingRef,
+  onRestart,
 }: {
   outcome: Exclude<Outcome, null>;
   scenario: Scenario;
   stepsTried: number;
   headingRef?: Ref<HTMLHeadingElement>;
+  onRestart: () => void;
 }) {
   if (outcome === "resolved") {
-    return <ResolvedCard text={scenario.resolved} headingRef={headingRef} />;
+    return <ResolvedCard text={scenario.resolved} headingRef={headingRef} onRestart={onRestart} />;
   }
   const { ticket } = scenario;
   return (
-    <motion.section
-      {...appear}
-      aria-labelledby="outcome-heading"
-      className="flex flex-col gap-4 rounded-2xl border-2 border-terra-border bg-surface p-5 shadow-card"
-    >
-      <div className="flex flex-wrap items-center gap-3">
+    <motion.section {...appear} aria-labelledby="outcome-heading" className={cn(FOCAL_CARD, "flex flex-col gap-3")}>
+      <div className="flex flex-col gap-1">
+        <span className="font-mono text-[13px] font-semibold text-terra-text">{ticket.id}</span>
         <h2
           id="outcome-heading"
           ref={headingRef}
@@ -49,41 +48,40 @@ export function OutcomeCard({
         >
           {ticket.heading}
         </h2>
-        <IdBadge>{ticket.id}</IdBadge>
       </div>
       <p className="text-base text-ink-2">{ticket.note}</p>
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <Detail term="Team" value={ticket.team} />
-        <Detail term="Priority" value={ticket.priority} />
-        <Detail term="What happens next" value={ticket.next} />
-        <Detail
-          term="Sent with the ticket"
-          value={`Your words + ${stepsTried} ${stepsTried === 1 ? "step" : "steps"} you tried`}
-        />
-      </dl>
-      <Link href="/tickets" className={cn(buttonVariants({ size: "touch" }), "w-fit")}>
-        View in My tickets
-      </Link>
+      <p className="text-[15px] text-muted-foreground">
+        {ticket.next} · your {stepsTried} {stepsTried === 1 ? "step is" : "steps are"} on the ticket
+      </p>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
+        <Link href="/tickets" className={buttonVariants({ size: "touch" })}>
+          Track this ticket
+        </Link>
+        <Button variant="ghostLink" className="text-base" onClick={onRestart}>
+          Start again
+        </Button>
+      </div>
     </motion.section>
   );
 }
 
-function Detail({ term, value }: { term: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-sm text-muted-foreground">{term}</dt>
-      <dd className="text-base font-semibold text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function ResolvedCard({ text, headingRef }: { text: string; headingRef?: Ref<HTMLHeadingElement> }) {
+function ResolvedCard({
+  text,
+  headingRef,
+  onRestart,
+}: {
+  text: string;
+  headingRef?: Ref<HTMLHeadingElement>;
+  onRestart: () => void;
+}) {
+  // Kept from the first design (§11.3): Analytics' employee rating needs a source.
+  // TODO: send the answer to the feedback API once it exists.
   const [helpful, setHelpful] = useState<"yes" | "no" | null>(null);
   return (
     <motion.section
       {...appear}
       aria-labelledby="outcome-heading"
-      className="flex flex-col gap-3 rounded-2xl border border-ok-border bg-ok-soft p-5"
+      className="flex flex-col gap-3 rounded-[18px] bg-ok-soft px-6 py-[22px] max-sm:px-4"
     >
       <div className="flex items-center gap-2 text-ok-ink">
         <CheckCircle2 className="size-6 shrink-0" aria-hidden />
@@ -97,15 +95,15 @@ function ResolvedCard({ text, headingRef }: { text: string; headingRef?: Ref<HTM
         </h2>
       </div>
       <p className="text-base text-ink-2">{text}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <span id="helpful-label" className="text-[15px] font-semibold text-ok-ink">
-          Was this helpful?
-        </span>
-        <div role="group" aria-labelledby="helpful-label" className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div role="group" aria-labelledby="helpful-label" className="flex flex-wrap items-center gap-2">
+          <span id="helpful-label" className="text-[15px] text-ink-3">
+            Did this help?
+          </span>
           {(
             [
               ["yes", "Yes"],
-              ["no", "Not really"],
+              ["no", "No"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -114,16 +112,24 @@ function ResolvedCard({ text, headingRef }: { text: string; headingRef?: Ref<HTM
               aria-pressed={helpful === value}
               onClick={() => setHelpful(value)}
               className={cn(
-                "min-h-11 rounded-[10px] border px-4 text-[15px] font-semibold",
+                "min-h-9 rounded-lg border px-3 text-sm font-semibold",
                 helpful === value
-                  ? "border-ok bg-ok text-white"
-                  : "border-ok-border bg-surface text-ok-ink hover:bg-surface-2",
+                  ? "border-ok-border bg-surface text-ok-ink"
+                  : "border-transparent text-ok-ink underline underline-offset-[3px] hover:bg-surface/60",
               )}
             >
               {label}
             </button>
           ))}
+          {helpful && (
+            <span role="status" className="text-sm text-muted-foreground">
+              Thanks, noted.
+            </span>
+          )}
         </div>
+        <Button variant="ghostLink" className="text-base" onClick={onRestart}>
+          Start again
+        </Button>
       </div>
     </motion.section>
   );

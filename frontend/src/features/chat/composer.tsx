@@ -1,44 +1,38 @@
 "use client";
 
-import { ArrowUp, Paperclip } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
  * Message box. Visual only in the prototype: nothing reads what is typed.
+ * The send button is not filled: a step's primary option is the one filled
+ * button in view (docs/design/frontend-prototype.md §11.3).
  * TODO: send the message to the conversation API once it exists.
  */
-export function Composer({ compact = false, className }: { compact?: boolean; className?: string }) {
+export function Composer({ id = "composer", className }: { id?: string; className?: string }) {
   return (
     <form
-      className={cn("flex items-center gap-2", className)}
+      className={cn(
+        "flex items-center gap-1 rounded-2xl border border-line-input bg-surface py-1 pr-1 pl-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-terra",
+        className,
+      )}
       onSubmit={(event) => event.preventDefault()}
     >
-      <label htmlFor={compact ? "composer-compact" : "composer"} className="sr-only">
+      <label htmlFor={id} className="sr-only">
         Message Relay
       </label>
       <input
-        id={compact ? "composer-compact" : "composer"}
+        id={id}
         type="text"
         autoComplete="off"
         placeholder="Reply, or describe a different problem…"
-        className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-line-input bg-surface px-3 text-base text-ink placeholder:text-muted-foreground"
+        className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted-foreground focus-visible:outline-none"
       />
-      {!compact && (
-        <Button type="button" variant="secondaryOutline" size="icon-touch" aria-label="Attach a screenshot">
-          <Paperclip aria-hidden />
-        </Button>
-      )}
-      {compact ? (
-        <Button type="submit" variant="dark" size="icon-touch" className="rounded-full" aria-label="Send">
-          <ArrowUp aria-hidden />
-        </Button>
-      ) : (
-        <Button type="submit" size="touch">
-          Send
-        </Button>
-      )}
+      <Button type="submit" variant="ghost" size="icon-touch" className="text-terra-text" aria-label="Send">
+        <ArrowUp aria-hidden />
+      </Button>
     </form>
   );
 }

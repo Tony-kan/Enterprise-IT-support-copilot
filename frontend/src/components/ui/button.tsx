@@ -45,6 +45,8 @@ const buttonVariants = cva(
         "icon-touch": "size-11 rounded-[10px] [&_svg:not([class*='size-'])]:size-5",
       },
     },
+    // Text-styled buttons sit flush with the text around them, whatever the size.
+    compoundVariants: [{ variant: ["ghostLink", "textToggle"], className: "h-auto px-0" }],
     defaultVariants: {
       variant: "default",
       size: "default",

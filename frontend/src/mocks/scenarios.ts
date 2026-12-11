@@ -7,8 +7,9 @@ import type { Scenario, ScenarioId, StepOption } from "@/types";
  */
 
 const FIX: StepOption = { label: "That fixed it", kind: "resolved" };
-const MORE: StepOption = { label: "Done, still not working", kind: "next", primary: true };
-const LAST: StepOption = { label: "Still not working", kind: "ticket", primary: true };
+// Equal weight: the person reports what happened; Relay does not nudge the answer.
+const MORE: StepOption = { label: "Done, still not working", kind: "next" };
+const LAST: StepOption = { label: "Still not working", kind: "ticket" };
 
 /** Troubleshooting steps: every step can fix it; the last one hands off. */
 function troubleshooting(
@@ -23,7 +24,7 @@ function troubleshooting(
 export const SCENARIOS: Scenario[] = [
   {
     id: "A",
-    pill: "A · VPN failure",
+    demoLabel: "VPN",
     ask: "My VPN won’t connect from home. It keeps saying “Gateway unreachable”, and I need the stock system before 10.",
     intro:
       "Sorry about that. Let’s get you connected. This looks like a gateway problem, not your account. I’ll take you through five quick checks; most people are back online by step 3.",
@@ -31,7 +32,6 @@ export const SCENARIOS: Scenario[] = [
     priority: "P3 · One person affected",
     confidence: 94,
     guard: "Read-only checks. Relay never changes your network settings for you.",
-    finalStage: "Fix it, or hand to IT",
     sources: [
       { id: "KB-0412", title: "VPN “Gateway unreachable”: troubleshooting" },
       { id: "KB-0198", title: "Choosing a VPN gateway (LLW-01, BLZ-01, MZU-01)" },
@@ -77,7 +77,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "B",
-    pill: "B · MFA new phone",
+    demoLabel: "MFA",
     ask: "I got a new phone and now I can’t approve sign-ins. The old phone was traded in.",
     intro:
       "I can move your sign-in approvals to your new phone. Because this changes how you prove who you are, I’ll check it’s really you first. That’s a security rule, not a sign anything is wrong.",
@@ -86,7 +86,6 @@ export const SCENARIOS: Scenario[] = [
     confidence: 97,
     guard:
       "Identity changes need verification first (POL-07). Every step is written to the Identity audit log.",
-    finalStage: "Fix it, or hand to IT",
     sources: [
       { id: "KB-0233", title: "Replacing your sign-in (MFA) device" },
       { id: "POL-07", title: "Identity verification for credential changes" },
@@ -146,7 +145,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "C",
-    pill: "C · Software request",
+    demoLabel: "Software",
     ask: "Can I get Power BI Desktop installed? I need it for the regional sales report.",
     intro:
       "Power BI Desktop is in the approved software catalogue. It needs a licence and your manager’s OK, so this is a request rather than a fault. I’ll set it up in three steps.",
@@ -154,7 +153,6 @@ export const SCENARIOS: Scenario[] = [
     priority: "P4 · Standard request",
     confidence: 91,
     guard: "Licensed software always needs manager approval (POL-12). Relay can’t skip it.",
-    finalStage: "Submit the request",
     sources: [
       { id: "CAT-PBI", title: "Software catalogue: Power BI Desktop" },
       { id: "POL-12", title: "Licensed software approval" },
@@ -195,7 +193,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "D",
-    pill: "D · POS terminal down",
+    demoLabel: "Till",
     ask: "Till 3 at Store 04 (Old Town) is frozen on “Card reader not found”. We have a queue.",
     intro:
       "A till down while you’re trading is urgent. Let’s try the fast fixes. If they don’t work in a few minutes, Store Systems gets it straight away. Meanwhile, Tills 2 and 4 can take cards.",
@@ -203,7 +201,6 @@ export const SCENARIOS: Scenario[] = [
     priority: "P2 · Trading impact",
     confidence: 96,
     guard: "3 other outlets reported this error today. Relay will link your ticket to theirs.",
-    finalStage: "Fix it, or hand to IT",
     sources: [
       { id: "KB-0520", title: "POS: “Card reader not found”" },
       { id: "KB-0522", title: "Restarting the PIN pad safely" },
