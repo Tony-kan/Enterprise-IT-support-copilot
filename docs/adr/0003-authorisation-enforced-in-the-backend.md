@@ -1,6 +1,6 @@
 # 0003. Authorisation enforced in the backend, before retrieval reaches the LLM
 
-- **Status:** Accepted
+- **Status:** Accepted. Tenant references amended by [ADR 0008](0008-single-organisation-deployment.md).
 - **Date:** 2026-12-10
 
 ## Context

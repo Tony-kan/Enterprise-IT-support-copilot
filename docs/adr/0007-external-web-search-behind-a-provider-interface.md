@@ -1,6 +1,6 @@
 # 0007. External web search behind a provider interface, Tavily first
 
-- **Status:** Accepted
+- **Status:** Accepted. Tenant references amended by [ADR 0008](0008-single-organisation-deployment.md).
 - **Date:** 2026-12-10
 
 ## Context

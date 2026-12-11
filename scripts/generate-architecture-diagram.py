@@ -150,7 +150,7 @@ node(24, A_Y, 140, A_H, "purple", 1, ["Employee"],
      ["Describes the issue", "in the support chat", "(Next.js frontend)"])
 # 2 API & authorisation
 node(196, A_Y, 160, A_H, "blue", 2, ["API and", "authorisation"],
-     ["FastAPI resolves", "tenant, department", "and roles. Enforces", "every permission."])
+     ["FastAPI resolves the", "user, department and", "roles. Enforces", "every permission."])
 # 3 classify
 node(col[0], A_Y, CW, A_H, "blue", 3, ["classify_query"],
      ["Internal policy?", "General technical?", "Current public info?", "Too ambiguous?"],
@@ -164,7 +164,7 @@ node(col[1], A_Y, CW, A_H, "rose", 4, ["check_sensitivity"],
      mono=True)
 # 5 retrieve internal
 node(col[2], A_Y, CW, A_H, "green", 5, ["retrieve_internal"],
-     ["Hybrid search over", "pgvector, filtered by", "tenant, department", "and document", "permission."],
+     ["Hybrid search over", "pgvector, filtered by", "department, role", "and document", "permission."],
      mono=True)
 # 6 evaluate evidence
 node(col[3], A_Y, CW, A_H, "amber", 6, ["evaluate_evidence"],
@@ -238,7 +238,7 @@ steps = [
     ("Documents", ["PDF, DOCX and", "other formats"]),
     ("Validate, store", ["File and security", "checks; object", "storage"]),
     ("Parse and OCR", ["Docling;", "PaddleOCR where", "needed"]),
-    ("Chunk, tag, embed", ["Tenant, department,", "permission metadata;", "BGE-M3 candidate"]),
+    ("Chunk, tag, embed", ["Department, role and", "permission metadata;", "BGE-M3 candidate"]),
     ("PostgreSQL", ["+ pgvector: vectors,", "metadata and", "permissions"]),
 ]
 for i, (head, body) in enumerate(steps):
@@ -258,7 +258,7 @@ for j, (line, w, f) in enumerate([
     ("Tavily (initial provider)", 600, TEXT),
     ("Brave Search or Exa later,", 400, MUTED),
     ("without agent changes", 400, MUTED),
-    ("Tenant opt-in; every", 400, MUTED),
+    ("Off unless enabled; every", 400, MUTED),
     ("query audit-logged", 400, MUTED),
 ]):
     t(904, 848 + j * 16, line, size=11.5, weight=w, fill=f, anchor="middle")
@@ -297,14 +297,14 @@ for i, (k, dashed, s) in enumerate(legend):
 out.append('<rect x="24" y="964" width="1552" height="40" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>')
 rich(40, 989, [
     ("Across every step: ", TEXT, 700),
-    ("tenant isolation · audit log, including the exact text of every external query · "
+    ("permission checks · audit log, including the exact text of every external query · "
      "Langfuse / OpenTelemetry traces · knowledge-gap analytics for administrators (§7.9) · "
-     "content from documents, tickets and the web is data, never instructions", MUTED, 400),
+     "documents, tickets and web pages are data, never instructions", MUTED, 400),
 ], size=12.5)
 
 out.append('<rect x="24" y="1018" width="1552" height="70" rx="12" fill="#fff8e6" stroke="#d99a00"/>')
 t(44, 1047, "GOAL", size=14, weight=800, fill="#92400e")
-t(104, 1046, "Answer from the knowledge this employee is authorised to see first. Search the web only when it is needed, permitted for the tenant and safe to send.",
+t(104, 1046, "Answer from the knowledge this employee is authorised to see first. Search the web only when it is needed, switched on and safe to send.",
   size=13.5, fill=TEXT)
 t(104, 1068, "When the evidence is missing, restricted, out of date or unavailable, say which, and hand over to a person. Never guess.",
   size=13.5, fill=TEXT)

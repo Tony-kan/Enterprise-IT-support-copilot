@@ -16,3 +16,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0005](0005-backend-packaging-with-pip.md) | Backend packaged with pyproject.toml and pip | Accepted |
 | [0006](0006-add-dependencies-with-the-feature-that-needs-them.md) | Add dependencies with the feature that needs them | Accepted |
 | [0007](0007-external-web-search-behind-a-provider-interface.md) | External web search behind a provider interface, Tavily first | Accepted |
+| [0008](0008-single-organisation-deployment.md) | Single-organisation deployment; multi-tenancy out of scope | Accepted |

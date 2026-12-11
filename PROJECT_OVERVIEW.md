@@ -7,7 +7,7 @@
 **Initial reference customer:** Chuma Retail & Distribution Group (CRDG)  
 **Customer status:** Fictional reference organization
 
-**Contents:** [1. Problem Statement](#1-problem-statement) · [2. Proposed Solution](#2-proposed-solution) · [3. Problems the System Must Address](#3-problems-the-system-must-address) · [4. Internal IT Knowledge Sources](#4-internal-it-knowledge-sources) · [5. Primary Users and System Actors](#5-primary-users-and-system-actors) · [6. Fictional Reference Customer](#6-fictional-reference-customer) · [7. Core Functional Modules](#7-core-functional-modules) · [8. Example End-to-End Workflows](#8-example-end-to-end-workflows) · [9. Agent Execution Permissions](#9-agent-execution-permissions) · [10. Security and Governance](#10-security-and-governance) · [11. LLM Provider Strategy](#11-llm-provider-strategy) · [12. Proposed Technical Architecture](#12-proposed-technical-architecture) · [13. Multi-Tenant and Industry-Agnostic Architecture](#13-multi-tenant-and-industry-agnostic-architecture) · [14. Non-Functional Requirements](#14-non-functional-requirements) · [15. AI Evaluation and Quality Assurance](#15-ai-evaluation-and-quality-assurance) · [16. Initial MVP Scope](#16-initial-mvp-scope) · [17. Expected Product Outcome](#17-expected-product-outcome) · [18. External Web Search and Knowledge Retrieval](#18-external-web-search-and-knowledge-retrieval) · [19. Instructions to Claude Code](#19-instructions-to-claude-code)
+**Contents:** [1. Problem Statement](#1-problem-statement) · [2. Proposed Solution](#2-proposed-solution) · [3. Problems the System Must Address](#3-problems-the-system-must-address) · [4. Internal IT Knowledge Sources](#4-internal-it-knowledge-sources) · [5. Primary Users and System Actors](#5-primary-users-and-system-actors) · [6. Fictional Reference Customer](#6-fictional-reference-customer) · [7. Core Functional Modules](#7-core-functional-modules) · [8. Example End-to-End Workflows](#8-example-end-to-end-workflows) · [9. Agent Execution Permissions](#9-agent-execution-permissions) · [10. Security and Governance](#10-security-and-governance) · [11. LLM Provider Strategy](#11-llm-provider-strategy) · [12. Proposed Technical Architecture](#12-proposed-technical-architecture) · [13. Single-Organization Deployment and Industry-Agnostic Design](#13-single-organization-deployment-and-industry-agnostic-design) · [14. Non-Functional Requirements](#14-non-functional-requirements) · [15. AI Evaluation and Quality Assurance](#15-ai-evaluation-and-quality-assurance) · [16. Initial MVP Scope](#16-initial-mvp-scope) · [17. Expected Product Outcome](#17-expected-product-outcome) · [18. External Web Search and Knowledge Retrieval](#18-external-web-search-and-knowledge-retrieval) · [19. Instructions to Claude Code](#19-instructions-to-claude-code)
 
 ---
 
@@ -474,7 +474,7 @@ The system must preserve document metadata and access-control information throug
 | **5.1 Employees** | Employees use the copilot to:<br>• Ask IT-related questions.<br>• Report technical problems.<br>• Follow troubleshooting instructions.<br>• Check support request status.<br>• Submit IT support requests.<br>• Request human assistance. |
 | **5.2 IT Support Technicians** | Technicians use the system to:<br>• Investigate reported incidents.<br>• Search internal technical documentation.<br>• Retrieve previous incident resolutions.<br>• Receive AI-generated investigation summaries.<br>• Review troubleshooting activities.<br>• Manage assigned tickets.<br>• Document resolutions.<br>• Escalate incidents. |
 | **5.3 IT Administrators** | IT administrators manage:<br>• Users and permissions.<br>• Departments and support teams.<br>• Knowledge sources.<br>• Document ingestion.<br>• Support categories.<br>• Escalation rules.<br>• System configurations.<br>• Audit records.<br>• AI provider settings.<br>• Analytics and evaluation. |
-| **5.4 Organization Administrators** | Authorized organization administrators manage tenant-level configurations, organizational structure, and access to the platform. |
+| **5.4 Organization Administrators** | Authorized organization administrators manage organization-level configurations, organizational structure, and access to the platform. |
 
 # 6. Fictional Reference Customer
 
@@ -541,7 +541,7 @@ These systems provide realistic support scenarios. They do not imply that the MV
 
 | § | Module | Scope | Rule |
 |---|---|---|---|
-| [7.1](#71-authentication-and-identity-management) | Authentication and Identity Management | Login, roles, tenant and department membership, sessions, OIDC | — |
+| [7.1](#71-authentication-and-identity-management) | Authentication and Identity Management | Login, roles, department membership, sessions, OIDC | — |
 | [7.2](#72-enterprise-knowledge-management) | Enterprise Knowledge Management | Documents, categories, metadata, versions, permissions | — |
 | [7.3](#73-document-ingestion) | Document Ingestion | Pipeline from upload to searchable, permission-tagged vectors | Use asynchronous processing for document ingestion. |
 | [7.4](#74-retrieval-augmented-generation) | Retrieval-Augmented Generation | Hybrid, permission-aware search with source attribution | The system must enforce access permissions before restricted content reaches the LLM. |
@@ -558,7 +558,7 @@ These systems provide realistic support scenarios. They do not imply that the MV
 
 - Secure authentication.
 - Role-based access control.
-- Tenant and department membership.
+- Department membership.
 - User administration.
 - Session management.
 - OIDC identity provider integration.
@@ -823,7 +823,6 @@ Security is a fundamental requirement.
 
 Implement:
 
-- Tenant isolation.
 - Role-based access control.
 - Department-level permissions.
 - Permission-filtered retrieval.
@@ -909,11 +908,15 @@ Technology selection should be justified by actual requirements. Avoid unnecessa
 
 ---
 
-# 13. Multi-Tenant and Industry-Agnostic Architecture
+# 13. Single-Organization Deployment and Industry-Agnostic Design
 
 CRDG is only the initial reference customer.
 
-The product must be reusable across organizations in:
+The platform is built for a single organization. One deployment serves one organization: its departments, users, support teams and knowledge. Multi-tenancy, meaning several organizations served from one deployment with their data isolated from each other, is out of scope for now. Do not add tenant identifiers, tenant tables or tenant-scoped logic ahead of a real need; if multi-tenancy is ever required, it will be a separate decision.
+
+A single organization does not mean every employee sees everything. Department, role and document permissions apply across database access, APIs, retrieval and agent tools exactly as §7.4 and §10 require.
+
+The product should remain reusable, through separate deployments, by organizations in:
 
 - Retail and distribution.
 - Banking and financial services.
@@ -925,9 +928,9 @@ The product must be reusable across organizations in:
 - Telecommunications.
 - Other IT-dependent industries.
 
-The following must be configurable:
+The following must be configurable within a deployment:
 
-- Organizations and tenants.
+- The organization's profile and structure.
 - Departments and business units.
 - Users and roles.
 - Support teams.
@@ -941,8 +944,6 @@ The following must be configurable:
 
 Retail-specific systems such as POS terminals and warehouse scanners must not be hardcoded into the core product.
 
-All tenant-specific information must be isolated across database access, APIs, retrieval, and agent tools.
-
 ---
 
 # 14. Non-Functional Requirements
@@ -954,7 +955,7 @@ The platform should provide:
 - Observable agent execution.
 - Traceable retrieval and generation.
 - Controlled retries and fault handling.
-- Secure tenant isolation.
+- Enforced department, role and document permissions.
 - Maintainable modular components.
 - Consistent API validation and error handling.
 - Automated testing.
@@ -973,7 +974,7 @@ The system must be evaluated on actual support task performance, not merely whet
 | Generation evaluation | Faithfulness · Answer relevance · Context relevance · Citation correctness · Groundedness · Hallucination rate |
 | Agent evaluation | Task completion rate · Tool selection accuracy · Tool execution success rate · Correct escalation rate · Workflow completion rate · Recovery from tool failures |
 | Retrieval routing evaluation (§18) | External search precision (searched only when needed) · External search recall (searched when needed) · Sensitive-query leakage to external providers (target: none) · Correct abstention when evidence is insufficient · Out-of-date source detection |
-| Security evaluation | Cross-tenant data isolation · Department permission enforcement · Unauthorized retrieval prevention · Prompt injection resistance · Tool authorization enforcement · Audit completeness |
+| Security evaluation | Department permission enforcement · Unauthorized retrieval prevention · Prompt injection resistance · Tool authorization enforcement · Audit completeness |
 
 Maintain a representative evaluation dataset containing support questions, relevant documents, expected answers, and expected escalation decisions.
 
@@ -1192,7 +1193,7 @@ flowchart TD
     G --> OUT[Answer with citations,<br/>or a statement that evidence is insufficient]
 ```
 
-"External allowed" means all of: the query is not about organization-specific information, the sensitivity check passed, and external search is enabled for the tenant. A query that is direct-to-external but fails the sensitivity check falls back to internal retrieval only.
+"External allowed" means all of: the query is not about organization-specific information, the sensitivity check passed, and external search is enabled for the organization. A query that is direct-to-external but fails the sensitivity check falls back to internal retrieval only.
 
 ## 18.4 Security and Data Protection
 
@@ -1208,10 +1209,10 @@ External retrieval introduces additional security considerations. Implement the 
 ### Additional safeguards
 
 - **Outbound queries are written, not copied.** The search query is built from the employee's question after sanitization. Text from retrieved internal documents is never pasted into an external query, even when it would sharpen the search.
-- **Tenant opt-in.** External search is enabled per tenant (§13, "External integrations"). Some organizations, for example in banking, healthcare or government, may not permit queries to leave their environment at all.
-- **Outbound audit trail.** Every external query is audit-logged with the tenant, the user, the provider and the exact text sent, so a reviewer can verify that nothing confidential left (§10).
-- **The software estate is itself sensitive.** A query naming the exact product and version an organization runs tells the provider about its attack surface. For advisory lookups, prefer searching by product and matching affected versions locally; tenant policy decides how specific a query may be.
-- **Provider terms.** Review the provider's data-retention and usage terms before enabling external search for a tenant.
+- **Off unless enabled.** External search is switched on by configuration for the organization (§13, "External integrations"). Some organizations, for example in banking, healthcare or government, may not permit queries to leave their environment at all.
+- **Outbound audit trail.** Every external query is audit-logged with the user, the provider and the exact text sent, so a reviewer can verify that nothing confidential left (§10).
+- **The software estate is itself sensitive.** A query naming the exact product and version an organization runs tells the provider about its attack surface. For advisory lookups, prefer searching by product and matching affected versions locally; organization policy decides how specific a query may be.
+- **Provider terms.** Review the provider's data-retention and usage terms before enabling external search.
 - **Execution level.** External search is a Level 1, read-only tool (§9). Nothing in a search result can cause a Level 2 operation by itself.
 
 ## 18.5 Response and Source Attribution
@@ -1263,7 +1264,7 @@ Retrieval fails in more ways than "nothing found". Each failure below is a disti
 | **Conflicting (internal)** | Two approved documents disagree | The current version is used (§4.2 versioning); if both are current, both are shown and the conflict is stated rather than resolved silently | Both document owners are notified |
 | **Conflicting (internal vs external)** | Internal and external sources disagree | For organization policy and procedure, the internal source governs and the discrepancy is noted. For public facts such as release versions and advisories, the dated external source is shown and the internal document is flagged as possibly outdated. The employee is never told to deviate from company procedure on the strength of an external source. | The internal document's owner is notified |
 | **No usable external result** | External results are empty, irrelevant, low-credibility, or too old for the question | That a reliable answer could not be established, with an offer to escalate | — |
-| **Lookup unavailable** | Internal retrieval errored, the provider failed, timed out or rate-limited, or external search is disabled for the tenant | That the lookup could not be completed. "Could not check" is never worded as "nothing found". Any internal answer still stands, and the employee can retry. | Logged as an operational failure (§7.9), not as a knowledge gap |
+| **Lookup unavailable** | Internal retrieval errored, the provider failed, timed out or rate-limited, or external search is disabled | That the lookup could not be completed. "Could not check" is never worded as "nothing found". Any internal answer still stands, and the employee can retry. | Logged as an operational failure (§7.9), not as a knowledge gap |
 | **Sensitive, external needed** | The question needs public information, but sanitization would strip its meaning | That external search is not used for this question; internal evidence only, or escalation | — |
 | **Ambiguous** | Too little detail to retrieve well, for example an error code without the product | A clarifying question, before any retrieval and in particular before any external search | — |
 
@@ -1271,7 +1272,7 @@ Retrieval fails in more ways than "nothing found". Each failure below is a disti
 
 - **The model's own knowledge is not evidence.** A question about what is "latest", "current" or "recent" is never answered from the language model's training data. If the search fails, the copilot says it cannot confirm the current answer.
 - **Every source shows its date where known:** the last-reviewed or updated date of an internal document, and the publication date of an external one. Answers to time-sensitive questions state the date they are accurate as of.
-- **Freshness windows are configured per tenant and per question type.** A security advisory goes stale faster than a configuration guide; an IT policy follows its own review cycle.
+- **Freshness windows are configured per question type.** A security advisory goes stale faster than a configuration guide; an IT policy follows its own review cycle.
 - **Internal documents carry review metadata:** owner, last-reviewed date and next review date, extending the metadata kept in §4.2.
 - **Cached external results** carry their retrieval time and expire.
 - **"Latest" and "approved" are different questions.** "What is the latest version of our VPN client?" combines a public fact (the vendor's latest release, external) and a company decision (the version approved for use, internal). The answer gives both and says which is which.
@@ -1340,7 +1341,7 @@ Ensure that secrets are never committed to version control or exposed to the fro
 
 External search should be configurable so it can be disabled without affecting internal RAG functionality.
 
-The environment flag is a deployment-wide switch. Each tenant must additionally enable external search before it is used for that tenant's employees ([§18.4](#additional-safeguards)).
+Because one deployment serves one organization, this flag is the organization's switch for external search ([§18.4](#additional-safeguards)).
 
 ## 18.10 Testing and Evaluation
 
@@ -1411,6 +1412,7 @@ When generating documentation or implementing features:
 13. Update documentation as implementation evolves, while preserving the original business requirements.
 14. Keep external web search optional, sanitized and subordinate to authorized internal knowledge (§18).
 15. Report missing, restricted, out-of-date and unavailable evidence as such; never fill the gap from model knowledge (§18.7).
+16. Build for a single organization. Multi-tenancy is out of scope; department, role and document permissions still apply everywhere (§13).
 
 Use this document together with `CLAUDE.md`.
 

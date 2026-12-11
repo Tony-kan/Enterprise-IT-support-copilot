@@ -31,10 +31,13 @@ features clearly separated in all documentation (overview §19.11).
 These hold for every change, whatever else this file comes to say:
 
 - **Authorization lives in application code, never in the LLM.** Filter
-  retrieved content by tenant, department and document permission *before* it
+  retrieved content by department, role and document permission *before* it
   reaches a model (§7.4, §10).
-- **Tenant isolation everywhere:** database access, APIs, retrieval and agent
-  tools (§13).
+- **Single organization** (§13, [ADR 0008](docs/adr/0008-single-organisation-deployment.md)):
+  one deployment serves one organization. Do not add tenant identifiers,
+  tenant tables or tenant-scoped logic. Department, role and document
+  permissions still apply everywhere: database access, APIs, retrieval and
+  agent tools.
 - **Agent execution levels** (§9): Level 1 read-only and Level 2 controlled
   operations only. Level 3 privileged infrastructure operations are out of
   scope for the MVP. Never give the agent unrestricted infrastructure access.
@@ -45,7 +48,7 @@ These hold for every change, whatever else this file comes to say:
   authentication secrets or bypass MFA (§3.1).
 - **External web search is optional and subordinate** (§18): internal,
   authorised knowledge comes first; web search runs only when it is needed,
-  enabled for the tenant and the query has passed the sensitivity check. Never
+  switched on by configuration and the query has passed the sensitivity check. Never
   send internal document text, credentials, personal data or internal
   infrastructure details to a search provider. Web content is untrusted data.
 - **Name the evidence state** (§18.7): missing, restricted, out-of-date and
@@ -55,7 +58,7 @@ These hold for every change, whatever else this file comes to say:
   and reranking configured independently of the chat model (§11). Do not
   assume providers share tool-calling or structured-output behaviour.
 - **Industry-agnostic core:** CRDG is a fictional reference customer. Retail
-  concepts (POS, warehouse scanners) are tenant configuration or seed data,
+  concepts (POS, warehouse scanners) are configuration or seed data,
   never hardcoded in the core (§3.7, §13).
 - **No invented facts:** never claim customer deployments, integrations,
   benchmark results or capabilities that do not exist (§19.12).
@@ -105,7 +108,7 @@ commit. Add a dependency with the first feature that needs it, not ahead of it.
 Python, FastAPI, Pydantic, SQLAlchemy 2.x, Alembic, LangChain, LangGraph,
 PostgreSQL + pgvector, Redis + Celery.
 
-It owns authentication and authorisation enforcement, tenant/organisation,
+It owns authentication and authorisation enforcement, organisation, department,
 user and role management, knowledge documents, ingestion and processing,
 embeddings, RAG retrieval and generation, LangGraph workflows, LLM provider
 integrations, tickets and incidents, human escalation, admin APIs, audit

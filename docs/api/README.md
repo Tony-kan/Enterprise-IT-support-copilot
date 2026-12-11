@@ -12,7 +12,7 @@ endpoint is added or changed, update this file in the same commit.
 | Validation | Pydantic models on the backend, Zod schemas on the frontend | Decided |
 | CORS | Allowed origins come from the backend `CORS_ORIGINS` setting | Implemented |
 | Authentication | OIDC bearer token on every endpoint except health | Planned |
-| Tenancy | Tenant comes from the authenticated identity, never from a request parameter | Planned |
+| Identity | The caller's user, department and roles come from the authenticated token, never from a request parameter | Planned |
 | Errors | One consistent error body across all endpoints | **Open:** format not yet chosen |
 | Pagination | Not yet needed | Open |
 

@@ -23,7 +23,7 @@ flowchart LR
 
     subgraph Backend["FastAPI backend"]
         API[REST API]
-        AUTHZ[Authorisation<br/>tenant · department · role]
+        AUTHZ[Authorisation<br/>department · role · document]
         RAG[Retrieval<br/>hybrid search + rerank]
         AGENT[LangGraph agent]
         TOOLS[Agent tools<br/>Level 1 + Level 2 only]
@@ -63,7 +63,7 @@ flowchart LR
 
 - **Frontend:** presentation and user-facing states only. Any role gating it
   does is UX; it enforces nothing.
-- **Backend API:** every authorisation decision. Tenant, department and
+- **Backend API:** every authorisation decision. Department, role and
   document permissions are applied in application code.
 - **Retrieval:** returns only chunks the caller may see. The permission filter
   is part of the database query, so restricted content never reaches the LLM
@@ -74,7 +74,7 @@ flowchart LR
 - **Tools:** Level 1 (read-only) and Level 2 (controlled operations such as
   creating tickets). Level 3 infrastructure operations are out of scope for the
   MVP (overview §9).
-- **Web search tool:** optional, enabled per tenant. Takes only a sanitised
+- **Web search tool:** optional, off unless switched on in configuration. Takes only a sanitised
   query, never internal document text, and returns structured, dated results
   that the agent validates before use. The provider sits behind an interface
   so Tavily can be replaced (overview §18).
@@ -94,7 +94,7 @@ sequenceDiagram
 
     E->>FE: "VPN will not connect from home"
     FE->>API: POST message (bearer token)
-    API->>API: Resolve tenant, department, roles
+    API->>API: Resolve user, department, roles
     API->>AG: Run turn with caller's identity
     AG->>M: Classify issue
     AG->>R: Search VPN procedures (caller's permissions)
@@ -136,14 +136,14 @@ Decisions not yet made. Each becomes an ADR once settled.
 
 - Embedding model and reranker (BGE-M3 and a BGE reranker are the candidates)
   and how they are hosted.
-- Tenant isolation mechanism in PostgreSQL: a tenant column with enforced
-  query filters, row-level security, or both.
+- How document permissions are enforced in PostgreSQL: filters built into
+  every retrieval query, row-level security, or both.
 - Standard API error response format (see [api/README.md](../api/README.md)).
 - Whether Keycloak runs in local development or is stubbed.
 - How sensitivity detection works before an external call: rules,
   a classifier, an LLM check, or a combination, and how it is evaluated.
-- Default freshness windows per question type, and whether tenants can
-  override them (overview §18.7).
+- Default freshness windows per question type, and whether administrators can
+  change them (overview §18.7).
 - Object storage for uploaded documents. MinIO no longer publishes a public
   community image; SeaweedFS, RustFS and Garage are S3-compatible
   candidates.
