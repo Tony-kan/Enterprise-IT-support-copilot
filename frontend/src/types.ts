@@ -95,14 +95,10 @@ export type AffectedSite = {
   site: string;
   ticket: string;
   tills: string;
-  firmware: string;
-  hardware: string;
   firstReport: string;
 };
 
-export type EvidenceType = "Change" | "Log" | "Asset" | "Vendor";
-
-export type Evidence = { type: EvidenceType; text: string; ref: string };
+export type Evidence = { text: string; ref: string };
 
 export type SuggestedAction = {
   id: string;
@@ -118,25 +114,20 @@ export type Incident = {
   responseDue: string;
   opened: string;
   linked: string[];
-  assignment: string;
-  investigation: { label: string; done: boolean }[];
   cause: {
     confidence: number;
     summary: string;
-    citations: string[];
     alternative: { summary: string; confidence: number; whyLessLikely: string };
   };
   affected: AffectedSite[];
   evidence: Evidence[];
   actions: SuggestedAction[];
+  /** Drafted by Relay; "In progress" is built from the accepted actions. */
   handover: {
     to: string;
     situation: string;
-    likelyCause: string;
-    alreadyTried: string;
-    openQuestions: string[];
-    contacts: string;
-    sentStatus: string;
+    cause: string;
+    stillOpen: string;
   };
 };
 

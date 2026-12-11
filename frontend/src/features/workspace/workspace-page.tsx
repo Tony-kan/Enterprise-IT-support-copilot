@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 
-import { IdBadge } from "@/components/common/mono";
-import { Pill, priorityTone } from "@/components/common/pill";
+import { Panes } from "@/components/common/panes";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
 import { TabPanel, Tabs } from "@/components/common/tabs";
 import type { Incident } from "@/types";
@@ -18,7 +17,7 @@ type Tab = "investigation" | "handover";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "investigation", label: "Investigation" },
-  { value: "handover", label: "Handover summary" },
+  { value: "handover", label: "Handover" },
 ];
 
 /** Incident workspace (workflow E): the queue beside one incident's investigation and handover. */
@@ -26,24 +25,26 @@ export function WorkspacePage({ incidentId }: { incidentId: string }) {
   const incident = useIncident(incidentId);
 
   return (
-    <div className="flex flex-wrap items-start gap-6">
-      <Queue currentId={incidentId} />
-      <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5 min-[900px]:border-l min-[900px]:border-line min-[900px]:pl-6">
-        {incident.isPending ? (
-          <LoadingBlock label="Loading the incident" />
-        ) : incident.isError ? (
-          <LoadError onRetry={() => void incident.refetch()} retrying={incident.isFetching}>
-            This incident could not be loaded.
-          </LoadError>
-        ) : incident.data === null ? (
-          <p className="rounded-2xl border border-line bg-surface p-6 text-base text-muted-foreground">
-            There is no incident {incidentId} in your workspace.
-          </p>
-        ) : (
-          <IncidentView key={incident.data.id} incident={incident.data} />
-        )}
-      </div>
-    </div>
+    <Panes
+      listClassName="@[820px]:flex-[1_1_260px]"
+      detailClassName="@[820px]:flex-[999_1_560px]"
+      list={<Queue currentId={incidentId} />}
+      detail={
+        <div className="flex max-w-[720px] flex-col gap-6">
+          {incident.isPending ? (
+            <LoadingBlock label="Loading the incident" />
+          ) : incident.isError ? (
+            <LoadError onRetry={() => void incident.refetch()} retrying={incident.isFetching}>
+              This incident could not be loaded.
+            </LoadError>
+          ) : incident.data === null ? (
+            <p className="text-base text-muted-foreground">There is no incident {incidentId} in your workspace.</p>
+          ) : (
+            <IncidentView key={incident.data.id} incident={incident.data} />
+          )}
+        </div>
+      }
+    />
   );
 }
 
@@ -57,19 +58,11 @@ function IncidentView({ incident }: { incident: Incident }) {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <IdBadge>{incident.id}</IdBadge>
-          <Pill tone={priorityTone(incident.priority)}>{incident.priority}</Pill>
-          <Pill tone="warn">{incident.responseDue}</Pill>
-          <span className="text-sm text-muted-foreground">{incident.opened}</span>
-        </div>
-        <h1 className="text-[30px] leading-[1.1] font-bold text-ink">{incident.title}</h1>
-        <div className="flex flex-wrap gap-2 text-sm">
-          <span className="rounded-lg border border-line bg-surface px-2.5 py-1 text-ink-3">
-            Linked: <span className="font-mono">{incident.linked.join(", ")}</span>
-          </span>
-          <span className="rounded-lg border border-line bg-surface px-2.5 py-1 text-ink-3">{incident.assignment}</span>
-        </div>
+        <p className="font-mono text-[13px] text-muted-foreground">
+          {incident.id} · {incident.priority.split(" · ")[0]} · linked to {incident.linked.length} others
+        </p>
+        <h1 className="text-[28px] leading-tight font-bold text-ink">{incident.title}</h1>
+        <p className="text-[15px] font-semibold text-warn-ink">{incident.responseDue}</p>
       </header>
 
       <Tabs label="Incident views" idPrefix="incident" tabs={TABS} value={tab} onChange={setTab} />

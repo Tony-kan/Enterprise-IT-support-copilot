@@ -2,7 +2,7 @@ import type { Incident, SuggestedAction } from "@/types";
 
 /*
  * The handover is built from the investigation plus the technician's
- * decisions: only actions they accepted are "in flight". Pure, so the
+ * decisions: only actions they accepted are "in progress". Pure, so the
  * Investigation and Handover tabs cannot disagree.
  */
 
@@ -20,27 +20,21 @@ export function actionsInFlight(actions: SuggestedAction[], accepted: Accepted):
 /** The handover as plain text, for pasting into another tool. */
 export function handoverText(incident: Incident, accepted: Accepted): string {
   const { handover } = incident;
-  const inFlight = actionsInFlight(incident.actions, accepted);
+  const inProgress = actionsInFlight(incident.actions, accepted);
   return [
     `Handover: ${incident.id} · ${incident.title}`,
-    `To: ${handover.to}`,
+    `For: ${handover.to}`,
     "",
     "Situation",
     handover.situation,
     "",
-    "Likely cause",
-    handover.likelyCause,
+    "Cause",
+    handover.cause,
     "",
-    "Already tried",
-    handover.alreadyTried,
+    "In progress",
+    ...(inProgress.length > 0 ? inProgress.map((action) => `- ${action.title}`) : ["- Nothing yet"]),
     "",
-    "Actions in flight",
-    ...(inFlight.length > 0 ? inFlight.map((action) => `- ${action.title}`) : ["- None yet"]),
-    "",
-    "Open questions for L3",
-    ...handover.openQuestions.map((question) => `- ${question}`),
-    "",
-    "Contacts",
-    handover.contacts,
+    "Still open",
+    handover.stillOpen,
   ].join("\n");
 }

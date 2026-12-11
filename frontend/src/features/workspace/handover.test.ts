@@ -23,13 +23,13 @@ describe("handover", () => {
 
   it("writes the accepted actions into the plain-text handover", () => {
     const text = handoverText(incident, { a2: true });
-    expect(text).toContain("To: Store Systems L3 · night shift");
-    expect(text).toContain("- Pause the 4.12.0 rollout for the other 7 outlets");
-    expect(text).not.toContain("Roll back the 4 affected PIN pads");
-    expect(text).toContain("Has the vendor confirmed 4.12.0 is unsafe on rev B?");
+    expect(text).toContain("For: Store Systems L3, night shift");
+    expect(text).toContain("In progress\n- Pause 4.12.0 for the other 7 outlets");
+    expect(text).not.toContain("Roll back the 4 PIN pads");
+    expect(text).toContain("Still open\nVendor hasn’t confirmed the fault yet (VEND-PP-412).");
   });
 
-  it("says none yet when nothing is accepted", () => {
-    expect(handoverText(incident, {})).toContain("Actions in flight\n- None yet");
+  it("says nothing yet when nothing is accepted", () => {
+    expect(handoverText(incident, {})).toContain("In progress\n- Nothing yet");
   });
 });
