@@ -82,12 +82,7 @@ function AnalyticsView({ data }: { data: Analytics }) {
           </h2>
           <div className="flex flex-col gap-3">
             {data.byCategory.map((row) => (
-              <BarRow
-                key={row.label}
-                label={row.label}
-                value={row.value}
-                emphasis={row.lagging ? "muted" : "default"}
-              />
+              <BarRow key={row.label} label={row.label} value={row.value} />
             ))}
           </div>
           {data.byCategory

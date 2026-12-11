@@ -148,6 +148,9 @@ screen that needs it.
 
 ## 5. Screens
 
+> The minimal UI pass in [§11](#11-minimal-ui-pass) changes every screen
+> below. Where the two differ, §11 wins.
+
 ### 5.1 Chat with Relay (`/chat`): workflows A–D
 
 Two columns that wrap: conversation (`flex: 999 1 520px`) and the "What Relay
@@ -424,3 +427,82 @@ its own:
 - Every flow works from the keyboard with a visible focus ring.
 - Lint, typecheck, tests and build pass; the chat state machine and the
   accepted-actions → handover mapping have unit tests.
+
+## 11. Minimal UI pass
+
+A second handover revised the design for a quieter UI. This section records
+what was adopted, where the repository kept or changed something and why, and
+the order it was built in. It wins over §2–§5 and §10 where they differ.
+
+### 11.1 Principles
+
+1. One job per screen: a single focal element, everything else secondary.
+2. Detail on demand: sources, evidence, history and summaries sit behind a
+   text toggle (`aria-expanded`) or `<details>`, closed by default.
+3. Fewer containers: content sits on the page background. Only the focal card
+   gets a surface and `shadow-focal`. Lists use hairlines or a selected-row
+   tint (`shadow-row`), not bordered boxes.
+4. Fewer status signals: one progress indicator per context; status as a dot
+   and words rather than pills where possible.
+5. Plain sentences over metadata grids.
+6. At most one filled terracotta button in view.
+
+### 11.2 Tokens and shared parts
+
+| Change | Where |
+|---|---|
+| `--line-button` (#d4c9bb) on secondary buttons; `shadow-focal`, `shadow-row` | `globals.css`, `button.tsx` |
+| Focal card, list row, divider list, group label classes | `components/common/surfaces.ts` |
+| `Disclosure`: text toggle plus region, closed by default, controllable | `components/common/disclosure.tsx` |
+| `StatusDot`: 8px dot plus words; tone ink and bold only when it needs attention | `components/common/status-dot.tsx` |
+| `KpiStat` replaces `KpiCard`: no card, 2px hairline on the left | `components/common/kpi-stat.tsx` |
+| `BarRow`: label and value on one line, 6px bar below at full width | `components/common/bar-row.tsx` |
+| `ProgressDots` 16×4px; tabs underline in ink, 2px | shared components |
+| Page titles 24px on list screens; page padding `32px clamp(16px, 4vw, 56px)` | `PageHeader`, `(app)/layout.tsx` |
+| Sidebar: the organization's name under "Relay"; the separate chip is gone | `app-sidebar.tsx` |
+
+### 11.3 Decisions
+
+Adopted as revised unless listed here.
+
+| Revision | In this repository | Why |
+|---|---|---|
+| Chat send button filled terracotta | Unfilled icon button inside the composer | Steps in B and C already show a filled option; a filled Send would break the one-filled-button rule the revision sets |
+| Remove "Was this helpful?" from the resolved card | Kept as one quiet line ("Did this help? Yes / No") | The Employee rating on Analytics needs a source; the line does not compete with the card |
+| Weekly bars `#E6C9B9`, last bar accent | Kept `--terra-tint` (#de9470) | `#E6C9B9` is about 1.5:1 against white and the bars fade out; #de9470 passed the dataviz palette checks (§5.6) |
+| Weekly chart: labels on first and last bars only | Kept, plus the hover readout and "Show as a table" | Every value stays reachable without colour or hover |
+| Remove the release-gates footnote | The thresholds move into "See past runs" | "All release gates passed" should say what the gates are |
+| Sipho Dlamini, Thandiwe Nkosi, Naledi Khumalo; stores 214, 118, 207, 331 | Kondwani Phiri, Tiwonge Mwale, Mphatso Chirwa; stores 04, 07, 09, 11 | §0 adaptations still apply |
+| 3,412 / 14,086 / 39,950 conversations | 386 / 1,612 / 4,540 | Volumes stay scaled to CRDG's size (§0) |
+| `/it/...` routes | Flat routes | §0 |
+| New ticket: "Sent to Store Systems" for any description | Same, marked as a prototype shortcut | Routing will come from the backend's classifier; the prototype does not guess a team from free text |
+| Nav min height 900px | Not applied | The sidebar already fills the viewport |
+
+### 11.4 Build order
+
+1. Foundation: tokens, shared parts, sidebar, this section. **Done.**
+2. Chat with Relay and `/m/chat`.
+3. My tickets.
+4. Incident workspace.
+5. Knowledge sources.
+6. Analytics & evaluation.
+
+### 11.5 Acceptance checks
+
+- Chat has no right rail: one centred column of at most 720px, one progress
+  indicator (step label and dots).
+- "How Relay worked this out" toggles the details with `aria-expanded` and
+  closes when the scenario changes or restarts.
+- A and D troubleshooting answers have equal (secondary) weight; B and C
+  primary options are filled.
+- No screen shows more than one filled terracotta button at a time.
+- Tickets: Open and Closed groups; a headline sentence; "What Relay told IT"
+  closed by default; the update box appears only after "Add an update";
+  closed tickets show no actions.
+- New ticket has exactly two inputs (description, who's affected), and the
+  duplicate link opens INC-48213.
+- Workspace: stores and evidence start closed and toggle independently;
+  accepted actions still flow into Handover › In progress.
+- Knowledge: issues above ingestion; no KPI cards; row status is dot and words.
+- Analytics: four KPI stats with no cards; past runs hidden until toggled.
+- List rows have no borders; only focal cards carry `shadow-focal`.

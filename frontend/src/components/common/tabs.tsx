@@ -67,9 +67,9 @@ export function Tabs<T extends string>({
             onClick={() => onChange(tab.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "-mb-px min-h-11 border-b-[3px] px-1 text-base",
+              "-mb-px min-h-11 border-b-2 px-0 text-base",
               selected
-                ? "border-terra font-bold text-ink"
+                ? "border-ink font-bold text-ink"
                 : "border-transparent text-muted-foreground hover:text-ink",
             )}
           >

@@ -64,6 +64,7 @@
   --color-line-soft: var(--line-soft);
   --color-line-input: var(--line-input);
   --color-line-strong: var(--line-strong);
+  --color-line-button: var(--line-button);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
@@ -89,6 +90,10 @@
   --color-danger-soft: var(--danger-soft);
   --shadow-card: 0 2px 8px rgba(43, 38, 34, 0.06);
   --shadow-nav: 0 1px 2px rgba(43, 38, 34, 0.08);
+  /* The one card a screen is about (§11, minimal pass). */
+  --shadow-focal: 0 1px 2px rgba(43, 38, 34, 0.06), 0 6px 20px rgba(43, 38, 34, 0.06);
+  /* The selected row in a list. */
+  --shadow-row: 0 1px 3px rgba(43, 38, 34, 0.08);
 }
 
 :root {
@@ -101,6 +106,7 @@
   --line-soft: #ece6dc;
   --line-input: #cfc4b6;
   --line-strong: #dcd3c6;
+  --line-button: #d4c9bb; /* secondary button border */
   --ink: #2b2622;
   --ink-2: #3b3430;
   --ink-3: #4a423b;

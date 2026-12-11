@@ -19,10 +19,13 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         // Product variants (docs/design/frontend-prototype.md §4)
         secondaryOutline:
-          "border-line-input bg-surface text-ink hover:bg-surface-2 aria-pressed:border-terra aria-pressed:bg-terra-soft aria-pressed:text-terra-ink",
+          "border-line-button bg-surface text-ink hover:bg-surface-2 aria-pressed:border-terra aria-pressed:bg-terra-soft aria-pressed:text-terra-ink",
         dark: "bg-ink text-white hover:bg-ink-2",
         ghostLink:
           "h-auto min-h-11 px-0 text-terra-text underline underline-offset-4 hover:text-terra-ink",
+        // Quiet text toggle: "Show X" / "Hide X" (§11)
+        textToggle:
+          "h-auto min-h-9 rounded-none border-0 bg-transparent px-0 text-[15px] font-normal text-ink-3 underline underline-offset-[3px] hover:text-ink",
       },
       size: {
         default:

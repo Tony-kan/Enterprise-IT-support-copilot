@@ -19,7 +19,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             the fictional CRDG; nothing is saved or sent.
           </p>
         </header>
-        <div className="flex min-w-0 flex-1 flex-col px-[clamp(16px,3vw,40px)] py-7">{children}</div>
+        <div className="flex min-w-0 flex-1 flex-col px-[clamp(16px,4vw,56px)] py-8">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

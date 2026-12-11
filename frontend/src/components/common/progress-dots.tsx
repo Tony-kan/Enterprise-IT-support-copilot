@@ -12,12 +12,12 @@ export function ProgressDots({
   className?: string;
 }) {
   return (
-    <span aria-hidden className={cn("flex gap-1.5", className)}>
+    <span aria-hidden className={cn("flex gap-1", className)}>
       {Array.from({ length: total }, (_, index) => (
         <span
           key={index}
           className={cn(
-            "h-1.5 w-[22px] rounded-full",
+            "h-1 w-4 rounded-[2px]",
             index < current ? "bg-ok" : index === current ? "bg-terra" : "bg-line",
           )}
         />

@@ -17,8 +17,8 @@ export function PageHeader({
   return (
     <div className={cn("flex flex-wrap items-start justify-between gap-x-6 gap-y-3", className)}>
       <div className="flex min-w-0 max-w-3xl flex-col gap-1.5">
-        <h1 className="text-[30px] leading-[1.1] font-bold text-ink">{title}</h1>
-        {subtitle && <p className="text-base text-muted-foreground">{subtitle}</p>}
+        <h1 className="text-2xl leading-tight font-bold text-ink">{title}</h1>
+        {subtitle && <p className="text-[15px] text-muted-foreground">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
