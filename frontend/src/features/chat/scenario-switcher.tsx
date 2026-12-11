@@ -2,13 +2,9 @@
 
 import { useSearchParams } from "next/navigation";
 
+import { isDemoMode } from "@/lib/demo";
 import { cn } from "@/lib/utils";
 import type { Scenario, ScenarioId } from "@/types";
-
-/** Shown in development builds, or anywhere with ?demo=1. */
-export function showScenarioSwitcher(demoParam: string | null): boolean {
-  return process.env.NODE_ENV !== "production" || demoParam === "1";
-}
 
 /** Prototype-only, and quiet: pick which sample conversation to play. Choosing one restarts it. */
 export function ScenarioSwitcher({
@@ -21,7 +17,7 @@ export function ScenarioSwitcher({
   onChange: (id: ScenarioId) => void;
 }) {
   const params = useSearchParams();
-  if (!showScenarioSwitcher(params.get("demo"))) return null;
+  if (!isDemoMode(params.get("demo"))) return null;
   return (
     <div role="group" aria-labelledby="demo-label" className="flex flex-wrap items-center gap-1">
       <span id="demo-label" className="mr-1 text-[13px] text-muted-foreground">

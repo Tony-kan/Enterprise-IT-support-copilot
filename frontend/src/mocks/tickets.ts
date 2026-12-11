@@ -1,4 +1,4 @@
-import type { DuplicateHint, Impact, Ticket, TicketCategory } from "@/types";
+import type { DuplicateHint, Impact, Ticket } from "@/types";
 
 /* Sample data for the prototype, at the fictional CRDG (see ./organization.ts). */
 
@@ -11,8 +11,8 @@ export const TICKETS: Ticket[] = [
     status: "In progress",
     tone: "warn",
     open: true,
+    headline: "Kondwani Phiri from Store Systems is working on it.",
     team: "Store Systems",
-    with: "Kondwani Phiri",
     priority: "P2 · Trading impact",
     updated: "updated 4 min ago",
     opened: "Opened today 09:42 from chat",
@@ -40,8 +40,8 @@ export const TICKETS: Ticket[] = [
     status: "Awaiting approval",
     tone: "info",
     open: true,
+    headline: "Waiting for Tiwonge Mwale to approve.",
     team: "Workplace Apps",
-    with: "Tiwonge Mwale (approver)",
     priority: "P4 · Standard",
     updated: "updated 1 h ago",
     opened: "Requested today 08:31 from chat",
@@ -60,8 +60,8 @@ export const TICKETS: Ticket[] = [
     status: "Resolved",
     tone: "ok",
     open: false,
+    headline: "Fixed by Mphatso Chirwa on 7 Dec.",
     team: "Workplace Support",
-    with: "Mphatso Chirwa",
     priority: "P4 · Standard",
     updated: "Mon 7 Dec",
     opened: "Opened Fri 4 Dec by form",
@@ -84,8 +84,8 @@ export const TICKETS: Ticket[] = [
     status: "Closed",
     tone: "ok",
     open: false,
+    headline: "Fixed in chat. No technician needed.",
     team: "Workplace Support",
-    with: "Relay (self-service)",
     priority: "P4 · Standard",
     updated: "26 Nov",
     opened: "Opened 26 Nov from chat",
@@ -97,22 +97,11 @@ export const TICKETS: Ticket[] = [
   },
 ];
 
-export const TICKET_CATEGORIES: TicketCategory[] = [
-  { value: "store-hardware", label: "Till, PIN pad or scanner" },
-  { value: "sign-in", label: "Sign-in or password" },
-  { value: "network", label: "VPN or Wi-Fi" },
-  { value: "software", label: "Software or access request" },
-  { value: "device", label: "Laptop or printer" },
-];
-
-/** The team Relay routes a new ticket to, by what it is about. */
-export const CATEGORY_TEAM: Record<string, string> = {
-  "store-hardware": "Store Systems",
-  "sign-in": "Identity & Access",
-  network: "Network Operations",
-  software: "Workplace Apps",
-  device: "Workplace Support",
-};
+/**
+ * Where the prototype says a new ticket went. A prototype shortcut: the
+ * backend's classifier will pick the team from what was written (§11.3).
+ */
+export const NEW_TICKET_TEAM = "Store Systems";
 
 /** Shown on the new-ticket form: an open incident the employee may be about to report again. */
 export const DUPLICATE_HINT: DuplicateHint = {
@@ -126,7 +115,10 @@ export const NEW_TICKET_ID = "INC-48230";
 
 /** Priority Relay assigns from who is affected. */
 export const IMPACT_PRIORITY: Record<Impact, string> = {
-  customers: "P2 (customers affected)",
-  team: "P3 (team affected)",
-  me: "P4 (one person)",
+  customers: "P2, customers affected",
+  team: "P3, team affected",
+  me: "P4, one person",
 };
+
+/** Prefilled in demo mode so the new-ticket form can be shown in one click. */
+export const DEMO_TICKET_TEXT = "Till 3 says card reader not found";

@@ -482,7 +482,7 @@ Adopted as revised unless listed here.
 
 1. Foundation: tokens, shared parts, sidebar, this section. **Done.**
 2. Chat with Relay and `/m/chat`. **Done.**
-3. My tickets.
+3. My tickets. **Done.**
 4. Incident workspace.
 5. Knowledge sources.
 6. Analytics & evaluation.

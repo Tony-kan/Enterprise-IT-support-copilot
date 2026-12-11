@@ -63,8 +63,9 @@ export type Ticket = {
   status: string;
   tone: Tone;
   open: boolean;
+  /** One plain sentence: who has it, or how it ended. */
+  headline: string;
   team: string;
-  with: string;
   priority: string;
   updated: string;
   opened: string;
@@ -74,8 +75,6 @@ export type Ticket = {
   summary: string;
   log: TicketLogEntry[];
 };
-
-export type TicketCategory = { value: string; label: string };
 
 export type Impact = "me" | "team" | "customers";
 

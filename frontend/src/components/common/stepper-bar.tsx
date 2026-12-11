@@ -2,7 +2,10 @@ import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** Horizontal progress through a few stages. `at` is the index of the current stage. */
+/**
+ * Horizontal progress through a few stages. `at` is the index of the current
+ * stage; pass `stages.length` when everything is done and every bar turns green.
+ */
 export function StepperBar({
   stages,
   at,
@@ -27,7 +30,7 @@ export function StepperBar({
             <span
               aria-hidden
               className={cn(
-                "h-1.5 rounded-full",
+                "h-1 rounded-full",
                 state === "done" && "bg-ok",
                 state === "current" && "bg-terra",
                 state === "upcoming" && "bg-line",
@@ -36,7 +39,7 @@ export function StepperBar({
             <span
               className={cn(
                 "flex items-center gap-1 text-[13px] leading-tight",
-                state === "current" ? "font-semibold text-terra-text" : "text-muted-foreground",
+                state === "current" ? "font-bold text-ink" : "text-muted-foreground",
                 state === "done" && "text-ok-ink",
               )}
             >

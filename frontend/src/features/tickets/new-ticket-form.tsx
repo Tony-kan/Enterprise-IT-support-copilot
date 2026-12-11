@@ -1,19 +1,18 @@
 "use client";
 
-import { CheckCircle2, ImagePlus, Info } from "lucide-react";
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { Segmented } from "@/components/common/segmented";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { EMPLOYEE_SITE } from "@/mocks/organization";
+import { isDemoMode } from "@/lib/demo";
 import {
-  CATEGORY_TEAM,
+  DEMO_TICKET_TEXT,
   DUPLICATE_HINT,
   IMPACT_PRIORITY,
   NEW_TICKET_ID,
-  TICKET_CATEGORIES,
+  NEW_TICKET_TEAM,
 } from "@/mocks/tickets";
 import type { Impact } from "@/types";
 
@@ -23,25 +22,29 @@ const IMPACT_OPTIONS: { value: Impact; label: string }[] = [
   { value: "customers", label: "Customers are waiting" },
 ];
 
-const fieldClass =
-  "min-h-11 w-full rounded-[10px] border border-line-input bg-surface px-3 text-base text-ink aria-invalid:border-danger-ink";
-
-type Errors = { category?: string; summary?: string };
-
 /**
- * Raise a ticket. In the prototype nothing is sent: submitting shows the
- * confirmation Relay would give, with the team and priority it would assign.
+ * Raise a ticket with two inputs: what is happening and who it affects.
+ * Relay infers the category, and the location comes from the person's
+ * profile. In the prototype nothing is sent: submitting shows the
+ * confirmation Relay would give.
  */
-export function NewTicketForm({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
-  const [category, setCategory] = useState("");
-  const [where, setWhere] = useState(EMPLOYEE_SITE);
-  const [summary, setSummary] = useState("");
-  const [details, setDetails] = useState("");
-  const [impact, setImpact] = useState<Impact>("customers");
-  const [errors, setErrors] = useState<Errors>({});
+export function NewTicketForm({
+  onCancel,
+  onDone,
+  onOpenDuplicate,
+}: {
+  onCancel: () => void;
+  onDone: () => void;
+  /** Open the existing ticket the duplicate hint points to. */
+  onOpenDuplicate: (id: string) => void;
+}) {
+  const params = useSearchParams();
+  const [details, setDetails] = useState(() => (isDemoMode(params.get("demo")) ? DEMO_TICKET_TEXT : ""));
+  // "Just me" by default: an untouched form never raises the priority.
+  const [impact, setImpact] = useState<Impact>("me");
+  const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const categoryRef = useRef<HTMLSelectElement>(null);
-  const summaryRef = useRef<HTMLInputElement>(null);
+  const detailsRef = useRef<HTMLTextAreaElement>(null);
   const confirmationRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -50,35 +53,32 @@ export function NewTicketForm({ onCancel, onDone }: { onCancel: () => void; onDo
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const found: Errors = {};
-    if (!category) found.category = "Choose what it’s about.";
-    if (!summary.trim()) found.summary = "Add a short summary.";
-    setErrors(found);
-    if (found.category) categoryRef.current?.focus();
-    else if (found.summary) summaryRef.current?.focus();
+    if (!details.trim()) {
+      setError("Say what’s happening, in your own words.");
+      detailsRef.current?.focus();
+      return;
+    }
+    setError(null);
     // TODO: create the ticket through the tickets API once it exists.
-    else setSubmitted(true);
+    setSubmitted(true);
   }
 
   if (submitted) {
     return (
-      <section
-        aria-labelledby="ticket-logged"
-        className="flex flex-col items-start gap-3 rounded-2xl border border-line bg-surface p-6"
-      >
-        <CheckCircle2 className="size-10 text-ok" aria-hidden />
+      <section aria-labelledby="ticket-logged" className="flex max-w-[560px] flex-col items-start gap-2">
+        <span className="font-mono text-[13px] font-semibold text-terra-text">{NEW_TICKET_ID}</span>
         <h2
           id="ticket-logged"
           ref={confirmationRef}
           tabIndex={-1}
-          className="text-[22px] leading-tight font-bold text-ink outline-none"
+          className="text-[28px] leading-tight font-bold text-ink outline-none"
         >
-          Ticket <span className="font-mono">{NEW_TICKET_ID}</span> logged
+          Ticket logged
         </h2>
         <p className="text-base text-ink-2">
-          Relay sorted it to {CATEGORY_TEAM[category] ?? "the service desk"} as {IMPACT_PRIORITY[impact]}.
+          Sent to {NEW_TICKET_TEAM} as {IMPACT_PRIORITY[impact]}. Updates will appear here and in your email.
         </p>
-        <Button variant="secondaryOutline" size="touch" onClick={onDone}>
+        <Button variant="secondaryOutline" size="touch" className="mt-2" onClick={onDone}>
           Back to my tickets
         </Button>
       </section>
@@ -86,135 +86,74 @@ export function NewTicketForm({ onCancel, onDone }: { onCancel: () => void; onDo
   }
 
   return (
-    <section aria-labelledby="raise-heading" className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+    <section aria-labelledby="new-heading" className="flex max-w-[560px] flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h2 id="raise-heading" className="text-[22px] leading-tight font-bold text-ink">
-          Raise a ticket
+        <h2 id="new-heading" className="text-[28px] leading-tight font-bold text-ink">
+          New ticket
         </h2>
         <p className="text-[15px] text-muted-foreground">
-          Most problems are quicker in{" "}
-          <Link href="/chat" className="font-semibold text-terra-text underline underline-offset-4">
-            Chat with Relay
+          Faster option:{" "}
+          <Link href="/chat" className="text-terra-text underline underline-offset-[3px]">
+            ask Relay in chat
           </Link>
-          : it walks you through the fix and raises the ticket for you if it can’t.
+          . It can often fix things in minutes.
         </p>
       </div>
 
-      <div className="flex gap-3 rounded-xl border border-info-border bg-info-soft p-4 text-info-ink">
-        <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
-        <p className="text-[15px]">
-          This may already be reported:{" "}
-          <Link
-            href={`/tickets?ticket=${DUPLICATE_HINT.ticketId}`}
-            className="font-mono font-semibold underline underline-offset-4"
-          >
-            {DUPLICATE_HINT.ticketId}
-          </Link>{" "}
-          “{DUPLICATE_HINT.title}” is open for {DUPLICATE_HINT.scope}. Add your store to it instead of a new
-          ticket?
-        </p>
-      </div>
-
-      <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <Field id="ticket-category" label="What’s it about?" error={errors.category}>
-          <select
-            id="ticket-category"
-            ref={categoryRef}
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            aria-invalid={errors.category ? true : undefined}
-            aria-describedby={errors.category ? "ticket-category-error" : undefined}
-            className={fieldClass}
-          >
-            <option value="">Choose one</option>
-            {TICKET_CATEGORIES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field id="ticket-where" label="Where?">
-          <input
-            id="ticket-where"
-            value={where}
-            onChange={(event) => setWhere(event.target.value)}
-            className={fieldClass}
-          />
-        </Field>
-
-        <Field id="ticket-summary" label="Short summary" error={errors.summary}>
-          <input
-            id="ticket-summary"
-            ref={summaryRef}
-            value={summary}
-            onChange={(event) => setSummary(event.target.value)}
-            aria-invalid={errors.summary ? true : undefined}
-            aria-describedby={errors.summary ? "ticket-summary-error" : undefined}
-            className={fieldClass}
-          />
-        </Field>
-
-        <Field id="ticket-details" label="What’s happening?">
+      <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="ticket-details" className="text-[15px] font-semibold text-ink">
+            What’s happening?
+          </label>
           <textarea
             id="ticket-details"
+            ref={detailsRef}
             rows={4}
             value={details}
             onChange={(event) => setDetails(event.target.value)}
-            className={cn(fieldClass, "py-2")}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "ticket-details-error" : undefined}
+            className="w-full rounded-[10px] border border-line-input bg-surface p-3 text-base text-ink aria-invalid:border-danger-ink"
           />
-        </Field>
+          {error && (
+            <p id="ticket-details-error" className="text-sm font-semibold text-danger-ink">
+              {error}
+            </p>
+          )}
+        </div>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-[15px] font-semibold text-ink">Who’s affected?</legend>
-          <Segmented label="Who’s affected?" options={IMPACT_OPTIONS} value={impact} onChange={setImpact} />
-        </fieldset>
+        {/* TODO: match against open tickets once the tickets API exists; the hint is fixed sample data. */}
+        <p className="rounded-xl bg-info-soft px-4 py-3 text-[15px] text-info-ink">
+          Looks like <span className="font-mono font-semibold">{DUPLICATE_HINT.ticketId}</span>, already open for{" "}
+          {DUPLICATE_HINT.scope}.{" "}
+          <button
+            type="button"
+            onClick={() => onOpenDuplicate(DUPLICATE_HINT.ticketId)}
+            className="min-h-9 font-semibold underline underline-offset-[3px]"
+          >
+            Add your store to it
+          </button>
+        </p>
 
-        {/* Visual only in the prototype. TODO: attach files once uploads exist. */}
-        <button
-          type="button"
-          className="flex min-h-11 w-fit items-center gap-2 rounded-[10px] border-2 border-dashed border-line-strong px-4 text-[15px] font-semibold text-ink-3 hover:bg-surface-2"
-        >
-          <ImagePlus className="size-5" aria-hidden />
-          Add a photo or screenshot
-        </button>
+        <div className="flex flex-col gap-2">
+          <p id="impact-label" className="text-[15px] font-semibold text-ink">
+            Who’s affected?
+          </p>
+          <Segmented labelledBy="impact-label" tone="ink" options={IMPACT_OPTIONS} value={impact} onChange={setImpact} />
+        </div>
 
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button type="submit" size="touch">
-            Submit ticket
-          </Button>
-          <Button type="button" variant="secondaryOutline" size="touch" onClick={onCancel}>
-            Cancel
-          </Button>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Button type="submit" size="touch">
+              Submit
+            </Button>
+            <Button type="button" variant="ghostLink" className="text-base" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+          <p className="text-sm text-muted-foreground">Relay picks the right team and priority for you.</p>
         </div>
       </form>
     </section>
-  );
-}
-
-function Field({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[15px] font-semibold text-ink">
-        {label}
-      </label>
-      {children}
-      {error && (
-        <p id={`${id}-error`} className="text-sm font-semibold text-danger-ink">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }
