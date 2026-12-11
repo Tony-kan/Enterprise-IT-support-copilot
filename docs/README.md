@@ -10,6 +10,7 @@ is built.
 | [development.md](development.md) | Local setup, running both applications, checks, CI |
 | [architecture/overview.md](architecture/overview.md) | What exists today, the target architecture and the retrieval-routing diagram |
 | [api/README.md](api/README.md) | HTTP API conventions and the current endpoint list |
+| [design/frontend-prototype.md](design/frontend-prototype.md) | Relay's design tokens, screens and the clickable prototype's build plan |
 | [adr/](adr/README.md) | Architecture decision records |
 
 ## Keeping these documents honest

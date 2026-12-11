@@ -4,11 +4,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Design tokens: docs/design/frontend-prototype.md §2.
+ * shadcn/ui reads the semantic variables in :root (background, primary,
+ * sidebar...). The product's own palette is exposed as Tailwind colours below:
+ * bg-surface-2, border-line, text-ink-3, bg-terra, text-terra-text, bg-ok-soft...
+ * "terra" is the terracotta brand accent. It is not shadcn's "accent", which
+ * is a neutral hover colour.
+ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-source-sans);
+  --font-mono: var(--font-source-code);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -46,76 +54,113 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Product palette */
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-bubble-user: var(--bubble-user);
+  --color-avatar: var(--avatar);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-line-input: var(--line-input);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-terra: var(--terra);
+  --color-terra-text: var(--terra-text);
+  --color-terra-ink: var(--terra-ink);
+  --color-terra-soft: var(--terra-soft);
+  --color-terra-border: var(--terra-border);
+  --color-terra-tint: var(--terra-tint);
+  --color-ok: var(--ok);
+  --color-ok-ink: var(--ok-ink);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-border: var(--ok-border);
+  --color-warn-ink: var(--warn-ink);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-border: var(--warn-border);
+  --color-warn-dot: var(--warn-dot);
+  --color-info: var(--info);
+  --color-info-ink: var(--info-ink);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-soft: var(--danger-soft);
+  --shadow-card: 0 2px 8px rgba(43, 38, 34, 0.06);
+  --shadow-nav: 0 1px 2px rgba(43, 38, 34, 0.08);
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Product palette */
+  --surface: #ffffff;
+  --surface-2: #fbf9f5;
+  --bubble-user: #eadfd3;
+  --avatar: #d9c7b5;
+  --line: #e5ded3;
+  --line-soft: #ece6dc;
+  --line-input: #cfc4b6;
+  --line-strong: #dcd3c6;
+  --ink: #2b2622;
+  --ink-2: #3b3430;
+  --ink-3: #4a423b;
+  --terra: #b5562f; /* fills and buttons with white text */
+  --terra-text: #9e4826; /* terracotta text on light backgrounds (AA) */
+  --terra-ink: #7e3819; /* text on terra-soft */
+  --terra-soft: #f4e3d9;
+  --terra-border: #e8c9b8;
+  --terra-tint: #dfa88f; /* lighter bars in charts */
+  --ok: #2f6b4a;
+  --ok-ink: #1f4a33;
+  --ok-soft: #e3efe6;
+  --ok-border: #c3dcc9;
+  --warn-ink: #6e4300;
+  --warn-soft: #fbebcf;
+  --warn-border: #f0d7a8;
+  --warn-dot: #b07a12;
+  --info: #2d5b8a;
+  --info-ink: #1e3f61;
+  --info-soft: #e2ecf5;
+  --info-border: #c3d6e8;
+  --danger-ink: #7f231e;
+  --danger-soft: #f7e1de;
+
+  /* shadcn/ui semantic variables, mapped onto the palette */
+  --background: #f7f4ef;
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--terra);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface);
+  --secondary-foreground: var(--ink);
+  --muted: #f1ece4;
+  --muted-foreground: #6b625a; /* passes 4.5:1 on the page background */
+  --accent: #f1ece4;
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger-ink);
+  --border: var(--line);
+  --input: var(--line-input);
+  --ring: var(--terra);
+  --chart-1: var(--terra);
+  --chart-2: var(--terra-tint);
+  --chart-3: var(--ok);
+  --chart-4: var(--info);
+  --chart-5: var(--warn-dot);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #efeae2;
+  --sidebar-foreground: var(--ink-3);
+  --sidebar-primary: var(--terra);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--surface);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: #e2dbd0;
+  --sidebar-ring: var(--terra);
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
+/* No dark palette is specified yet; the app renders in the light palette only. */
 
 @layer base {
   * {
@@ -123,8 +168,31 @@
   }
   body {
     @apply bg-background text-foreground;
+    line-height: 1.5;
   }
   html {
     @apply font-sans;
+  }
+  :focus-visible {
+    outline: 2px solid var(--terra);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* IDs, codes, versions and log timestamps */
+  .mono {
+    font-family: var(--font-source-code), ui-monospace, monospace;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

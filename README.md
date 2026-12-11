@@ -19,9 +19,11 @@ entirely fictional. The product itself is industry-agnostic.
 **Early setup. No product features are implemented yet.** Everything described
 in the specification is planned, not built.
 
-- Frontend: application shell with sidebar navigation and a page per area
-  (support chat, tickets, technician workspace, knowledge, administration),
-  each marked as planned; a typed API client; a backend status card.
+- Frontend: the Relay design system and app shell, and a clickable prototype
+  of the screens being built step by step on sample data
+  ([docs/design/frontend-prototype.md](docs/design/frontend-prototype.md));
+  areas not yet built are marked planned. A typed API client and a backend
+  readiness card.
 - Backend: one package per functional area with routers mounted but no
   routes yet; PostgreSQL access through SQLAlchemy and Alembic; a standard
   error format; liveness and readiness checks.

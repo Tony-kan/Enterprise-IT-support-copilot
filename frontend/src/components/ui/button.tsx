@@ -17,6 +17,12 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // Product variants (docs/design/frontend-prototype.md §4)
+        secondaryOutline:
+          "border-line-input bg-surface text-ink hover:bg-surface-2 aria-pressed:border-terra aria-pressed:bg-terra-soft aria-pressed:text-terra-ink",
+        dark: "bg-ink text-white hover:bg-ink-2",
+        ghostLink:
+          "h-auto min-h-11 px-0 text-terra-text underline underline-offset-4 hover:text-terra-ink",
       },
       size: {
         default:
@@ -30,6 +36,10 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        // 44px touch targets for product screens
+        touch:
+          "min-h-11 gap-2 rounded-[10px] px-4 text-base font-semibold [&_svg:not([class*='size-'])]:size-5",
+        "icon-touch": "size-11 rounded-[10px] [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {

@@ -4,8 +4,10 @@ Next.js (App Router) application for the Enterprise IT Support Copilot. See the
 [root README](../README.md) and [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md)
 for what the product does.
 
-**Status:** scaffolded. The application shell and one placeholder page per
-area exist; no product feature is implemented.
+**Status:** a clickable prototype is being built screen by screen from
+[docs/design/frontend-prototype.md](../docs/design/frontend-prototype.md). Prototype
+screens run on sample data and call no backend; areas not yet built show a
+planned placeholder. No product feature is implemented.
 
 ## Stack
 
@@ -45,20 +47,44 @@ pnpm install
 ```text
 src/
 ├── app/
+│   ├── globals.css        # Design tokens (palette, shadcn mapping, focus ring)
 │   ├── layout.tsx         # Root layout: fonts, metadata, providers
-│   ├── providers.tsx      # TanStack Query and tooltip providers
+│   ├── providers.tsx      # TanStack Query, Motion and tooltip providers
 │   └── (app)/             # Signed-in shell: sidebar and header
-│       ├── page.tsx       # Overview: backend status and the areas
-│       ├── chat/  tickets/  workspace/  knowledge/  admin/
+│       ├── chat/  tickets/  workspace/  knowledge/  analytics/  admin/
 ├── components/
-│   ├── app-shell/         # Sidebar, backend status, planned-area placeholder
+│   ├── app-shell/         # Sidebar, signed-in person, backend status, planned placeholder
+│   ├── common/            # Product components shared by screens (Pill, PageHeader...)
 │   └── ui/                # shadcn/ui components
 ├── hooks/
-└── lib/
-    ├── api/               # API client: Zod-validated responses, ApiError
-    ├── env.ts             # Validated public environment
-    └── navigation.ts      # The product areas, shared by sidebar and overview
+├── lib/
+│   ├── api/               # API client: Zod-validated responses, ApiError
+│   ├── env.ts             # Validated public environment
+│   └── navigation.ts      # The product areas, their audience and status
+├── mocks/                 # Sample data for the fictional CRDG
+├── services/              # Data access for screens; resolves sample data today
+└── types.ts               # Shapes of the sample data
 ```
+
+`/` redirects to `/chat` (`next.config.ts`).
+
+### Prototype screens and sample data
+
+Screens read data through `src/services`, whose functions return Promises.
+Today they resolve the fixtures in `src/mocks`: invented figures for the
+fictional Chuma Retail & Distribution Group in Malawi. When the backend gains
+an endpoint, its service switches to `api` and the screen stays as it is. The
+header tells users the screens are a prototype. Keep that notice until a
+screen is backed by the API.
+
+### Design system
+
+Tokens live in `src/app/globals.css` and are described in
+[docs/design/frontend-prototype.md §2](../docs/design/frontend-prototype.md#2-design-tokens).
+The brand terracotta is the `terra` colour family (`bg-terra`,
+`text-terra-text`), since shadcn's `accent` is a neutral hover colour. Status
+colours come as `*-soft` backgrounds with `*-ink` text. Product buttons use
+`size="touch"` for 44px targets.
 
 Call the backend through `api` from `@/lib/api`, never with a bare `fetch`. It
 validates each response with a Zod schema and rejects with one error type,

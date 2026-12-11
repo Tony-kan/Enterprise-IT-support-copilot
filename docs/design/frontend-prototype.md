@@ -1,0 +1,414 @@
+# Relay frontend prototype: design and build spec
+
+The clickable prototype of the employee and IT screens. Relay is the product
+name shown in the UI; CRDG, the fictional reference customer of
+[PROJECT_OVERVIEW.md §6](../../PROJECT_OVERVIEW.md#6-fictional-reference-customer),
+is the organization it runs for.
+
+**Status:** a prototype. Every screen runs on typed sample data in
+`frontend/src/mocks`, read through `frontend/src/services`. Nothing calls the
+backend except the readiness card on Administration, no model produces
+Relay's replies, and nothing is saved. The UI says so in its header. Each
+screen is replaced, service by service, as the backend gains the endpoints.
+
+This document adapts a design handed over as a standalone build spec. Where
+the two differ, this one reflects the repository; the
+[overview](../../PROJECT_OVERVIEW.md) wins over both.
+
+## 0. How the original spec was adapted
+
+| Original spec | In this repository | Why |
+|---|---|---|
+| React 18 + Vite + React Router, plain CSS tokens | Next.js 16 App Router, Tailwind 4, shadcn/ui (Base UI), TanStack Query, Motion | Existing stack (CLAUDE.md) |
+| Custom `SideNav`, stacks above content when narrow | shadcn `Sidebar`, restyled to the tokens; collapses to icons, slides in as a sheet on small screens | Keeps the scaffolded shell and gives a better small-screen pattern |
+| "Tenant" chip | "Organization" chip | Single-organization deployment ([ADR 0008](../adr/0008-single-organisation-deployment.md)) |
+| CRDG in South Africa, 186 stores, 4 DCs (Rosebank, Menlyn, Umhlanga, Stellenbosch; JNB/CPT/DBN gateways) | CRDG in Malawi: 11 outlets, 3 warehouses, head office (Old Town, Limbe, Mzuzu, Zomba, Mangochi, Kanengo; LLW/BLZ/MZU gateways). Volumes scaled to ~950 IT users | Overview §6 is authoritative |
+| Lerato Mokoena, Sipho Dlamini, Thandiwe Nkosi, Naledi Khumalo, Pieter van Wyk | Chikondi Banda, Kondwani Phiri, Tiwonge Mwale, Mphatso Chirwa, Yamikani Gondwe | Fictional names that fit the setting |
+| Store 214, 118, 207, 331, 090 | Store 04, 07, 09, 11, 12 | Two-digit codes for 15 facilities |
+| `/it/workspace/:id`, `/it/knowledge`, `/it/analytics` | `/workspace/[incidentId]`, `/knowledge`, `/analytics` | Flat routes, as already scaffolded; the sidebar groups areas by audience |
+| `/chat` is the default route | `/` redirects to `/chat` | Same |
+| — | `/admin` stays as a planned area, with the backend readiness card | Specified in overview §5.3; not part of this design |
+| Sample data unlabelled outside footers | A prototype notice in the header on every screen | Overview §19.11: keep built and shown apart |
+
+## 1. Product summary
+
+Relay is an AI support copilot for a retail group's IT team.
+
+| Audience | Screens |
+|---|---|
+| Employees (store staff, office, warehouse staff) | Chat with guided troubleshooting, My tickets, mobile chat |
+| IT team (technicians, knowledge owners, leads) | Incident workspace + handover, Knowledge sources, Analytics & evaluation |
+
+Principles:
+
+- **Moderate agent visibility.** Always show what Relay is doing
+  (classifying → finding sources → guiding step N of M → resolved / handed
+  off), never raw model internals.
+- **Every answer cites a source** (KB article, policy, catalogue item, alert).
+- **Relay suggests, humans decide.** Technician actions need an explicit Accept.
+- **Neutral product brand.** CRDG appears in the organization chip, not the skin.
+- **Warm and approachable** for non-technical staff: plain language, large
+  targets, soft tones.
+
+## 2. Design tokens
+
+Defined in `frontend/src/app/globals.css`. shadcn's semantic variables map onto
+the palette (`--primary` is terracotta, `--sidebar` is the warm grey), and the
+palette itself is exposed as Tailwind colours. The terracotta accent is named
+`terra` because shadcn already uses `accent` for a neutral hover colour.
+
+| Token (original) | Tailwind | Value |
+|---|---|---|
+| `--bg` | `bg-background` | `#F7F4EF` |
+| `--surface`, `--surface-2` | `bg-surface`, `bg-surface-2` | `#FFFFFF`, `#FBF9F5` |
+| `--sidebar` | `bg-sidebar` | `#EFEAE2` |
+| `--bubble-user` | `bg-bubble-user` | `#EADFD3` |
+| `--line`, `--line-soft`, `--line-input`, `--line-strong` | `border-line`, … | `#E5DED3`, `#ECE6DC`, `#CFC4B6`, `#DCD3C6` |
+| `--ink`, `--ink-2`, `--ink-3` | `text-ink`, `text-ink-2`, `text-ink-3` | `#2B2622`, `#3B3430`, `#4A423B` |
+| `--muted` | `text-muted-foreground` | `#6B625A` |
+| `--accent` | `bg-terra` | `#B5562F` (fills, white text) |
+| `--accent-text` | `text-terra-text` | `#9E4826` (terracotta text) |
+| `--accent-ink`, `--accent-soft`, `--accent-border` | `text-terra-ink`, `bg-terra-soft`, `border-terra-border` | `#7E3819`, `#F4E3D9`, `#E8C9B8` |
+| ok | `ok`, `ok-ink`, `ok-soft`, `ok-border` | `#2F6B4A`, `#1F4A33`, `#E3EFE6`, `#C3DCC9` |
+| warn | `warn-ink`, `warn-soft`, `warn-border`, `warn-dot` | `#6E4300`, `#FBEBCF`, `#F0D7A8`, `#B07A12` |
+| info | `info`, `info-ink`, `info-soft`, `info-border` | `#2D5B8A`, `#1E3F61`, `#E2ECF5`, `#C3D6E8` |
+| danger | `danger-ink`, `danger-soft` | `#7F231E`, `#F7E1DE` |
+
+Rules:
+
+- Terracotta text uses `text-terra-text`, never `bg-terra`'s value.
+- Status pills: `*-soft` background with `*-ink` text (`<Pill tone>`).
+- Priority pills: P2 danger, P3 warn, P4 neutral.
+
+Typography: **Source Sans 3** for UI and **Source Code Pro** for IDs, codes,
+versions and log timestamps (`.mono` / `font-mono`), both via `next/font`.
+
+| Role | Size / line-height / weight |
+|---|---|
+| Page title (h1) | 30px / 1.1 / 700 |
+| Card title (h2) | 22px / 1.2 / 700 (18–20px for section headings) |
+| Body | 16px / 1.5 / 400 |
+| Secondary | 15px |
+| Meta and labels | 13–14px, muted |
+| KPI value | 28–30px / 1.15 / 700 |
+
+Text is at least 13px, except 12px inside pills. Labels are sentence case.
+
+Spacing 4–40px; page padding `28px clamp(16px, 3vw, 40px)`. Radius: pills
+999px, buttons and inputs 10px, list rows 12–14px, cards 16px. Card shadow
+(active or important cards only): `shadow-card`. **Touch targets are at least
+44px** (`size="touch"` / `"icon-touch"` on `Button`).
+
+Icons: Lucide, stroke, `currentColor`; decorative icons are `aria-hidden`. No
+emoji. Product mark: `<ProductMark />`.
+
+## 3. Shell and routes
+
+| Route | Screen | Sidebar group |
+|---|---|---|
+| `/` | Redirects to `/chat` | — |
+| `/chat` | Chat with Relay | For employees |
+| `/m/chat` | Mobile chat (scenario D, outside the shell) | — |
+| `/tickets` | My tickets | For employees |
+| `/tickets/new` | Raise a ticket | For employees |
+| `/workspace` | Redirects to `/workspace/INC-48213` | For IT |
+| `/workspace/[incidentId]` | Incident workspace | For IT |
+| `/knowledge` | Knowledge sources | For IT |
+| `/analytics` | Analytics & evaluation | For IT |
+| `/admin` | Administration (planned) + backend readiness | For IT |
+
+Sidebar (`frontend/src/components/app-shell`): product mark, "Relay" / "IT
+Support Copilot", organization chip, the two groups (items 44px, active item
+white, semibold, `aria-current="page"`; an unbuilt area's page says "Planned"), and the
+signed-in person at the bottom. Until identity exists, employee routes show
+**Chikondi Banda**, Store manager · Old Town (04), and IT routes show
+**Kondwani Phiri**, Store Systems · L2 technician. The header carries the
+prototype notice.
+
+## 4. Shared components
+
+In `frontend/src/components/common` unless noted. Add each with the first
+screen that needs it.
+
+| Component | Notes |
+|---|---|
+| `Button` (`components/ui`) | `default` (terracotta), `secondaryOutline` (white, input border; `aria-pressed` turns it terracotta-soft), `dark`, `ghostLink`; sizes `touch`, `icon-touch` |
+| `Pill` | tones `ok`, `warn`, `info`, `danger`, `neutral`, `accent`; 13px/600 |
+| `Mono`, `IdBadge` | Source Code Pro span; IdBadge is mono on terra-soft, 8px radius |
+| `Segmented` | toggle group with `aria-pressed` (scenario pills, date ranges, impact) |
+| `Tabs` | `role="tablist"`, arrow keys, active tab bold with a 3px terracotta underline |
+| `ProgressDots` | N bars 22×6px: done ok, current terracotta, upcoming line |
+| `StageTimeline` | vertical: dot (done filled ok, active white with 3px terracotta ring, pending white with border), connector, label, detail, tag (Done / Now / Next) |
+| `StepperBar` | horizontal 4-stage progress for tickets |
+| `KpiCard` | label, value, delta (ok-ink) |
+| `BarRow` | label / % bar / value, HTML not canvas |
+| `ChatBubble` | user (right, bubble-user, radius 16 16 4 16) and assistant (left, white, border, radius 4 16 16 16, product mark avatar) |
+| `PageHeader` | h1, subtitle, actions |
+| Card surface | white, 1px `border-line`, 16px radius |
+
+## 5. Screens
+
+### 5.1 Chat with Relay (`/chat`): workflows A–D
+
+Two columns that wrap: conversation (`flex: 999 1 520px`) and the "What Relay
+is doing" rail (`flex: 1 1 300px`, `bg-surface-2`, left border).
+
+Conversation, top to bottom:
+
+1. Header: "Chat with Relay", subtitle "Describe the problem in your own
+   words. Relay finds the fix or gets the right person on it." Right: a
+   status pill with `role="status"`: guiding (accent) "Guiding you · step N of
+   M", resolved (ok) "Resolved", ticket (info) "Handed to {team}".
+2. **Prototype scenario switcher**: dashed box labelled "Prototype scenario",
+   pills A–D. Selecting one resets the conversation. Shown in development
+   builds or with `?demo=1`.
+3. User bubble (`ask`).
+4. Assistant bubble (`intro`) and "Based on N CRDG sources · see the panel on
+   the right".
+5. Completed steps, indented 44px: check icon, "Step n · {title}", "You said:
+   {answer}".
+6. Current step card: "Step N of M" (terra text) and ProgressDots, h2 title,
+   body, "From {src}" (mono), option buttons.
+7. Outcome card, replacing the step card:
+   - Resolved: ok-soft card, "Sorted. You're back up and running.", the
+     scenario's `resolved` text, "Was this helpful?" Yes / Not really.
+   - Ticket: white card with terracotta border, heading, IdBadge, note, a
+     two-column `<dl>` (Team, Priority, What happens next, Sent with the
+     ticket = "Your words + N steps you tried"), primary link "View in My
+     tickets" → `/tickets`.
+8. "Start this scenario again" ghost link, only once there is an outcome.
+9. Composer: input (visually hidden label "Message Relay", placeholder
+   "Reply, or describe a different problem…"), attach button
+   (`aria-label="Attach a screenshot"`), Send. **Visual only**: Send is a TODO.
+
+Rail:
+
+- "What Relay is doing": StageTimeline with four stages:
+  1. Understand the problem: "Classified as {category}" (done)
+  2. Find trusted answers: "{n} approved sources matched" (done)
+  3. Guide you through it: "Step N of M: {title}" (active), then "{k} of M
+     steps tried" (done) once there is an outcome
+  4. `finalStage` ("Fix it, or hand to IT"; C: "Submit the request"): pending,
+     then "Resolved, no ticket needed" or "{ticketId} sent to {team}"
+- "How I read this": Category, Priority, Confidence % with a thin meter.
+- "Sources I'm using": `{id (mono, terra text), title}`.
+- Guardrail note (shield icon, sidebar background): the scenario's `guard`.
+
+State machine (pure, unit-tested):
+
+```ts
+type Outcome = null | "resolved" | "ticket";
+type ChatState = { scenarioId; step: number; done: DoneStep[]; outcome: Outcome };
+
+choose(option):
+  done.push({ n: step + 1, title: steps[step].title, result: option.label })
+  next     → step += 1
+  resolved → outcome = "resolved"
+  ticket   → outcome = "ticket"
+```
+
+A and D: every step offers "That fixed it" (resolved) and "Done, still not
+working" (next); the last step offers "That fixed it" and "Still not
+working" (ticket). B and C have their own options (see `src/mocks/scenarios.ts`).
+The chat opens on **D**.
+
+Below 600px `/chat` takes the mobile layout of §5.3: the status strip under
+the header, quick replies pinned to the bottom, and the rail behind a "What
+Relay is doing" disclosure.
+
+### 5.2 My tickets (`/tickets`, `/tickets/new`)
+
+- Header: "My tickets", subtitle "Everything you've asked IT for, and where
+  it's up to.", primary **Raise a ticket** (→ `/tickets/new`).
+- Two columns: list (`flex: 1 1 320px`) and detail or form (`flex: 999 1 520px`).
+- List: filter chips "Open · 2" / "Closed · 2" (active chip dark). Rows are
+  buttons (2px border, terracotta when selected, `aria-pressed`): ID (mono,
+  muted) and status pill, title (16/600), "{team} · {updated}". The first open
+  ticket (INC-48213) is selected by default.
+- Detail: IdBadge, status pill and "opened" meta; h2 title; StepperBar over
+  `flow` at `at`; `<dl>` Team / With / Priority on surface-2; "What Relay told
+  IT" (summary on the page background, note "Written from your chat, so you
+  don't have to repeat yourself."); "Updates" timeline (mono time, who, text);
+  "Add an update" textarea, **Send update** and **It's fixed, close this**
+  (visual only).
+- New ticket (`/tickets/new`):
+  - "Raise a ticket", and a note linking to Chat ("Most problems are quicker
+    in Chat with Relay…").
+  - Duplicate banner (info): "This may already be reported — INC-48213 'Card
+    reader not found' is open for 4 outlets. Add your store to it instead of a
+    new ticket?"
+  - Fields: What's it about? (select from `TICKET_CATEGORIES`), Where?
+    (prefilled "Store 04 · Old Town, Lilongwe"), Short summary, What's
+    happening? (textarea), Who's affected? (segmented: Just me / My team /
+    Customers are waiting; default the last), "Add a photo or screenshot"
+    (dashed button, visual only), **Submit ticket** / Cancel.
+  - Submit → confirmation: check icon, "Ticket INC-48230 logged", "Relay
+    sorted it to Store Systems as {P2 (customers affected) | P3 (team
+    affected) | P4 (one person)}.", Back to my tickets.
+
+### 5.3 Mobile chat (`/m/chat`, 390×844 reference)
+
+Scenario D only, full-height column, outside the app shell:
+
+- Header (white): back button (44px, `aria-label="Back"`, → `/chat`), product
+  mark, "Relay" / "Store 04 · Old Town".
+- Status strip, toned by state: "Guiding you · step N of 4 · P2" →
+  "Resolved" → "Handed to Store Systems · P2".
+- Scrolling thread: user bubble, assistant bubble, compact done rows
+  ("{title} · still not working"), current step card (dots, title, body,
+  source).
+- Outcome: resolved card ("Till 3 is trading again") or ticket card
+  (INC-48213, P2, "Track this ticket" → `/tickets`, "Start again").
+- Fixed bottom bar: two quick replies **That fixed it** / **Still not
+  working** (primary), 48px tall; composer with a dark round send button.
+  Bottom padding for `env(safe-area-inset-bottom)`.
+
+### 5.4 Incident workspace (`/workspace/[incidentId]`): workflow E
+
+- Two columns: Queue (`flex: 1 1 260px`) and Incident (`flex: 999 1 560px`,
+  left border).
+- Queue "My queue · 5 open": static cards (ID mono, priority pill, title, SLA
+  line). The current item has a terracotta border; "Response in 18 min" is
+  warn-ink.
+- Incident header: IdBadge, pills "P2 · Trading impact" (danger) and "Response
+  due in 18 min" (warn), "Opened 09:42 by Relay for Chikondi Banda"; h1 title;
+  chips "Linked: …" and "Assigned to you · Store Systems L2".
+- Tabs: Investigation | Handover summary.
+
+Investigation:
+
+1. Status strip "Relay investigation": the four `investigation` stages, the
+   last one active.
+2. **Most likely cause** (terracotta border): "Confidence 82% · hypothesis 1 of
+   2", explanation, citation chips (mono), and an "Also possible" row with the
+   alternative, its confidence and why it is less likely.
+3. **Affected outlets** table in a scroll container (min-width 560): Outlet,
+   Ticket, Tills down, Firmware, Hardware, First report (right-aligned, mono).
+4. **Evidence Relay gathered**: type badge (Change / Log / Asset / Vendor),
+   text, mono reference.
+5. **Suggested next steps**, caption "Relay suggests. You decide. Nothing runs
+   without you." Each has an Accept ↔ Accepted toggle (`aria-pressed`);
+   accepted rows turn ok-soft. The first is accepted by default.
+6. "Was this investigation accurate?" Accurate / Needs correction
+   (single-select) and a confirmation ("Thanks. This feeds the weekly
+   evaluation." / "Thanks. Tell Relay what was wrong in the handover notes.").
+
+Handover summary:
+
+- Strip: "To **Store Systems L3 · night shift** · drafted by Relay, edited by
+  you" and "Updated with your accepted steps".
+- Sections: Situation · Likely cause · Already tried · **Actions in flight**
+  (the accepted suggestions; empty state "None yet. Accept steps on the
+  Investigation tab and they appear here.") · Open questions for L3 ·
+  Contacts.
+- **Send handover** → "Sent to night shift" and status "Handover added to
+  INC-48213 and the 3 linked tickets." **Copy as text** writes a plain-text
+  version with `navigator.clipboard.writeText`.
+
+State `{ tab, accepted: Record<actionId, boolean>, feedback, sent }`, shared
+between the tabs. The accepted-actions → handover mapping is a pure,
+unit-tested function.
+
+### 5.5 Knowledge sources (`/knowledge`)
+
+- Header: "Knowledge sources", subtitle "What Relay may answer from. Every
+  answer cites one of these.", primary **Add a source** (visual only).
+- KPI row (auto-fit, min 170px): Sources connected · Items indexed · **Need
+  attention** (warn card) · Last full sync.
+- Two columns: source list (`flex: 999 1 480px`) and detail (`flex: 1 1 380px`).
+- List rows are selectable buttons: name, "{kind} · {items} · {audience}",
+  status pill, sync time.
+- Detail: status pill, name, "{kind} · {path (mono)}"; **Ingestion** pipeline,
+  five stages with a dot (done ok, warn amber, active terracotta, todo grey)
+  and a right-aligned note; **Needs attention** issue cards (doc name mono,
+  reason, fix button and Exclude); `<dl>` Who can see answers from it / Sync
+  schedule / Owner / Cited this week; **Re-sync now** (→ "Re-sync queued",
+  per source) and **Test a question**.
+- Opens on Store Systems runbooks. Footer "Sample data for the prototype."
+
+### 5.6 Analytics & evaluation (`/analytics`)
+
+- Header: the finding as the title, "Relay now solves {self} of problems
+  without a technician", the range headline as subtitle; segmented range Last
+  7 days / 30 days / 90 days, which changes the title and KPIs.
+- KPI grid (auto-fit, min 180px): the five KPIs with deltas.
+- Two charts side by side, wrapping:
+  - **Self-resolution by category**: BarRows; the lagging category uses the
+    lighter terracotta tint and a caption explaining why.
+  - **Self-resolution, last 12 weeks**: 12 vertical CSS bars, the last full
+    terracotta and the rest tinted, values on the first and last only, x
+    labels "21 Sep" … "This week", `role="img"` with a descriptive label.
+- **Answer quality: weekly evaluation** table (scroll, min-width 640): Run,
+  Grounded in sources, Right source in top 3, Correct answer, Policy breaches,
+  Risky actions blocked; latest row highlighted; pill "All release gates
+  passed"; footnote with the gates.
+- **Where Relay struggles this week**: three cards (tag pill, title, body,
+  link).
+- Footer "Sample data for the prototype."
+
+## 6. Data
+
+The fixtures in `frontend/src/mocks` are the source of truth for sample data
+and `frontend/src/types.ts` for its shape. Every figure in them is invented
+for the fictional CRDG and is not a measurement.
+
+## 7. Responsive behaviour
+
+- Breakpoints come from content: `flex-wrap` rows and `auto-fit` grids, no
+  fixed widths except the sidebar and the 390px mobile reference.
+- Narrow screens: the chat rail goes below the conversation, the ticket list
+  above the detail, the queue above the incident, the source list above the
+  detail.
+- Grids use `repeat(auto-fit, minmax(160–220px, 1fr))`.
+- Wide tables scroll inside an `overflow-x: auto` box.
+
+## 8. Accessibility
+
+- Real elements: `button`, `a href`, `input` with `label`, `fieldset` with
+  `legend`, `table` with `th scope`.
+- Toggles, segmented controls and selectable rows use `aria-pressed`; tabs use
+  `role="tablist"`/`"tab"`, `aria-selected` and arrow keys.
+- The chat status pill and the mobile status strip are `role="status"`; new
+  assistant steps are announced.
+- Icon-only buttons have `aria-label`; decorative SVG is `aria-hidden`; charts
+  are `role="img"` with a summary label.
+- Focus ring: 2px terracotta outline, 2px offset, on `:focus-visible`.
+- Contrast: all text at least 4.5:1; no `bg-terra` colour as text on the page
+  background.
+- `prefers-reduced-motion`: Motion runs with `reducedMotion="user"` and CSS
+  transitions are cut to nothing.
+
+## 9. Build order
+
+Each step is a complete screen with its sub-pages, checked and committed on
+its own:
+
+1. Foundation: tokens, fonts, shell, sample data, services, this document.
+2. Chat with Relay, including the small-screen layout and `/m/chat`.
+3. My tickets: list, detail, new ticket and confirmation.
+4. Incident workspace: queue, investigation, handover.
+5. Knowledge sources.
+6. Analytics & evaluation.
+
+## 10. Acceptance checks
+
+- Every route renders; the sidebar highlights the right item with
+  `aria-current="page"` and shows the right person for employee and IT routes.
+- Chat: every scenario reaches every outcome its options allow; the status
+  pill, dots, rail stages and "N of M steps tried" stay in step; switching
+  scenario resets; "Start this scenario again" works.
+- Scenario D's ticket card links to `/tickets`, where INC-48213 is selected
+  with the matching summary and log.
+- New ticket: the duplicate banner shows; the impact choice changes the
+  priority in the confirmation; Cancel and Back return to the detail view.
+- Workspace: Accept toggles survive switching tabs; "Actions in flight" lists
+  exactly the accepted actions, or the empty state; Send changes its label and
+  shows the status; Copy writes plain text.
+- Knowledge: selecting a source updates the detail, the pipeline dots and the
+  issues; Re-sync becomes "Re-sync queued" per source.
+- Analytics: the range updates the title and all five KPIs; charts fit any
+  width.
+- No horizontal page scroll at 360px; tables scroll inside their boxes.
+- Every flow works from the keyboard with a visible focus ring.
+- Lint, typecheck, tests and build pass; the chat state machine and the
+  accepted-actions → handover mapping have unit tests.

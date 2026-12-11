@@ -10,8 +10,11 @@ the overview disagree about product behaviour, the overview wins.
 **No product features are implemented yet.** Every capability in the overview
 is *planned*, not built.
 
-- `frontend/`: scaffolded (Next.js 16, pnpm). App shell with sidebar and one
-  placeholder page per area under `src/app/(app)/`, all marked planned. Call
+- `frontend/`: Next.js 16, pnpm. Relay design system (tokens, fonts, shell)
+  and a clickable **prototype** of the screens, built one screen per step
+  from [docs/design/frontend-prototype.md](docs/design/frontend-prototype.md).
+  Prototype screens run on sample data (`src/mocks`) through `src/services`;
+  they are not features. Areas not yet built show a planned placeholder. Call
   the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
   `ApiError`). See `frontend/README.md` for layout and commands.
 - `backend/`: scaffolded (FastAPI, Python 3.11+, pip + venv). App factory

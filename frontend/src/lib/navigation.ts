@@ -1,6 +1,6 @@
 import {
+  BarChart3,
   BookOpen,
-  LayoutDashboard,
   type LucideIcon,
   MessageSquare,
   Settings,
@@ -8,28 +8,44 @@ import {
   Wrench,
 } from "lucide-react";
 
+/** Who an area is for. Picks the sidebar group and the signed-in person shown. */
+export type Audience = "employees" | "it";
+
+/**
+ * prototype: the screen is built and clickable over sample data; nothing
+ * reaches the backend. planned: specified, not built.
+ */
+export type AreaStatus = "prototype" | "planned";
+
 export type AppArea = {
   href: string;
   title: string;
   icon: LucideIcon;
-  /** Who the area is for (PROJECT_OVERVIEW.md §5). */
-  audience: string;
+  audience: Audience;
+  status: AreaStatus;
   summary: string;
-  /** What the area will do once built. Planned, not implemented. */
+  /** What the area will do once it is built against the backend. */
   planned: string[];
-  /** Where the overview specifies it. */
+  /** Where PROJECT_OVERVIEW.md specifies it. */
   specification: string;
 };
 
-export const HOME = { href: "/", title: "Overview", icon: LayoutDashboard } as const;
+export const NAV_GROUPS: { audience: Audience; label: string }[] = [
+  { audience: "employees", label: "For employees" },
+  { audience: "it", label: "For IT" },
+];
 
-/** The product's main areas. The sidebar and the overview page both read this list. */
+/** Where "/" goes. */
+export const DEFAULT_HREF = "/chat";
+
+/** The product's main areas, in sidebar order. */
 export const APP_AREAS: AppArea[] = [
   {
     href: "/chat",
-    title: "Support chat",
+    title: "Chat with Relay",
     icon: MessageSquare,
-    audience: "Employees",
+    audience: "employees",
+    status: "planned",
     summary: "Describe an IT problem in your own words and get guided, cited help.",
     planned: [
       "Conversational support grounded in approved IT documentation, with citations.",
@@ -43,8 +59,9 @@ export const APP_AREAS: AppArea[] = [
     href: "/tickets",
     title: "My tickets",
     icon: Ticket,
-    audience: "Employees",
-    summary: "Follow the support requests you have raised.",
+    audience: "employees",
+    status: "planned",
+    summary: "Everything you’ve asked IT for, and where it’s up to.",
     planned: [
       "Status, priority and history of each request.",
       "Updates from technicians.",
@@ -54,9 +71,10 @@ export const APP_AREAS: AppArea[] = [
   },
   {
     href: "/workspace",
-    title: "Technician workspace",
+    title: "Incident workspace",
     icon: Wrench,
-    audience: "IT support technicians",
+    audience: "it",
+    status: "planned",
     summary: "Investigate and resolve escalated incidents.",
     planned: [
       "Queue of assigned tickets and incidents.",
@@ -68,10 +86,11 @@ export const APP_AREAS: AppArea[] = [
   },
   {
     href: "/knowledge",
-    title: "Knowledge",
+    title: "Knowledge sources",
     icon: BookOpen,
-    audience: "IT administrators",
-    summary: "Manage the documents the copilot answers from.",
+    audience: "it",
+    status: "planned",
+    summary: "What Relay may answer from. Every answer cites one of these.",
     planned: [
       "Upload PDF, DOCX and other approved formats.",
       "Categories, departments, owners, review dates and permissions.",
@@ -81,16 +100,32 @@ export const APP_AREAS: AppArea[] = [
     specification: "§4.2, §7.2, §7.3, §18.7",
   },
   {
+    href: "/analytics",
+    title: "Analytics & evaluation",
+    icon: BarChart3,
+    audience: "it",
+    status: "planned",
+    summary: "How support is going and whether Relay’s answers can be trusted.",
+    planned: [
+      "Volumes, self-resolution and resolution times.",
+      "Ingestion and agent failures, and AI cost.",
+      "Weekly evaluation results against release gates.",
+      "Where the copilot struggles, linked to the knowledge that is missing.",
+    ],
+    specification: "§7.9, §15, §18.7",
+  },
+  {
     href: "/admin",
     title: "Administration",
     icon: Settings,
-    audience: "IT and organization administrators",
-    summary: "Configure the organization and watch how support is going.",
+    audience: "it",
+    status: "planned",
+    summary: "Configure the organization and the copilot.",
     planned: [
       "Users, roles, departments and support teams.",
       "Support categories, priorities and escalation rules.",
       "AI provider settings and external web search.",
-      "Analytics, evaluation results and audit records.",
+      "Audit records.",
     ],
     specification: "§5.3, §5.4, §7.9",
   },
@@ -100,4 +135,14 @@ export function areaByHref(href: string): AppArea {
   const area = APP_AREAS.find((candidate) => candidate.href === href);
   if (!area) throw new Error(`No app area is registered for ${href}`);
   return area;
+}
+
+export function isAreaActive(pathname: string | null, href: string): boolean {
+  if (pathname === null) return false;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** The audience of the area that owns `pathname`, or null outside every area. */
+export function audienceForPath(pathname: string | null): Audience | null {
+  return APP_AREAS.find((area) => isAreaActive(pathname, area.href))?.audience ?? null;
 }

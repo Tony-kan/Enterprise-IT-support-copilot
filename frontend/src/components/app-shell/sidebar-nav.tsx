@@ -11,33 +11,29 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { APP_AREAS, HOME } from "@/lib/navigation";
+import { APP_AREAS, NAV_GROUPS, isAreaActive } from "@/lib/navigation";
 
-const ITEMS = [HOME, ...APP_AREAS];
-
-function isActive(pathname: string | null, href: string) {
-  if (pathname === null) return false;
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-}
-
-/** The navigation menu. `pathname` is null while the current route is unknown. */
+/** The navigation menu, grouped by audience. `pathname` is null while the route is unknown. */
 export function SidebarNavMenu({ pathname }: { pathname: string | null }) {
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Areas</SidebarGroupLabel>
+  return NAV_GROUPS.map((group) => (
+    <SidebarGroup key={group.audience}>
+      <SidebarGroupLabel className="text-[13px] font-normal text-muted-foreground">
+        {group.label}
+      </SidebarGroupLabel>
       <SidebarGroupContent>
-        <SidebarMenu>
-          {ITEMS.map((item) => {
-            const active = isActive(pathname, item.href);
+        <SidebarMenu className="gap-1">
+          {APP_AREAS.filter((area) => area.audience === group.audience).map((area) => {
+            const active = isAreaActive(pathname, area.href);
             return (
-              <SidebarMenuItem key={item.href}>
+              <SidebarMenuItem key={area.href}>
                 <SidebarMenuButton
                   isActive={active}
-                  tooltip={item.title}
-                  render={<Link href={item.href} aria-current={active ? "page" : undefined} />}
+                  tooltip={area.title}
+                  className="h-11 rounded-[10px] text-base [&_svg]:size-5 data-active:font-semibold data-active:shadow-nav"
+                  render={<Link href={area.href} aria-current={active ? "page" : undefined} />}
                 >
-                  <item.icon />
-                  <span>{item.title}</span>
+                  <area.icon aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{area.title}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             );
@@ -45,7 +41,7 @@ export function SidebarNavMenu({ pathname }: { pathname: string | null }) {
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
-  );
+  ));
 }
 
 /** The menu with the current page highlighted. */

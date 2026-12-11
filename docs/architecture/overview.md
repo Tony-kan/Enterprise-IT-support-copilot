@@ -4,7 +4,7 @@
 
 | Component | State |
 |---|---|
-| Frontend (`frontend/`) | App shell with sidebar navigation and one placeholder page per area, each marked planned. Typed API client (Zod-validated responses, one `ApiError` type) and a backend status card. No product screens. |
+| Frontend (`frontend/`) | Relay design system and app shell, and a clickable prototype of the screens built step by step from [docs/design/frontend-prototype.md](../design/frontend-prototype.md). Prototype screens run on sample data through a service layer and call no backend. Typed API client (Zod-validated responses, one `ApiError` type) and a backend readiness card on Administration. |
 | Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. One package per functional area with its router mounted but no routes. No auth, RAG or agent code. |
 | CI | GitHub Actions running lint, typecheck and tests for each app; backend database tests run against a pgvector service container. |
 | Data services | Docker Compose runs PostgreSQL 18 with pgvector and Redis 8 locally. The backend connects to PostgreSQL; nothing uses Redis yet. No object storage. |

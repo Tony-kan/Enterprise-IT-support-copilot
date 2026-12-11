@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 import { AppSidebar } from "@/components/app-shell/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -5,15 +7,19 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 /** Shell for every signed-in screen: sidebar navigation and a header bar. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <SidebarProvider>
+    <SidebarProvider style={{ "--sidebar-width": "15rem" } as CSSProperties}>
       <AppSidebar />
-      <SidebarInset>
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 data-vertical:h-4 data-vertical:self-auto" />
-          <span className="text-sm text-muted-foreground">Enterprise IT Support Copilot</span>
+      <SidebarInset className="min-w-0">
+        <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2">
+          <SidebarTrigger className="-ml-1 size-11" aria-label="Show or hide the navigation" />
+          <Separator orientation="vertical" className="max-sm:hidden data-vertical:h-4 data-vertical:self-auto" />
+          {/* PROJECT_OVERVIEW.md §19.11: keep what works apart from what is shown. */}
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-ink-3">Prototype.</span> Screens use sample data for
+            the fictional CRDG; nothing is saved or sent.
+          </p>
         </header>
-        <div className="flex flex-1 flex-col p-6">{children}</div>
+        <div className="flex min-w-0 flex-1 flex-col px-[clamp(16px,3vw,40px)] py-7">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );
