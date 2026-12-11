@@ -35,3 +35,10 @@ export function Pill({
     </span>
   );
 }
+
+/** Priority pills: P2 danger, P3 warn, P4 neutral. */
+export function priorityTone(priority: string): Tone {
+  if (priority.startsWith("P1") || priority.startsWith("P2")) return "danger";
+  if (priority.startsWith("P3")) return "warn";
+  return "neutral";
+}

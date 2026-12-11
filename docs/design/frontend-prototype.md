@@ -290,7 +290,8 @@ Investigation:
 4. **Evidence Relay gathered**: type badge (Change / Log / Asset / Vendor),
    text, mono reference.
 5. **Suggested next steps**, caption "Relay suggests. You decide. Nothing runs
-   without you." Each has an Accept ↔ Accepted toggle (`aria-pressed`);
+   without you." Each has an Accept ↔ Accepted toggle (`aria-pressed`,
+   named "Accept: {title}");
    accepted rows turn ok-soft. The first is accepted by default.
 6. "Was this investigation accurate?" Accurate / Needs correction
    (single-select) and a confirmation ("Thanks. This feeds the weekly
@@ -305,8 +306,11 @@ Handover summary:
   Investigation tab and they appear here.") · Open questions for L3 ·
   Contacts.
 - **Send handover** → "Sent to night shift" and status "Handover added to
-  INC-48213 and the 3 linked tickets." **Copy as text** writes a plain-text
-  version with `navigator.clipboard.writeText`.
+  INC-48213 and the 3 linked tickets." (visual only; nothing is posted).
+  **Copy as text** writes a plain-text version with
+  `navigator.clipboard.writeText`, and says so if the browser refuses.
+- An unknown incident id shows "Incident not found". The route is
+  prerendered for the sample incidents (`generateStaticParams`).
 
 State `{ tab, accepted: Record<actionId, boolean>, feedback, sent }`, shared
 between the tabs. The accepted-actions → handover mapping is a pure,
@@ -389,7 +393,7 @@ its own:
 1. Foundation: tokens, fonts, shell, sample data, services, this document. **Done.**
 2. Chat with Relay, including the small-screen layout and `/m/chat`. **Done.**
 3. My tickets: list, detail, new ticket and confirmation. **Done.**
-4. Incident workspace: queue, investigation, handover.
+4. Incident workspace: queue, investigation, handover. **Done.**
 5. Knowledge sources.
 6. Analytics & evaluation.
 

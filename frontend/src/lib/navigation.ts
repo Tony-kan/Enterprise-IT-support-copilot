@@ -74,7 +74,7 @@ export const APP_AREAS: AppArea[] = [
     title: "Incident workspace",
     icon: Wrench,
     audience: "it",
-    status: "planned",
+    status: "prototype",
     summary: "Investigate and resolve escalated incidents.",
     planned: [
       "Queue of assigned tickets and incidents.",
