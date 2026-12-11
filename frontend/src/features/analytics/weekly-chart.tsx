@@ -5,8 +5,9 @@ const HEIGHT = 160;
 /**
  * Self-resolution by week as columns from a zero baseline. The last week is
  * full terracotta, earlier weeks the lighter tint; only the first and last
- * carry value labels. Hover shows any week's value, and the table below
- * lists them all, since the tint is below 3:1 against white.
+ * carry value labels. Bars stay at most 24px wide (dataviz mark spec). Hover
+ * shows any week's value, and the table below lists them all, since the tint
+ * is below 3:1 against white.
  */
 export function WeeklyChart({ weeks }: { weeks: { week: string; value: number }[] }) {
   const first = weeks[0];
@@ -55,7 +56,9 @@ export function WeeklyChart({ weeks }: { weeks: { week: string; value: number }[
       </div>
 
       <details className="text-[15px]">
-        <summary className="min-h-11 cursor-pointer py-2 font-semibold text-terra-text">Show as a table</summary>
+        <summary className="min-h-9 w-fit cursor-pointer py-1.5 text-ink-3 underline underline-offset-[3px] hover:text-ink">
+          Show as a table
+        </summary>
         <table className="mt-1 w-full max-w-sm text-left">
           <caption className="sr-only">Self-resolution by week</caption>
           <thead className="text-sm text-muted-foreground">

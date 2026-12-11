@@ -176,12 +176,10 @@ export type EvalRun = {
   rightSourceTop3: string;
   correct: string;
   policyBreaches: string;
-  riskyBlocked: string;
 };
 
+/** A topic Relay handles badly, with where to fix it. */
 export type KnowledgeGap = {
-  tag: string;
-  tone: Tone;
   title: string;
   body: string;
   cta: string;
@@ -190,10 +188,12 @@ export type KnowledgeGap = {
 
 export type Analytics = {
   ranges: Record<RangeKey, AnalyticsRange>;
-  byCategory: { label: string; value: number; lagging?: string }[];
+  byCategory: { label: string; value: number }[];
   /** Self-resolution % per week, oldest first; the last is this week. */
   weekly: { week: string; value: number }[];
+  /** Newest first. */
   evalRuns: EvalRun[];
-  gates: string;
+  /** Size of the evaluation set each run answers. */
+  evalQuestions: number;
   gaps: KnowledgeGap[];
 };

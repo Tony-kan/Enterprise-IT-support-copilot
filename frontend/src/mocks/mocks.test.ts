@@ -85,11 +85,11 @@ describe("analytics", () => {
     expect(ANALYTICS.weekly.at(-1)?.week).toBe("This week");
   });
 
-  it("has the same five KPIs for every range", () => {
+  it("has the same four KPIs for every range", () => {
     const labels = Object.values(ANALYTICS.ranges).map((range) =>
       range.kpis.map((kpi) => kpi.label).join("|"),
     );
     expect(new Set(labels).size).toBe(1);
-    expect(ANALYTICS.ranges["7d"].kpis).toHaveLength(5);
+    expect(ANALYTICS.ranges["7d"].kpis).toHaveLength(4);
   });
 });

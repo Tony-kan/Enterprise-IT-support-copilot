@@ -127,6 +127,9 @@ prototype notice.
 
 ## 4. Shared components
 
+> Changed by the minimal UI pass: see [§11](#11-minimal-ui-pass), which wins
+> where they differ.
+
 In `frontend/src/components/common` unless noted. Add each with the first
 screen that needs it.
 
@@ -379,6 +382,9 @@ for the fictional CRDG and is not a measurement.
 
 ## 8. Accessibility
 
+> Changed by the minimal UI pass: see [§11](#11-minimal-ui-pass), which wins
+> where they differ.
+
 - Real elements: `button`, `a href`, `input` with `label`, `fieldset` with
   `legend`, `table` with `th scope`.
 - Toggles, segmented controls and selectable rows use `aria-pressed`; tabs use
@@ -406,6 +412,9 @@ its own:
 6. Analytics & evaluation. **Done.**
 
 ## 10. Acceptance checks
+
+> Changed by the minimal UI pass: see [§11](#11-minimal-ui-pass), which wins
+> where they differ.
 
 - Every route renders; the sidebar highlights the right item with
   `aria-current="page"` and shows the right person for employee and IT routes.
@@ -472,6 +481,7 @@ Adopted as revised unless listed here.
 | Knowledge: lower-case the audience in "Visible to …" | Lower-cased except the pronoun I and acronyms | "IT team only" must not become "iT team only" (`lib/text.ts`) |
 | Remove "Was this helpful?" from the resolved card | Kept as one quiet line ("Did this help? Yes / No") | The Employee rating on Analytics needs a source; the line does not compete with the card |
 | Weekly bars `#E6C9B9`, last bar accent | Kept `--terra-tint` (#de9470) | `#E6C9B9` is about 1.5:1 against white and the bars fade out; #de9470 passed the dataviz palette checks (§5.6) |
+| Weekly bars up to 28px wide | Up to 24px | The dataviz mark spec caps bar thickness at 24px |
 | Weekly chart: labels on first and last bars only | Kept, plus the hover readout and "Show as a table" | Every value stays reachable without colour or hover |
 | Remove the release-gates footnote | The thresholds move into "See past runs" | "All release gates passed" should say what the gates are |
 | Sipho Dlamini, Thandiwe Nkosi, Naledi Khumalo; stores 214, 118, 207, 331 | Kondwani Phiri, Tiwonge Mwale, Mphatso Chirwa; stores 04, 07, 09, 11 | §0 adaptations still apply |
@@ -487,7 +497,7 @@ Adopted as revised unless listed here.
 3. My tickets. **Done.**
 4. Incident workspace. **Done.**
 5. Knowledge sources. **Done.**
-6. Analytics & evaluation.
+6. Analytics & evaluation. **Done.**
 
 ### 11.5 Acceptance checks
 

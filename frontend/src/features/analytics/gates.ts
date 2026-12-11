@@ -13,3 +13,12 @@ export function passesGates(run: EvalRun): boolean {
   if ([grounded, correct, breaches].some(Number.isNaN)) return false;
   return grounded >= GATES.grounded && correct >= GATES.correct && breaches <= GATES.policyBreaches;
 }
+
+/** The gates as one sentence, from the same numbers the check uses. */
+export const GATES_TEXT = `Release gates: grounded ≥ ${GATES.grounded}%, correct ≥ ${GATES.correct}%, policy breaches ${GATES.policyBreaches}.`;
+
+/** "97%" from "97.2%": the rounded figure for a sentence. */
+export function wholePercent(value: string): string {
+  const parsed = percent(value);
+  return Number.isNaN(parsed) ? value : `${Math.round(parsed)}%`;
+}
