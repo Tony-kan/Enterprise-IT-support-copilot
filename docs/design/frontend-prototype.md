@@ -223,14 +223,15 @@ Relay is doing" disclosure.
 - Two columns: list (`flex: 1 1 320px`) and detail or form (`flex: 999 1 520px`).
 - List: filter chips "Open · 2" / "Closed · 2" (active chip dark). Rows are
   buttons (2px border, terracotta when selected, `aria-pressed`): ID (mono,
-  muted) and status pill, title (16/600), "{team} · {updated}". The first open
-  ticket (INC-48213) is selected by default.
+  muted) and status pill, title (16/600), "{team} · {updated}". The selected
+  ticket is in the URL (`/tickets?ticket=ID`) so other screens can link to it;
+  without one, the first open ticket (INC-48213) is selected.
 - Detail: IdBadge, status pill and "opened" meta; h2 title; StepperBar over
-  `flow` at `at`; `<dl>` Team / With / Priority on surface-2; "What Relay told
+  `flow` at `at` (a closed ticket shows every stage done); `<dl>` Team / With / Priority on surface-2; "What Relay told
   IT" (summary on the page background, note "Written from your chat, so you
   don't have to repeat yourself."); "Updates" timeline (mono time, who, text);
   "Add an update" textarea, **Send update** and **It's fixed, close this**
-  (visual only).
+  (visual only, and only on open tickets).
 - New ticket (`/tickets/new`):
   - "Raise a ticket", and a note linking to Chat ("Most problems are quicker
     in Chat with Relay…").
@@ -241,10 +242,12 @@ Relay is doing" disclosure.
     (prefilled "Store 04 · Old Town, Lilongwe"), Short summary, What's
     happening? (textarea), Who's affected? (segmented: Just me / My team /
     Customers are waiting; default the last), "Add a photo or screenshot"
-    (dashed button, visual only), **Submit ticket** / Cancel.
+    (dashed button, visual only), **Submit ticket** / Cancel. What it's about
+    and the summary are required; a missing one is named under its field.
   - Submit → confirmation: check icon, "Ticket INC-48230 logged", "Relay
-    sorted it to Store Systems as {P2 (customers affected) | P3 (team
-    affected) | P4 (one person)}.", Back to my tickets.
+    sorted it to {team} as {P2 (customers affected) | P3 (team affected) |
+    P4 (one person)}.", Back to my tickets. The team follows what it's about
+    (`CATEGORY_TEAM`): Store Systems for tills, PIN pads and scanners.
 
 ### 5.3 Mobile chat (`/m/chat`, 390×844 reference)
 
@@ -385,7 +388,7 @@ its own:
 
 1. Foundation: tokens, fonts, shell, sample data, services, this document. **Done.**
 2. Chat with Relay, including the small-screen layout and `/m/chat`. **Done.**
-3. My tickets: list, detail, new ticket and confirmation.
+3. My tickets: list, detail, new ticket and confirmation. **Done.**
 4. Incident workspace: queue, investigation, handover.
 5. Knowledge sources.
 6. Analytics & evaluation.

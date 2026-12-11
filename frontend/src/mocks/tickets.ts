@@ -105,6 +105,15 @@ export const TICKET_CATEGORIES: TicketCategory[] = [
   { value: "device", label: "Laptop or printer" },
 ];
 
+/** The team Relay routes a new ticket to, by what it is about. */
+export const CATEGORY_TEAM: Record<string, string> = {
+  "store-hardware": "Store Systems",
+  "sign-in": "Identity & Access",
+  network: "Network Operations",
+  software: "Workplace Apps",
+  device: "Workplace Support",
+};
+
 /** Shown on the new-ticket form: an open incident the employee may be about to report again. */
 export const DUPLICATE_HINT: DuplicateHint = {
   ticketId: "INC-48213",

@@ -60,7 +60,7 @@ export const APP_AREAS: AppArea[] = [
     title: "My tickets",
     icon: Ticket,
     audience: "employees",
-    status: "planned",
+    status: "prototype",
     summary: "Everything you’ve asked IT for, and where it’s up to.",
     planned: [
       "Status, priority and history of each request.",

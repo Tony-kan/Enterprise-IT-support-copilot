@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { PlannedArea } from "@/components/app-shell/planned-area";
+import { LoadingBlock } from "@/components/common/query-state";
+import { TicketsPage } from "@/features/tickets/tickets-page";
 import { areaByHref } from "@/lib/navigation";
 
-const area = areaByHref("/tickets");
-
-export const metadata: Metadata = { title: area.title };
+export const metadata: Metadata = { title: areaByHref("/tickets").title };
 
 export default function Page() {
-  return <PlannedArea area={area} />;
+  // The selected ticket comes from ?ticket=, which is only known per request.
+  return (
+    <Suspense fallback={<LoadingBlock label="Loading your tickets" />}>
+      <TicketsPage view="detail" />
+    </Suspense>
+  );
 }
