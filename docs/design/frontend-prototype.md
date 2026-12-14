@@ -28,7 +28,7 @@ the two differ, this one reflects the repository; the
 | `/it/workspace/:id`, `/it/knowledge`, `/it/analytics` | `/workspace/[incidentId]`, `/knowledge`, `/analytics` | Flat routes, as already scaffolded; the sidebar groups areas by audience |
 | `/chat` is the default route | `/` redirects to `/chat` | Same |
 | — | `/admin` stays as a planned area, with the backend readiness card | Specified in overview §5.3; not part of this design |
-| Sample data unlabelled outside footers | A prototype notice in the header on every screen | Overview §19.11: keep built and shown apart |
+| Sample data unlabelled outside footers | A prototype notice in the header on every screen | Overview §20.11: keep built and shown apart |
 
 ## 1. Product summary
 

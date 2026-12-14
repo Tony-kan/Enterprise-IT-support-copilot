@@ -143,6 +143,9 @@ Decisions not yet made. Each becomes an ADR once settled.
   a classifier, an LLM check, or a combination, and how it is evaluated.
 - Default freshness windows per question type, and whether administrators can
   change them (overview §18.7).
+- Whether to add audio interaction (overview §19) at all, and if so which
+  speech-to-text and text-to-speech providers, or a self-hosted model for
+  organizations that cannot send audio out.
 - Object storage for uploaded documents. MinIO no longer publishes a public
   community image; SeaweedFS, RustFS and Garage are S3-compatible
   candidates.

@@ -7,7 +7,7 @@
 **Initial reference customer:** Chuma Retail & Distribution Group (CRDG)  
 **Customer status:** Fictional reference organization
 
-**Contents:** [1. Problem Statement](#1-problem-statement) · [2. Proposed Solution](#2-proposed-solution) · [3. Problems the System Must Address](#3-problems-the-system-must-address) · [4. Internal IT Knowledge Sources](#4-internal-it-knowledge-sources) · [5. Primary Users and System Actors](#5-primary-users-and-system-actors) · [6. Fictional Reference Customer](#6-fictional-reference-customer) · [7. Core Functional Modules](#7-core-functional-modules) · [8. Example End-to-End Workflows](#8-example-end-to-end-workflows) · [9. Agent Execution Permissions](#9-agent-execution-permissions) · [10. Security and Governance](#10-security-and-governance) · [11. LLM Provider Strategy](#11-llm-provider-strategy) · [12. Proposed Technical Architecture](#12-proposed-technical-architecture) · [13. Single-Organization Deployment and Industry-Agnostic Design](#13-single-organization-deployment-and-industry-agnostic-design) · [14. Non-Functional Requirements](#14-non-functional-requirements) · [15. AI Evaluation and Quality Assurance](#15-ai-evaluation-and-quality-assurance) · [16. Initial MVP Scope](#16-initial-mvp-scope) · [17. Expected Product Outcome](#17-expected-product-outcome) · [18. External Web Search and Knowledge Retrieval](#18-external-web-search-and-knowledge-retrieval) · [19. Instructions to Claude Code](#19-instructions-to-claude-code)
+**Contents:** [1. Problem Statement](#1-problem-statement) · [2. Proposed Solution](#2-proposed-solution) · [3. Problems the System Must Address](#3-problems-the-system-must-address) · [4. Internal IT Knowledge Sources](#4-internal-it-knowledge-sources) · [5. Primary Users and System Actors](#5-primary-users-and-system-actors) · [6. Fictional Reference Customer](#6-fictional-reference-customer) · [7. Core Functional Modules](#7-core-functional-modules) · [8. Example End-to-End Workflows](#8-example-end-to-end-workflows) · [9. Agent Execution Permissions](#9-agent-execution-permissions) · [10. Security and Governance](#10-security-and-governance) · [11. LLM Provider Strategy](#11-llm-provider-strategy) · [12. Proposed Technical Architecture](#12-proposed-technical-architecture) · [13. Single-Organization Deployment and Industry-Agnostic Design](#13-single-organization-deployment-and-industry-agnostic-design) · [14. Non-Functional Requirements](#14-non-functional-requirements) · [15. AI Evaluation and Quality Assurance](#15-ai-evaluation-and-quality-assurance) · [16. Initial MVP Scope](#16-initial-mvp-scope) · [17. Expected Product Outcome](#17-expected-product-outcome) · [18. External Web Search and Knowledge Retrieval](#18-external-web-search-and-knowledge-retrieval) · [19. Audio Interaction](#19-audio-interaction) · [20. Instructions to Claude Code](#20-instructions-to-claude-code)
 
 ---
 
@@ -888,6 +888,8 @@ Do not assume every provider has identical tool-calling, structured-output, cont
 
 Keep embeddings and reranking independently configurable from the conversational LLM. For example, the system may use OpenAI or Gemini for generation while using BGE-M3 for embeddings and a separate reranker.
 
+If audio interaction is added (§19), speech-to-text and text-to-speech are configured independently in the same way.
+
 ---
 
 # 12. Proposed Technical Architecture
@@ -974,6 +976,7 @@ The system must be evaluated on actual support task performance, not merely whet
 | Generation evaluation | Faithfulness · Answer relevance · Context relevance · Citation correctness · Groundedness · Hallucination rate |
 | Agent evaluation | Task completion rate · Tool selection accuracy · Tool execution success rate · Correct escalation rate · Workflow completion rate · Recovery from tool failures |
 | Retrieval routing evaluation (§18) | External search precision (searched only when needed) · External search recall (searched when needed) · Sensitive-query leakage to external providers (target: none) · Correct abstention when evidence is insufficient · Out-of-date source detection |
+| Audio interaction evaluation (§19, if built) | Word error rate on IT vocabulary · Accuracy in noisy environments · Task completion parity with text · Secret redaction (target: no spoken secret stored or sent) · Speech-to-transcript latency |
 | Security evaluation | Department permission enforcement · Unauthorized retrieval prevention · Prompt injection resistance · Tool authorization enforcement · Audit completeness |
 
 Maintain a representative evaluation dataset containing support questions, relevant documents, expected answers, and expected escalation decisions.
@@ -1000,6 +1003,8 @@ Prioritize:
 12. OpenAI and Gemini provider support.
 
 Do not implement unrestricted infrastructure automation or numerous external integrations in the initial MVP.
+
+Audio interaction (§19) is not part of the MVP.
 
 ---
 
@@ -1391,7 +1396,85 @@ The following principles must guide implementation:
 
 ---
 
-# 19. Instructions to Claude Code
+# 19. Audio Interaction
+
+> **Status:** possible later capability, not committed. Nothing in this section is built or scheduled. It is outside the MVP (§16) and depends on the conversational support interface (§16 item 5) and source-grounded responses (§16 item 7). If the organization decides to build it, the decision is recorded as an ADR and this section becomes the specification.
+
+The product may add voice as a way to talk to the copilot: an employee speaks instead of typing, and can have replies read aloud. Voice is an **input and output modality** for the existing conversation, not a separate assistant. Everything the copilot does with a typed message it does with a spoken one, under the same rules.
+
+## 19.1 Why it may be needed
+
+- **Hands and attention are busy.** A cashier with a queue, a warehouse operator holding a scanner or a technician inside a till cabinet cannot easily type step-by-step replies (§3.7 problems happen on the shop and warehouse floor).
+- **Accessibility.** Some employees find typing slow or difficult because of motor or visual impairments, or limited confidence with written text.
+- **Language.** Employees may describe a problem more naturally in speech, including in a local language. Which languages are supported is configuration, not core behaviour (§13); for CRDG this could include Chichewa alongside English, as a fictional assumption.
+
+## 19.2 Scope if built
+
+| In scope | Out of scope |
+|---|---|
+| Speech-to-text for the employee's messages | Telephone or IVR support lines |
+| Optional text-to-speech for the copilot's replies and troubleshooting steps | Always-listening microphones or wake words |
+| Push-to-talk on the web and mobile chat | Voice biometrics or speaker identification for sign-in |
+| A transcript shown, and editable, before it is sent | Voice-only flows with no text equivalent |
+| | Recording or transcribing calls between people |
+
+Rules:
+
+1. **Push to talk.** The microphone records only while the employee holds or toggles the control, so bystanders and customers nearby are not captured by accident.
+2. **Transcript first.** Speech is transcribed and shown to the employee before it is sent, so recognition errors can be corrected. The conversation record stores the transcript as the employee's message.
+3. **Same pipeline.** The transcript passes through exactly the same authorization, permission-filtered retrieval, sensitivity checks and prompt-injection handling as typed text (§7.4, §10, §18.4). It is untrusted input.
+4. **Text is always available.** Every flow works without audio. Spoken replies are also shown as text, with their citations on screen; a citation is never read aloud in place of being shown.
+5. **No spoken confirmation of actions.** A Level 2 controlled operation (§9) is confirmed with an explicit on-screen control, never by a spoken "yes", because transcription errors must not trigger actions.
+6. **No secrets by voice.** The copilot never asks anyone to speak a password, MFA code or recovery key (§3.1). If a transcript appears to contain a secret, it is redacted before it is stored, logged or sent to a model, and the employee is told not to say it aloud.
+7. **Authentication is unchanged.** Voice does not identify or authenticate anyone; identity stays with the organization's sign-in (§7.1).
+
+## 19.3 Privacy and data handling
+
+- Audio is personal data. Raw audio is **not retained by default**: it is deleted once transcribed. Any retention period is an explicit organization setting, and is audit-logged when changed.
+- Employees are told when the microphone is recording and what happens to the audio. The browser's microphone permission is requested only when the employee first uses voice.
+- Audio sent to a speech provider is internal data leaving the system, so the provider must be covered by the same data-processing terms as the chat model. Organizations that cannot send audio out can use a self-hosted speech model or leave voice switched off.
+- Audit logs record that a message was spoken and which provider transcribed it, never the audio itself.
+
+## 19.4 Providers and configuration
+
+Speech-to-text and text-to-speech sit behind provider adapters, configured independently of the conversational model, in the same way as embeddings and reranking (§11). Do not assume a chat provider's speech features match its text features, or that every provider supports the same languages.
+
+Voice is **off by default** and can be switched off without affecting text chat. Example configuration (placeholders):
+
+```env
+SPEECH_ENABLED=false
+STT_PROVIDER=<configured-provider>
+STT_MODEL=<configured-model-id>
+TTS_PROVIDER=<configured-provider>
+TTS_MODEL=<configured-model-id>
+SPEECH_LANGUAGES=en
+AUDIO_RETENTION_SECONDS=0
+```
+
+Verify actual provider and model availability before configuration.
+
+## 19.5 Interface states
+
+The interface names each state rather than failing silently:
+
+- Microphone permission not yet asked, granted, or denied (with how to allow it again).
+- No microphone available on this device.
+- Recording, transcribing, and transcription failed (the employee's audio is not silently lost; they are asked to try again or type).
+- Voice switched off by the organization: the control is not shown.
+
+## 19.6 Evaluation
+
+If built, voice is evaluated on support outcomes, not only recognition accuracy (§15):
+
+- Word error rate on IT vocabulary: product names, error messages, ticket and asset identifiers (for example `INC-48213`, `LLW-01`), in each configured language.
+- Accuracy in noisy shop-floor and warehouse conditions.
+- Task completion parity: a troubleshooting flow completed by voice reaches the same outcome as the same flow typed.
+- Secret redaction: spoken passwords and codes never reach storage, logs or a model.
+- Latency from the end of speech to a shown transcript, and to the first spoken reply.
+
+---
+
+# 20. Instructions to Claude Code
 
 Treat this document as the authoritative source for the product's business requirements, problem statement, functional scope, reference customer, and expected system behaviour.
 
@@ -1413,6 +1496,7 @@ When generating documentation or implementing features:
 14. Keep external web search optional, sanitized and subordinate to authorized internal knowledge (§18).
 15. Report missing, restricted, out-of-date and unavailable evidence as such; never fill the gap from model knowledge (§18.7).
 16. Build for a single organization. Multi-tenancy is out of scope; department, role and document permissions still apply everywhere (§13).
+17. Treat audio interaction as a possible later capability (§19). Do not build it, or add speech dependencies, until the organization decides to; if it is built, voice is push-to-talk, off by default, and goes through the same pipeline and rules as typed text.
 
 Use this document together with `CLAUDE.md`.
 

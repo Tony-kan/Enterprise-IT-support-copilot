@@ -13,7 +13,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2">
           <SidebarTrigger className="-ml-1 size-11" aria-label="Show or hide the navigation" />
           <Separator orientation="vertical" className="max-sm:hidden data-vertical:h-4 data-vertical:self-auto" />
-          {/* PROJECT_OVERVIEW.md §19.11: keep what works apart from what is shown. */}
+          {/* PROJECT_OVERVIEW.md §20.11: keep what works apart from what is shown. */}
           <p className="text-sm text-muted-foreground">
             <span className="font-semibold text-ink-3">Prototype.</span> Screens use sample data for
             the fictional CRDG; nothing is saved or sent.

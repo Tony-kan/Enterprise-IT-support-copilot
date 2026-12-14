@@ -30,7 +30,7 @@ is *planned*, not built.
 - `docs/`: development guide, architecture overview, API conventions, ADRs.
 
 Update this section as components land, and keep implemented and planned
-features clearly separated in all documentation (overview §19.11).
+features clearly separated in all documentation (overview §20.11).
 
 ## Non-negotiables carried from the overview
 
@@ -67,7 +67,7 @@ These hold for every change, whatever else this file comes to say:
   concepts (POS, warehouse scanners) are configuration or seed data,
   never hardcoded in the core (§3.7, §13).
 - **No invented facts:** never claim customer deployments, integrations,
-  benchmark results or capabilities that do not exist (§19.12).
+  benchmark results or capabilities that do not exist (§20.12).
 
 ## Repository layout
 
@@ -168,6 +168,11 @@ Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation
 ([ADR 0007](docs/adr/0007-external-web-search-behind-a-provider-interface.md)).
 It is built after permission-aware RAG and the agent, not before.
+
+Audio interaction (§19) is a possible later capability, not a commitment:
+push-to-talk speech input and optional spoken replies, off by default, going
+through the same pipeline and rules as typed text. Add no speech dependency
+until the organization decides to build it, and record that decision as an ADR.
 
 ## To be filled in as the project takes shape
 
