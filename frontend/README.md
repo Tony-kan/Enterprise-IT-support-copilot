@@ -42,8 +42,11 @@ needs none of them. Start Keycloak, Redis and the backend first
 The Next.js server is a backend-for-frontend
 ([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)):
 
-- **Signing in.** `/auth/login` starts the OIDC authorization-code flow with
-  PKCE, and `/auth/callback` finishes it. Tokens are stored in Redis; the
+- **Signing in.** `/sign-in` is Relay's own page: a brand panel and one
+  "Continue with your work account" button, which leads to `/auth/login`.
+  That starts the OIDC authorization-code flow with PKCE, and
+  `/auth/callback` finishes it. A failed attempt comes back to
+  `/sign-in?error=…` with an explanation. Tokens are stored in Redis; the
   browser gets only a random session id in an httpOnly cookie.
   `POST /auth/logout` ends both the Relay session and the provider's.
 - **Calling the API.** The browser calls `/api/v1/*` on this app. The route
@@ -51,7 +54,9 @@ The Next.js server is a backend-for-frontend
   the call to FastAPI. Call it through `api` from `@/lib/api`, never with a
   bare `fetch`.
 - **Signed out.** `src/proxy.ts` sends visitors without a session cookie to
-  sign in. A 401 from any API call does the same (`src/app/providers.tsx`).
+  `/sign-in`. A 401 from any API call goes straight to `/auth/login`
+  (`src/app/providers.tsx`). If the provider's session is still alive, the
+  person is signed back in without seeing a page.
 - **Roles.** `useCurrentUser()` loads the person from `/identity/me`. The
   sidebar lists only the areas their roles allow, and each page wraps its
   content in `<AreaGate areaHref="…">`. This is presentation only: the
@@ -76,12 +81,14 @@ src/
 │   ├── globals.css        # Design tokens (palette, shadcn mapping, focus ring)
 │   ├── layout.tsx         # Root layout: fonts, metadata, providers
 │   ├── providers.tsx      # TanStack Query (401 -> sign in), Motion and tooltip providers
-│   ├── auth/              # login, callback, logout route handlers; signed-out and error pages
+│   ├── sign-in/           # Relay's sign-in page
+│   ├── auth/              # login, callback, logout route handlers; signed-out page
 │   ├── api/v1/[...path]/  # Forwards browser API calls to FastAPI with the access token
 │   └── (app)/             # Signed-in shell: sidebar and header
 │       ├── chat/  tickets/  workspace/  knowledge/  analytics/  admin/
 ├── components/
 │   ├── app-shell/         # Sidebar, signed-in person, AreaGate, backend status, planned placeholder
+│   ├── auth/              # Split layout, illustration and sign-in button for signed-out pages
 │   ├── common/            # Product components shared by screens (Pill, PageHeader...)
 │   └── ui/                # shadcn/ui components
 ├── features/identity/     # useCurrentUser()

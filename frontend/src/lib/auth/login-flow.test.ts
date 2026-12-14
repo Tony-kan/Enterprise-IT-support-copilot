@@ -127,12 +127,12 @@ describe("startSignIn", () => {
     expect(set).toMatch(/Max-Age=600/);
   });
 
-  it("sends the person to the error page when the provider cannot be reached", async () => {
+  it("sends the person back to the sign-in page, keeping their destination, when the provider cannot be reached", async () => {
     mocks.oidcConfiguration.mockRejectedValue(new IdentityProviderUnavailableError("down"));
 
     const { response } = await signInStarted();
 
-    expect(response.headers.get("location")).toBe(`${APP}/auth/error?reason=unavailable`);
+    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=unavailable&returnTo=%2Ftickets`);
   });
 });
 
@@ -173,7 +173,7 @@ describe("finishSignIn", () => {
   it("refuses a callback that no sign-in started", async () => {
     const response = await finishSignIn(callback(null));
 
-    expect(response.headers.get("location")).toBe(`${APP}/auth/error?reason=expired`);
+    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=expired`);
     expect(mocks.authorizationCodeGrant).not.toHaveBeenCalled();
   });
 
@@ -184,7 +184,7 @@ describe("finishSignIn", () => {
 
     const replay = await finishSignIn(callback(loginId));
 
-    expect(replay.headers.get("location")).toBe(`${APP}/auth/error?reason=expired`);
+    expect(replay.headers.get("location")).toBe(`${APP}/sign-in?error=expired`);
     expect(cookie(replay, SESSION_COOKIE)).toBeUndefined();
   });
 
@@ -194,7 +194,7 @@ describe("finishSignIn", () => {
 
     const response = await finishSignIn(callback(loginId));
 
-    expect(response.headers.get("location")).toBe(`${APP}/auth/error?reason=denied`);
+    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=denied&returnTo=%2Ftickets`);
     expect(cookie(response, SESSION_COOKIE)).toBeUndefined();
   });
 
@@ -204,7 +204,7 @@ describe("finishSignIn", () => {
 
     const response = await finishSignIn(callback(loginId));
 
-    expect(response.headers.get("location")).toBe(`${APP}/auth/error?reason=failed`);
+    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=failed&returnTo=%2Ftickets`);
   });
 });
 

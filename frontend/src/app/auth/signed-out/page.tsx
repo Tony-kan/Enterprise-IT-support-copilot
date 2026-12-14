@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 
-import { AuthPanel } from "../auth-panel";
+import { AuthLayout } from "@/components/auth/auth-layout";
+import { ContinueToSignInFallback } from "@/components/auth/continue-to-sign-in";
 
 export const metadata: Metadata = { title: "Signed out" };
 
 export default function Page() {
   return (
-    <AuthPanel title="You’ve signed out">
-      <p className="text-[15px] text-muted-foreground">
-        Your Relay session has ended. Sign in again to get IT help or pick up where you left off.
-      </p>
-    </AuthPanel>
+    <AuthLayout>
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] text-ink">You’ve signed out</h1>
+        <p className="text-[15px] text-muted-foreground">
+          Your Relay session has ended, and so has your session with your organization’s sign-in page.
+        </p>
+      </div>
+      <ContinueToSignInFallback label="Sign in again" />
+    </AuthLayout>
   );
 }

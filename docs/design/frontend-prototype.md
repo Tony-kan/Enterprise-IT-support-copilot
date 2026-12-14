@@ -116,6 +116,8 @@ emoji. Product mark: `<ProductMark />`.
 | `/knowledge` | Knowledge sources | For IT |
 | `/analytics` | Analytics & evaluation | For IT |
 | `/admin` | Administration (planned) + backend readiness | For IT |
+| `/sign-in` | Sign in (outside the shell; `?error=` explains a failed attempt) | — |
+| `/auth/signed-out` | Signed out (outside the shell) | — |
 
 Sidebar (`frontend/src/components/app-shell`): product mark, "Relay" / "IT
 Support Copilot", organization chip, the two groups (items 44px, active item
@@ -124,6 +126,23 @@ signed-in person at the bottom, with a sign-out button. Since roadmap step 1
 the person is the real signed-in user (name, most specific role, department),
 and each group lists only the areas their roles allow. The header carries the
 prototype notice.
+
+Signed-out pages (`frontend/src/components/auth`) use a split layout modelled
+on BidMind's sign-in page:
+
+- **Brand panel (left, `lg` and up):** Relay's mark, a decorative picture of a
+  guided fix ending either fixed or handed to IT (bars stand in for text, so
+  nothing is invented), a one-line tagline, a short description and three
+  feature pills. It sits on a faded grid with a terracotta glow, and ends with
+  the organization's name and the prototype notice.
+- **Action column (right):** at most 384px wide, holding the heading, one line
+  of explanation, an error alert when the last attempt failed, and one dark
+  full-width button to the organization's identity provider.
+- **Small screens:** the brand panel collapses to the mark above the action
+  column, and the prototype notice moves below it.
+
+Passwords and MFA are never entered on Relay's pages
+([ADR 0011](../adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
 
 ## 4. Shared components
 

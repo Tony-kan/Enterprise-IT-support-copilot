@@ -12,7 +12,7 @@ import {
   tokenResult,
 } from "./oidc";
 import { redisStore } from "./redis-store";
-import { safeReturnTo } from "./return-to";
+import { safeReturnTo, signInPageHref } from "./return-to";
 import { cookiesAreSecure, serverConfig } from "./server-config";
 import {
   LOGIN_STATE_TTL_SECONDS,
@@ -24,15 +24,16 @@ import {
   takeLoginState,
 } from "./session-store";
 
-/** Why sign-in failed, shown on /auth/error. Values are part of that page's contract. */
+/** Why sign-in failed, explained on /sign-in (sign-in-failures.ts). */
 export type SignInFailure = "expired" | "denied" | "unavailable" | "failed";
 
 function appUrl(path: string): URL {
   return new URL(path, serverConfig().APP_BASE_URL);
 }
 
-function failed(reason: SignInFailure): NextResponse {
-  const response = NextResponse.redirect(appUrl(`/auth/error?reason=${reason}`), 303);
+/** Back to Relay's sign-in page with the reason, keeping where to return to when it is known. */
+function failed(reason: SignInFailure, returnTo?: string): NextResponse {
+  const response = NextResponse.redirect(appUrl(signInPageHref({ error: reason, returnTo })), 303);
   response.cookies.delete({ name: LOGIN_COOKIE, path: "/auth/callback" });
   return response;
 }
@@ -45,7 +46,7 @@ export async function startSignIn(request: NextRequest): Promise<NextResponse> {
     configuration = await oidcConfiguration();
   } catch (error) {
     console.error("Sign-in could not start: identity provider unavailable", error);
-    return failed("unavailable");
+    return failed("unavailable", returnTo);
   }
   const codeVerifier = client.randomPKCECodeVerifier();
   const state = client.randomState();
@@ -84,7 +85,7 @@ export async function finishSignIn(request: NextRequest): Promise<NextResponse> 
     configuration = await oidcConfiguration();
   } catch (error) {
     console.error("Sign-in could not finish: identity provider unavailable", error);
-    return failed("unavailable");
+    return failed("unavailable", login.returnTo);
   }
 
   // Rebuilt on APP_BASE_URL so it matches the registered redirect URI even
@@ -105,14 +106,17 @@ export async function finishSignIn(request: NextRequest): Promise<NextResponse> 
     if (error instanceof client.AuthorizationResponseError) {
       // The person cancelled, or the provider refused them.
       console.info("Sign-in refused by the identity provider:", error.error);
-      return failed("denied");
+      return failed("denied", login.returnTo);
     }
     if (error instanceof client.ResponseBodyError) {
       console.warn("Sign-in code exchange rejected:", error.error);
-      return failed("failed");
+      return failed("failed", login.returnTo);
     }
     console.error("Sign-in failed", error);
-    return failed(error instanceof IdentityProviderUnavailableError ? "unavailable" : "failed");
+    return failed(
+      error instanceof IdentityProviderUnavailableError ? "unavailable" : "failed",
+      login.returnTo,
+    );
   }
 
   const ttl = sessionTtlSeconds(tokens);
