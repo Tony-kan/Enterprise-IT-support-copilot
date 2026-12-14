@@ -88,7 +88,9 @@ shows on the next page load; keep the brand panel in step with
 The admin console is at http://localhost:8180/admin, using
 `KEYCLOAK_ADMIN_USERNAME` and `KEYCLOAK_ADMIN_PASSWORD`.
 
-Dev mode keeps Keycloak's data inside the container. Changes made in the
+Each demo user has a fixed `id` in the realm file, so their token subject, and
+with it their record and tickets in the app's database, survives recreating
+the container. Dev mode keeps Keycloak's data inside the container. Changes made in the
 console, MFA enrolment included, last until the container is recreated
 (`docker compose down`, or a change to its configuration). The realm file is
 then imported again. To change the realm for everyone, edit the file.

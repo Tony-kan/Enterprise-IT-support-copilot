@@ -1,6 +1,6 @@
 {
   "realm": "crdg",
-  "displayName": "CRDG (local development)",
+  "displayName": "Chuma Retail & Distribution Group",
   "loginTheme": "itsc",
   "enabled": true,
   "sslRequired": "external",
@@ -124,6 +124,7 @@
   ],
   "users": [
     {
+      "id": "743d2b9a-ea85-4a98-a0ef-2fca2f7bc435",
       "username": "chikondi.banda",
       "email": "chikondi.banda@crdg.example",
       "emailVerified": true,
@@ -137,6 +138,7 @@
       "realmRoles": ["employee"]
     },
     {
+      "id": "cb875dc7-7dec-47ee-939d-86e990632132",
       "username": "tamanda.chirwa",
       "email": "tamanda.chirwa@crdg.example",
       "emailVerified": true,
@@ -150,6 +152,7 @@
       "realmRoles": ["employee"]
     },
     {
+      "id": "222ee70e-556c-4c95-b29b-f42f2fcdad46",
       "username": "kondwani.phiri",
       "email": "kondwani.phiri@crdg.example",
       "emailVerified": true,
@@ -163,6 +166,7 @@
       "realmRoles": ["employee", "it_technician"]
     },
     {
+      "id": "e1116f48-4358-4f30-99ad-0b00c8109c69",
       "username": "thoko.mwale",
       "email": "thoko.mwale@crdg.example",
       "emailVerified": true,
@@ -177,6 +181,7 @@
       "realmRoles": ["employee", "it_technician", "it_administrator"]
     },
     {
+      "id": "624d0c95-755e-4359-bc6e-28697de2c90b",
       "username": "mphatso.kachingwe",
       "email": "mphatso.kachingwe@crdg.example",
       "emailVerified": true,
@@ -190,6 +195,7 @@
       "realmRoles": ["employee", "org_administrator"]
     },
     {
+      "id": "b9e48165-31f6-465f-8513-f89dfcaaa5c0",
       "username": "grace.nyirenda",
       "email": "grace.nyirenda@crdg.example",
       "emailVerified": true,
