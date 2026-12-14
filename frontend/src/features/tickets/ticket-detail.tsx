@@ -1,23 +1,53 @@
 "use client";
 
-import { type FormEvent, type Ref, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 
+import { Pill } from "@/components/common/pill";
+import { Segmented } from "@/components/common/segmented";
 import { StepperBar } from "@/components/common/stepper-bar";
 import { DIVIDER_LIST } from "@/components/common/surfaces";
 import { Button } from "@/components/ui/button";
-import type { Ticket } from "@/types";
+import type { TicketDetail as Ticket } from "@/lib/api/tickets";
+import { cn } from "@/lib/utils";
+
+import {
+  FLOW,
+  IMPACT_LABEL,
+  PRIORITY_LABEL,
+  type Perspective,
+  STATUS_LABEL,
+  STATUS_TONE,
+  eventAuthor,
+  eventText,
+  eventTime,
+  flowIndex,
+  headline,
+} from "./ticket-text";
+import { useAddComment, useCloseTicket } from "./use-tickets";
 
 /**
- * One ticket, read as plain sentences: who has it, how far it has got and the
- * updates. What Copilot told IT is folded away; the reply box opens on request.
- * Key it by ticket id so the reply box closes when another ticket is chosen.
+ * One ticket, read as plain sentences: who has it, how far it has got, and its
+ * history. The requester and IT see the same layout; IT also sees internal
+ * notes, the requester's details and, through `children`, the triage panel.
+ * Actions follow `ticket.actions`, which the API computes for the viewer.
  */
-export function TicketDetail({ ticket, headingRef }: { ticket: Ticket; headingRef?: Ref<HTMLHeadingElement> }) {
+export function TicketDetail({
+  ticket,
+  perspective,
+  headingRef,
+  children,
+}: {
+  ticket: Ticket;
+  perspective: Perspective;
+  headingRef?: Ref<HTMLHeadingElement>;
+  children?: ReactNode;
+}) {
   return (
-    <article aria-labelledby="ticket-title" className="flex max-w-[640px] flex-col gap-6">
+    <article aria-labelledby="ticket-title" className="flex max-w-[680px] flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <p className="font-mono text-[13px] text-muted-foreground">
-          {ticket.id} · {ticket.priority}
+        <p className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-muted-foreground">
+          {ticket.ref} · {PRIORITY_LABEL[ticket.priority]}
+          <Pill tone={STATUS_TONE[ticket.status]}>{STATUS_LABEL[ticket.status]}</Pill>
         </p>
         <h2
           id="ticket-title"
@@ -27,50 +57,87 @@ export function TicketDetail({ ticket, headingRef }: { ticket: Ticket; headingRe
         >
           {ticket.title}
         </h2>
-        <p className="text-[17px] text-ink-2">{ticket.headline}</p>
+        <p className="text-[17px] text-ink-2">{headline(ticket, perspective)}</p>
       </div>
 
-      {/* A closed ticket has finished every stage; nothing is current any more. */}
-      <StepperBar stages={ticket.flow} at={ticket.open ? ticket.at : ticket.flow.length} label="Progress" />
+      <StepperBar stages={FLOW} at={flowIndex(ticket.status)} label="Progress" />
+
+      {ticket.resolution && (
+        <section aria-labelledby="resolution-heading" className="rounded-xl bg-ok-soft px-4 py-3 text-ok-ink">
+          <h3 id="resolution-heading" className="text-[15px] font-semibold">
+            How it was resolved
+          </h3>
+          <p className="text-[15px] whitespace-pre-line">{ticket.resolution}</p>
+        </section>
+      )}
+
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 rounded-xl bg-surface-2 px-4 py-3 text-[15px]">
+        {perspective === "it" && (
+          <>
+            <dt className="text-muted-foreground">Raised by</dt>
+            <dd className="text-ink">
+              {ticket.requester.name}
+              {ticket.requesterDepartment ? ` · ${ticket.requesterDepartment.name}` : ""}
+            </dd>
+          </>
+        )}
+        <dt className="text-muted-foreground">Team</dt>
+        <dd className="text-ink">{ticket.team?.name ?? "Not sorted yet"}</dd>
+        <dt className="text-muted-foreground">With</dt>
+        <dd className="text-ink">{ticket.assignee?.name ?? "Nobody yet"}</dd>
+        <dt className="text-muted-foreground">Affects</dt>
+        <dd className="text-ink">
+          {IMPACT_LABEL[ticket.impact]}
+          {ticket.affectedService ? ` · ${ticket.affectedService}` : ""}
+        </dd>
+      </dl>
+
+      <section aria-labelledby="description-heading" className="flex flex-col gap-1">
+        <h3 id="description-heading" className="text-lg font-bold text-ink">
+          {perspective === "requester" ? "What you wrote" : "What they wrote"}
+        </h3>
+        <p className="text-[15px] whitespace-pre-line text-ink-2">{ticket.description}</p>
+      </section>
+
+      {children}
 
       <section aria-labelledby="updates" className="flex flex-col gap-1">
         <h3 id="updates" className="text-lg font-bold text-ink">
           Updates
         </h3>
         <ol className={DIVIDER_LIST}>
-          {ticket.log.map((entry, index) => (
-            <li key={index} className="flex flex-col gap-1">
-              <span className="text-sm text-muted-foreground">
-                {entry.time} · {entry.who}
+          {ticket.events.map((event) => (
+            <li key={event.id} className={cn("flex flex-col gap-1", event.internal && "rounded-lg bg-warn-soft/50 px-3")}>
+              <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                {eventTime(event.occurredAt)} · {eventAuthor(event)}
+                {event.internal && <Pill tone="warn">Internal note</Pill>}
               </span>
-              <span className="text-[15px] text-ink">{entry.text}</span>
+              <span className="text-[15px] whitespace-pre-line text-ink">{eventText(event, perspective)}</span>
             </li>
           ))}
         </ol>
       </section>
 
-      <details className="group rounded-xl">
-        <summary className="min-h-9 w-fit cursor-pointer text-[15px] text-ink-3 underline underline-offset-[3px] hover:text-ink">
-          What Copilot told IT
-        </summary>
-        <div className="mt-2 flex flex-col gap-1.5 border-l-2 border-line pl-4">
-          <p className="text-[15px] text-ink-2">{ticket.summary}</p>
-          <p className="text-sm text-muted-foreground">Written from your chat, so you don’t have to repeat yourself.</p>
-        </div>
-      </details>
-
-      {ticket.open && <TicketActions />}
+      {/* Always mounted, even when no action is left (e.g. just closed), so the
+          confirmation of the last action stays on screen and is announced. */}
+      <TicketActions key={ticket.ref} ticket={ticket} perspective={perspective} />
     </article>
   );
 }
 
-/** "Add an update" opens the reply box; Send and Cancel close it. Visual only in the prototype. */
-function TicketActions() {
+type ComposeMode = "reply" | "note";
+
+/** "Add an update" (and, for IT, an internal note) and "It's fixed, close this". */
+function TicketActions({ ticket, perspective }: { ticket: Ticket; perspective: Perspective }) {
   const [composeOpen, setComposeOpen] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [mode, setMode] = useState<ComposeMode>("reply");
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState<string | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
+  const comment = useAddComment(ticket.ref);
+  const close = useCloseTicket(ticket.ref);
 
   useEffect(() => {
     if (composeOpen) textRef.current?.focus();
@@ -80,35 +147,66 @@ function TicketActions() {
     }
   }, [composeOpen]);
 
-  function close() {
+  function closeComposer() {
     returnFocus.current = true;
+    comment.reset();
     setComposeOpen(false);
   }
 
   function send(event: FormEvent) {
     event.preventDefault();
-    // TODO: post the update to the tickets API once it exists.
-    setSent(true);
-    close();
+    if (!text.trim()) return;
+    const internal = mode === "note";
+    comment.mutate(
+      { body: text, internal },
+      {
+        onSuccess: () => {
+          setText("");
+          setSent(internal ? "Note added. Only IT can see it." : "Update sent.");
+          closeComposer();
+        },
+      },
+    );
   }
 
   if (composeOpen) {
     return (
-      <form className="flex flex-col gap-2" onSubmit={send}>
+      <form className="flex flex-col gap-3" onSubmit={send}>
+        {ticket.actions.addNote && (
+          <Segmented
+            label="Who can read this"
+            tone="ink"
+            size="compact"
+            options={[
+              { value: "reply", label: "Reply to requester" },
+              { value: "note", label: "Internal note" },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+        )}
         <label htmlFor="ticket-update" className="text-[15px] font-semibold text-ink">
-          Your update
+          {mode === "note" ? "Internal note (IT only)" : perspective === "it" ? "Reply" : "Your update"}
         </label>
         <textarea
           id="ticket-update"
           ref={textRef}
           rows={3}
+          maxLength={5000}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
           className="rounded-[10px] border border-line-input bg-surface p-3 text-base text-ink"
         />
+        {comment.isError && (
+          <p role="alert" className="text-sm font-semibold text-danger-ink">
+            Not sent: {comment.error.message}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Button type="submit" size="touch">
-            Send
+          <Button type="submit" size="touch" disabled={comment.isPending || !text.trim()}>
+            {comment.isPending ? "Sending…" : mode === "note" ? "Add note" : "Send"}
           </Button>
-          <Button type="button" variant="ghostLink" className="text-base" onClick={close}>
+          <Button type="button" variant="ghostLink" className="text-base" onClick={closeComposer}>
             Cancel
           </Button>
         </div>
@@ -118,26 +216,39 @@ function TicketActions() {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Button
-          ref={openRef}
-          variant="secondaryOutline"
-          size="touch"
-          onClick={() => {
-            setSent(false);
-            setComposeOpen(true);
-          }}
-        >
-          Add an update
-        </Button>
-        {/* TODO: close the ticket through the tickets API once it exists. */}
-        <Button variant="ghostLink" className="text-base">
-          It’s fixed, close this
-        </Button>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 empty:hidden">
+        {ticket.actions.comment && (
+          <Button
+            ref={openRef}
+            variant="secondaryOutline"
+            size="touch"
+            onClick={() => {
+              setSent(null);
+              setComposeOpen(true);
+            }}
+          >
+            {perspective === "it" ? "Reply or add a note" : "Add an update"}
+          </Button>
+        )}
+        {ticket.actions.close && (
+          <Button
+            variant="ghostLink"
+            className="text-base"
+            disabled={close.isPending}
+            onClick={() => close.mutate(undefined, { onSuccess: () => setSent("Closed. Thanks for letting IT know.") })}
+          >
+            {close.isPending ? "Closing…" : "It’s fixed, close this"}
+          </Button>
+        )}
       </div>
+      {close.isError && (
+        <p role="alert" className="text-sm font-semibold text-danger-ink">
+          Not closed: {close.error.message}
+        </p>
+      )}
       {sent && (
         <p role="status" className="text-sm text-muted-foreground">
-          Update sent. It shows here once IT has it.
+          {sent}
         </p>
       )}
     </div>

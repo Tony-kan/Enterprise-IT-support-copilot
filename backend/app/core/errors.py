@@ -80,6 +80,20 @@ class NotFoundError(AppError):
     code = "not_found"
 
 
+class ConflictError(AppError):
+    """The request is valid but the resource's current state does not allow it."""
+
+    status_code = HTTPStatus.CONFLICT
+    code = "conflict"
+
+
+class UnprocessableError(AppError):
+    """The request is well formed but breaks a business rule. Subclass with a `code`."""
+
+    status_code = HTTPStatus.UNPROCESSABLE_ENTITY
+    code = "invalid_request"
+
+
 class ServiceUnavailableError(AppError):
     status_code = HTTPStatus.SERVICE_UNAVAILABLE
     code = "service_unavailable"

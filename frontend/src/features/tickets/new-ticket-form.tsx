@@ -6,15 +6,12 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { Segmented } from "@/components/common/segmented";
 import { Button } from "@/components/ui/button";
+import type { Impact, TicketDetail } from "@/lib/api/tickets";
 import { isDemoMode } from "@/lib/demo";
-import {
-  DEMO_TICKET_TEXT,
-  DUPLICATE_HINT,
-  IMPACT_PRIORITY,
-  NEW_TICKET_ID,
-  NEW_TICKET_TEAM,
-} from "@/mocks/tickets";
-import type { Impact } from "@/types";
+import { DEMO_TICKET_TEXT } from "@/mocks/tickets";
+
+import { IMPACT_LABEL, PRIORITY_LABEL } from "./ticket-text";
+import { useRaiseTicket } from "./use-tickets";
 
 const IMPACT_OPTIONS: { value: Impact; label: string }[] = [
   { value: "me", label: "Just me" },
@@ -23,33 +20,31 @@ const IMPACT_OPTIONS: { value: Impact; label: string }[] = [
 ];
 
 /**
- * Raise a ticket with two inputs: what is happening and who it affects.
- * Copilot infers the category, and the location comes from the person's
- * profile. In the prototype nothing is sent: submitting shows the
- * confirmation Copilot would give.
+ * Raise a ticket with two inputs: what is happening and who it affects. IT
+ * sorts it into a team and category when they pick it up; the priority
+ * follows who is affected, and IT can change it.
  */
 export function NewTicketForm({
   onCancel,
-  onDone,
-  onOpenDuplicate,
+  onOpen,
 }: {
   onCancel: () => void;
-  onDone: () => void;
-  /** Open the existing ticket the duplicate hint points to. */
-  onOpenDuplicate: (id: string) => void;
+  /** Show a ticket, e.g. the one just raised. */
+  onOpen: (ref: string) => void;
 }) {
   const params = useSearchParams();
   const [details, setDetails] = useState(() => (isDemoMode(params.get("demo")) ? DEMO_TICKET_TEXT : ""));
   // "Just me" by default: an untouched form never raises the priority.
   const [impact, setImpact] = useState<Impact>("me");
   const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [raised, setRaised] = useState<TicketDetail | null>(null);
+  const raise = useRaiseTicket();
   const detailsRef = useRef<HTMLTextAreaElement>(null);
   const confirmationRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    if (submitted) confirmationRef.current?.focus();
-  }, [submitted]);
+    if (raised) confirmationRef.current?.focus();
+  }, [raised]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -59,14 +54,13 @@ export function NewTicketForm({
       return;
     }
     setError(null);
-    // TODO: create the ticket through the tickets API once it exists.
-    setSubmitted(true);
+    raise.mutate({ description: details, impact }, { onSuccess: setRaised });
   }
 
-  if (submitted) {
+  if (raised) {
     return (
       <section aria-labelledby="ticket-logged" className="flex max-w-[560px] flex-col items-start gap-2">
-        <span className="font-mono text-[13px] font-semibold text-terra-text">{NEW_TICKET_ID}</span>
+        <span className="font-mono text-[13px] font-semibold text-terra-text">{raised.ref}</span>
         <h2
           id="ticket-logged"
           ref={confirmationRef}
@@ -76,10 +70,11 @@ export function NewTicketForm({
           Ticket logged
         </h2>
         <p className="text-base text-ink-2">
-          Sent to {NEW_TICKET_TEAM} as {IMPACT_PRIORITY[impact]}. Updates will appear here and in your email.
+          IT has it as {PRIORITY_LABEL[raised.priority]} ({IMPACT_LABEL[raised.impact].toLowerCase()}). Updates
+          will appear on the ticket.
         </p>
-        <Button variant="secondaryOutline" size="touch" className="mt-2" onClick={onDone}>
-          Back to my tickets
+        <Button variant="secondaryOutline" size="touch" className="mt-2" onClick={() => onOpen(raised.ref)}>
+          Open the ticket
         </Button>
       </section>
     );
@@ -109,31 +104,24 @@ export function NewTicketForm({
             id="ticket-details"
             ref={detailsRef}
             rows={4}
+            maxLength={5000}
             value={details}
             onChange={(event) => setDetails(event.target.value)}
+            placeholder="e.g. Till 3 says “card reader not found”. I restarted it twice."
             aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "ticket-details-error" : undefined}
-            className="w-full rounded-[10px] border border-line-input bg-surface p-3 text-base text-ink aria-invalid:border-danger-ink"
+            aria-describedby={error ? "ticket-details-error" : "ticket-details-hint"}
+            className="w-full rounded-[10px] border border-line-input bg-surface p-3 text-base text-ink placeholder:text-muted-foreground aria-invalid:border-danger-ink"
           />
-          {error && (
+          {error ? (
             <p id="ticket-details-error" className="text-sm font-semibold text-danger-ink">
               {error}
             </p>
+          ) : (
+            <p id="ticket-details-hint" className="text-sm text-muted-foreground">
+              The first line becomes the ticket’s title.
+            </p>
           )}
         </div>
-
-        {/* TODO: match against open tickets once the tickets API exists; the hint is fixed sample data. */}
-        <p className="rounded-xl bg-info-soft px-4 py-3 text-[15px] text-info-ink">
-          Looks like <span className="font-mono font-semibold">{DUPLICATE_HINT.ticketId}</span>, already open for{" "}
-          {DUPLICATE_HINT.scope}.{" "}
-          <button
-            type="button"
-            onClick={() => onOpenDuplicate(DUPLICATE_HINT.ticketId)}
-            className="min-h-9 font-semibold underline underline-offset-[3px]"
-          >
-            Add your store to it
-          </button>
-        </p>
 
         <div className="flex flex-col gap-2">
           <p id="impact-label" className="text-[15px] font-semibold text-ink">
@@ -142,16 +130,19 @@ export function NewTicketForm({
           <Segmented labelledBy="impact-label" tone="ink" options={IMPACT_OPTIONS} value={impact} onChange={setImpact} />
         </div>
 
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Button type="submit" size="touch">
-              Submit
-            </Button>
-            <Button type="button" variant="ghostLink" className="text-base" onClick={onCancel}>
-              Cancel
-            </Button>
-          </div>
-          <p className="text-sm text-muted-foreground">Copilot picks the right team and priority for you.</p>
+        {raise.isError && (
+          <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[15px] text-danger-ink">
+            The ticket was not logged: {raise.error.message} Your text is still here; try again.
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Button type="submit" size="touch" disabled={raise.isPending}>
+            {raise.isPending ? "Logging…" : "Submit"}
+          </Button>
+          <Button type="button" variant="ghostLink" className="text-base" onClick={onCancel}>
+            Cancel
+          </Button>
         </div>
       </form>
     </section>

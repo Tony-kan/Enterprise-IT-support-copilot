@@ -38,8 +38,47 @@ Production disables both.
 | `GET` | `/api/v1/health/ready` | None | Readiness check. `{"status": "ok", "database": "ok"}`, or 503 when the database does not answer. | Implemented |
 | `GET` | `/api/v1/identity/me` | Bearer | The signed-in person (below). The first call records them locally; later calls keep that record in step with their token. | Implemented |
 
-Module routers are also mounted under `/api/v1/knowledge`, `/ingestion`,
-`/retrieval`, `/agent`, `/tickets` and `/admin`, with no routes yet.
+| `POST` | `/api/v1/tickets` | `employee` | Raise a ticket: `{description, impact, title?}`. 201 with the ticket and a `Location` header. | Implemented |
+| `GET` | `/api/v1/tickets/mine` | `employee` | The caller's tickets, most recently changed first. `state=open\|closed\|all`, `limit`, `offset`. | Implemented |
+| `GET` | `/api/v1/tickets/queue` | IT | Every ticket, most urgent then oldest first. `state`, `assigned=me\|unassigned\|any`, `team_id`, `limit`, `offset`. | Implemented |
+| `GET` | `/api/v1/tickets/options` | IT | Teams, categories and technicians to choose from when triaging. | Implemented |
+| `GET` | `/api/v1/tickets/{ref}` | Bearer | One ticket with its history, e.g. `INC-1001`. Requesters see their own only, without internal notes. | Implemented |
+| `POST` | `/api/v1/tickets/{ref}/comments` | Bearer | A reply, or `internal: true` for an IT-only note. | Implemented |
+| `POST` | `/api/v1/tickets/{ref}/close` | Requester | The requester closes their own ticket ("It's fixed"). | Implemented |
+| `PATCH` | `/api/v1/tickets/{ref}` | IT | Triage and progress: `status`, `priority`, `assignee_id`, `team_id`, `category_id`, `affected_service`, `resolution`. Send only what changes; `null` clears. | Implemented |
+
+"IT" means `it_technician` or `it_administrator`. Module routers are also
+mounted under `/api/v1/knowledge`, `/ingestion`, `/retrieval`, `/agent` and
+`/admin`, with no routes yet.
+
+### Tickets
+
+Visibility and the rules below are decided by the backend
+([ADR 0012](../adr/0012-ticket-visibility-and-organisation-data.md)).
+
+- **Visibility.** A ticket the caller may not see answers 404
+  `ticket_not_found`, exactly like one that does not exist.
+- **Statuses.** `logged` → `assigned` → `in_progress` → `resolved` → `closed`.
+  - Assigning a logged ticket makes it `assigned`, and unassigning moves it
+    back to `logged`.
+  - Moving an unassigned ticket to `in_progress` assigns it to the caller.
+  - A `resolved` ticket can be reopened to `in_progress`.
+  - `closed` is final: changes and comments answer 409 `ticket_closed`.
+  - Any other move answers 409 `invalid_status_change`.
+- **Resolution.** Resolving or closing needs a `resolution`, otherwise 422
+  `resolution_required`. The requester closing their own ticket is the
+  exception.
+- **References.** Assignees must hold `it_technician`, and teams and
+  categories must exist, otherwise 422 `unknown_reference`. Setting a
+  category with a default team also sets the team when none is set.
+- **Starting priority** comes from `impact`: `customers` P2, `team` P3, `me` P4.
+- **Each ticket response has `actions`**, what the caller may do now
+  (`comment`, `add_note`, `close`, `manage`). The UI uses it to decide what to
+  offer; the API enforces the same rules regardless.
+- **`events`** is the ticket's history. Each event has a `kind`
+  (`created`, `comment`, `note`, `status`, `assignment`, `priority`, `team`,
+  `category`, `service`, `resolution`), an `author` (null for the system),
+  `internal`, a `body` and `data`. For example, `{from, to}` on changes.
 
 ### `GET /api/v1/identity/me`
 

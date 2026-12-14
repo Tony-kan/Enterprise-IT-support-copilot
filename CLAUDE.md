@@ -12,8 +12,15 @@ the overview disagree about product behaviour, the overview wins.
 People sign in through the organization's OIDC provider (Keycloak locally).
 The backend validates access tokens, records each person and their
 department, enforces roles, and audits changes and refusals. The frontend
-shows each person only the areas their roles allow. Every other capability in
-the overview is *planned*, not built.
+shows each person only the areas their roles allow.
+
+**Implemented:** tickets without AI (roadmap step 2, overview §7.7;
+[ADR 0012](docs/adr/0012-ticket-visibility-and-organisation-data.md)).
+Employees raise tickets and follow their own; IT works a queue, triages (team,
+category, priority, affected service, assignee), adds replies and internal
+notes, and resolves with a written resolution. Requesters see only their own
+tickets and never IT's notes. Every other capability in the overview is
+*planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -21,7 +28,8 @@ the overview is *planned*, not built.
   Prototype screens run on sample data (`src/mocks`) through `src/services`;
   they are not features. Areas not yet built show a planned placeholder. Call
   the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
-  `ApiError`). Sign-in is real: the Next.js server is a backend-for-frontend
+  `ApiError`). My tickets (`/tickets`) and the ticket queue (`/queue`) run on
+  the backend. Sign-in is real: the Next.js server is a backend-for-frontend
   (`src/lib/auth`, `src/app/auth`, `src/app/api/v1`) that keeps tokens in a
   Redis session and forwards API calls with the access token. Each page wraps
   its content in `AreaGate` (UX only). See `frontend/README.md`.
@@ -31,7 +39,10 @@ the overview is *planned*, not built.
   One package per functional area in `app/modules/`, routers mounted.
   `identity` is built: token validation, users, departments, role grants,
   `CurrentUserDep` and `require_any_role`, and `GET /api/v1/identity/me`. An
-  append-only audit log lives in `app/core/audit.py`. Other modules have no
+  append-only audit log lives in `app/core/audit.py`. `tickets` is built:
+  tickets, their history, support teams and categories, with visibility
+  enforced in the service's queries. Teams and categories are organisation
+  data loaded with `python -m app.seed seed/crdg.json`. Other modules have no
   routes yet. LangGraph and the provider SDKs are not installed. See
   `backend/README.md` for layout and commands.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,

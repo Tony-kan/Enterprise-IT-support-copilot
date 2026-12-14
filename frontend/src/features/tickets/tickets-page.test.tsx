@@ -2,22 +2,39 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TICKETS } from "@/mocks/tickets";
+import { ApiError } from "@/lib/api/errors";
 
-const getTickets = vi.fn();
+import { detail, list, summary } from "./ticket-fixtures.test-helper";
+
+const services = vi.hoisted(() => ({
+  getMyTickets: vi.fn(),
+  getTicket: vi.fn(),
+  raiseTicket: vi.fn(),
+  addComment: vi.fn(),
+  closeTicket: vi.fn(),
+}));
 const push = vi.fn();
 const replace = vi.fn();
 let search = new URLSearchParams();
 
 // Production mode unless a test turns demo on with ?demo=1.
 vi.stubEnv("NODE_ENV", "production");
-vi.mock("@/services/tickets", () => ({ getTickets: () => getTickets() }));
+vi.mock("@/services/tickets", () => services);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace }),
   useSearchParams: () => search,
 }));
 
 const { TicketsPage } = await import("./tickets-page");
+
+const OPEN = summary();
+const CLOSED = summary({
+  ref: "INC-998",
+  title: "Shared mailbox not showing",
+  status: "closed",
+  isOpen: false,
+  updatedAt: "2026-11-26T10:00:00Z",
+});
 
 function renderTickets(view: "detail" | "new") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -30,172 +47,186 @@ function renderTickets(view: "detail" | "new") {
 
 describe("TicketsPage", () => {
   beforeEach(() => {
-    getTickets.mockReset();
-    getTickets.mockResolvedValue(TICKETS);
-    push.mockReset();
-    replace.mockReset();
+    vi.clearAllMocks();
+    services.getMyTickets.mockResolvedValue(list([OPEN, CLOSED]));
+    services.getTicket.mockResolvedValue(detail());
     search = new URLSearchParams();
   });
   afterEach(cleanup);
 
-  it("selects INC-48213 by default and says who has it in a sentence", async () => {
+  it("selects the first open ticket and says who has it in a sentence", async () => {
     renderTickets("detail");
-    expect(await screen.findByRole("heading", { level: 2, name: "Card reader not found: Store 04, Till 3" })).toBeTruthy();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Card reader not found on Till 3" })).toBeTruthy();
+    expect(services.getTicket).toHaveBeenCalledWith("INC-1001");
     expect(screen.getByText("Kondwani Phiri from Store Systems is working on it.")).toBeTruthy();
-    expect(screen.getByText("INC-48213 · P2 · Trading impact")).toBeTruthy();
-    expect(
-      screen.getByText("I’m on it. This looks related to last night’s PIN pad update. Keep using Tills 2 and 4 for cards for now."),
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Card reader not found/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("I’m on it. Keep using Tills 2 and 4 for cards.")).toBeTruthy();
     expect(screen.getByRole("listitem", { current: "step" }).textContent).toBe("In progress");
+    expect(screen.getByRole("button", { name: /Card reader not found/ }).getAttribute("aria-pressed")).toBe("true");
+    // IT's view adds who raised it; the requester's does not.
+    expect(screen.queryByText("Raised by")).toBeNull();
   });
 
   it("groups tickets into Open and Closed", async () => {
     renderTickets("detail");
+
     const open = await screen.findByRole("region", { name: "Open" });
     const closed = screen.getByRole("region", { name: "Closed" });
     expect(within(open).getAllByRole("button").map((row) => row.textContent)).toEqual([
       expect.stringContaining("Card reader not found"),
-      expect.stringContaining("Power BI Desktop"),
     ]);
-    expect(within(closed).getAllByRole("button")).toHaveLength(2);
-    expect(within(open).getByText("In progress · updated 4 min ago")).toBeTruthy();
+    expect(within(closed).getAllByRole("button").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Shared mailbox not showing"),
+    ]);
   });
 
-  it("keeps what Copilot told IT folded away until asked", async () => {
+  it("puts the chosen ticket in the URL", async () => {
     renderTickets("detail");
-    const summary = await screen.findByText("What Copilot told IT");
-    const details = summary.closest("details");
-    expect(details?.open).toBe(false);
-    expect(within(details as HTMLElement).getByText(/Stores 07, 09 and 11 reported the same error/)).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Shared mailbox/ }));
+
+    expect(replace).toHaveBeenCalledWith("/tickets?ticket=INC-998", { scroll: false });
   });
 
-  it("opens the reply box only after Add an update, and closes it on Cancel or Send", async () => {
+  it("reports a failed list with a retry, not as no tickets", async () => {
+    services.getMyTickets.mockRejectedValueOnce(new ApiError({ kind: "http", status: 500, message: "Boom" }));
     renderTickets("detail");
-    await screen.findByRole("heading", { level: 2, name: "Card reader not found: Store 04, Till 3" });
-    expect(screen.queryByLabelText("Your update")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Add an update" }));
-    expect(document.activeElement).toBe(screen.getByLabelText("Your update"));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByLabelText("Your update")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add an update" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Your tickets could not be loaded.");
+    expect(screen.queryByText("You haven’t raised any tickets yet.")).toBeNull();
+    services.getMyTickets.mockResolvedValue(list([OPEN]));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("region", { name: "Open" })).toBeTruthy();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Add an update" }));
+  it("says when a ticket in the URL can't be seen, without saying whether it exists", async () => {
+    search = new URLSearchParams("ticket=INC-5000");
+    services.getTicket.mockRejectedValue(new ApiError({ kind: "http", status: 404, code: "ticket_not_found", message: "No" }));
+    renderTickets("detail");
+
+    expect(await screen.findByText("There is no ticket INC-5000, or it isn’t one you can see.")).toBeTruthy();
+  });
+
+  it("reports a ticket that failed to load with a retry", async () => {
+    services.getTicket.mockRejectedValue(new ApiError({ kind: "network", message: "Down" }));
+    renderTickets("detail");
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Ticket INC-1001 could not be loaded.");
+  });
+
+  it("sends an update on the ticket", async () => {
+    services.addComment.mockResolvedValue(detail());
+    renderTickets("detail");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add an update" }));
+    fireEvent.change(screen.getByLabelText("Your update"), { target: { value: "Still broken after lunch" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(screen.queryByLabelText("Your update")).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("Update sent");
+
+    expect(await screen.findByText("Update sent.")).toBeTruthy();
+    expect(services.addComment).toHaveBeenCalledWith("INC-1001", { body: "Still broken after lunch", internal: false });
+    // A requester is never offered internal notes.
+    expect(screen.queryByText("Internal note")).toBeNull();
   });
 
-  it("selects a closed ticket through the URL and shows no actions on it", async () => {
+  it("keeps the update and says why when it is not sent", async () => {
+    services.addComment.mockRejectedValue(new ApiError({ kind: "http", status: 409, message: "This ticket is closed." }));
     renderTickets("detail");
-    fireEvent.click(await screen.findByRole("button", { name: /Back-office printer/ }));
-    expect(replace).toHaveBeenCalledWith("/tickets?ticket=INC-48102", { scroll: false });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Add an update" }));
+    fireEvent.change(screen.getByLabelText("Your update"), { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Not sent: This ticket is closed.");
+    expect((screen.getByLabelText("Your update") as HTMLTextAreaElement).value).toBe("Hello");
   });
 
-  it("shows the ticket named in the URL, finished, with no actions", async () => {
-    search = new URLSearchParams("ticket=INC-47911");
+  it("closes the ticket when the requester says it's fixed", async () => {
+    // Like the server: once closed, the ticket comes back with no actions left.
+    const closed = detail({
+      status: "closed",
+      isOpen: false,
+      closedAt: "2026-12-14T11:00:00Z",
+      actions: { comment: false, addNote: false, close: false, manage: false },
+    });
+    services.closeTicket.mockImplementation(async () => {
+      services.getTicket.mockResolvedValue(closed);
+      return closed;
+    });
     renderTickets("detail");
-    expect(await screen.findByRole("heading", { level: 2, name: "Shared mailbox not showing in Outlook" })).toBeTruthy();
-    expect(screen.getByText("Fixed in chat. No technician needed.")).toBeTruthy();
-    const stages = within(screen.getByRole("list", { name: "Progress" })).getAllByRole("listitem");
-    expect(stages.every((stage) => stage.textContent?.includes("(done)"))).toBe(true);
+
+    fireEvent.click(await screen.findByRole("button", { name: "It’s fixed, close this" }));
+
+    expect(await screen.findByText("Closed on 14 Dec.")).toBeTruthy();
+    // The confirmation outlives the buttons it replaced.
+    expect(screen.getByRole("status").textContent).toBe("Closed. Thanks for letting IT know.");
+    expect(screen.queryByRole("button", { name: "It’s fixed, close this" })).toBeNull();
+    expect(services.closeTicket).toHaveBeenCalledWith("INC-1001");
+  });
+
+  it("offers no actions on a closed ticket", async () => {
+    services.getTicket.mockResolvedValue(
+      detail({ status: "closed", isOpen: false, actions: { comment: false, addNote: false, close: false, manage: false } }),
+    );
+    renderTickets("detail");
+
+    await screen.findByRole("heading", { level: 2, name: "Card reader not found on Till 3" });
     expect(screen.queryByRole("button", { name: "Add an update" })).toBeNull();
     expect(screen.queryByRole("button", { name: "It’s fixed, close this" })).toBeNull();
   });
 
-  it("offers a new ticket as a secondary action", async () => {
+  it("shows how a resolved ticket was fixed", async () => {
+    services.getTicket.mockResolvedValue(
+      detail({ status: "resolved", isOpen: false, resolution: "Rolled back last night’s PIN pad update." }),
+    );
     renderTickets("detail");
-    expect((await screen.findByRole("link", { name: "New ticket" })).getAttribute("href")).toBe("/tickets/new");
-  });
 
-  it("shows a failed read as an error with a retry, not as no tickets", async () => {
-    getTickets.mockRejectedValue(new Error("boom"));
-    renderTickets("detail");
-    expect((await screen.findByRole("alert")).textContent).toContain("Your tickets could not be loaded.");
-    expect(screen.queryByText("You haven’t raised any tickets yet.")).toBeNull();
-
-    getTickets.mockResolvedValue(TICKETS);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Card reader not found: Store 04, Till 3" })).toBeTruthy();
+    const resolution = await screen.findByRole("region", { name: "How it was resolved" });
+    expect(resolution.textContent).toContain("Rolled back last night’s PIN pad update.");
   });
 });
 
-describe("Raising a ticket", () => {
+describe("New ticket", () => {
   beforeEach(() => {
-    getTickets.mockReset();
-    getTickets.mockResolvedValue(TICKETS);
-    push.mockReset();
+    vi.clearAllMocks();
+    services.getMyTickets.mockResolvedValue(list([OPEN]));
     search = new URLSearchParams();
   });
   afterEach(cleanup);
 
-  async function fillIn() {
+  it("asks for a description before sending anything", async () => {
     renderTickets("new");
-    fireEvent.change(await screen.findByLabelText("What’s happening?"), { target: { value: "Till 2 frozen" } });
-  }
 
-  it("asks for exactly two things", async () => {
-    renderTickets("new");
-    const form = (await screen.findByLabelText("What’s happening?")).closest("form");
-    if (!form) throw new Error("No form");
-    expect(within(form).getAllByRole("textbox")).toHaveLength(1);
-    expect(within(form).getByRole("group", { name: "Who’s affected?" })).toBeTruthy();
-    expect(within(form).queryByRole("combobox")).toBeNull();
-    expect(screen.getByLabelText("What’s happening?")).toHaveProperty("value", "");
-  });
-
-  it("prefills the description in demo mode", async () => {
-    search = new URLSearchParams("demo=1");
-    renderTickets("new");
-    expect(await screen.findByLabelText("What’s happening?")).toHaveProperty("value", "Till 3 says card reader not found");
-  });
-
-  it("jumps to the open incident it looks like", async () => {
-    renderTickets("new");
-    fireEvent.click(await screen.findByRole("button", { name: "Add your store to it" }));
-    expect(push).toHaveBeenCalledWith("/tickets?ticket=INC-48213");
-  });
-
-  it("asks for a description instead of submitting an empty ticket", async () => {
-    renderTickets("new");
     fireEvent.click(await screen.findByRole("button", { name: "Submit" }));
+
     expect(screen.getByText("Say what’s happening, in your own words.")).toBeTruthy();
-    expect(screen.getByLabelText("What’s happening?").getAttribute("aria-invalid")).toBe("true");
-    expect(screen.queryByRole("heading", { name: "Ticket logged" })).toBeNull();
+    expect(services.raiseTicket).not.toHaveBeenCalled();
   });
 
-  it("does not raise the priority when nobody says who is affected", async () => {
-    await fillIn();
-    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(screen.getByText(/as P4, one person\./)).toBeTruthy();
-  });
-
-  it.each([
-    ["Customers are waiting", "P2, customers affected"],
-    ["My team", "P3, team affected"],
-    ["Just me", "P4, one person"],
-  ])("sets the priority from who is affected: %s", async (impact, priority) => {
-    await fillIn();
-    fireEvent.click(screen.getByRole("button", { name: impact }));
-    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(screen.getByRole("heading", { name: "Ticket logged" })).toBeTruthy();
-    expect(screen.getByText("INC-48230")).toBeTruthy();
-    expect(
-      screen.getByText(`Sent to Store Systems as ${priority}. Updates will appear here and in your email.`),
-    ).toBeTruthy();
-  });
-
-  it("returns to the tickets from the confirmation", async () => {
-    await fillIn();
-    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-    fireEvent.click(screen.getByRole("button", { name: "Back to my tickets" }));
-    expect(push).toHaveBeenCalledWith("/tickets");
-  });
-
-  it("cancels back to the ticket that was selected", async () => {
+  it("logs the ticket and confirms its number and priority", async () => {
+    services.raiseTicket.mockResolvedValue(detail({ ref: "INC-1042", priority: "P3", impact: "team", status: "logged" }));
     renderTickets("new");
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(push).toHaveBeenCalledWith("/tickets?ticket=INC-48213");
+
+    fireEvent.change(await screen.findByLabelText("What’s happening?"), { target: { value: "Shared drive won't map" } });
+    fireEvent.click(screen.getByRole("button", { name: "My team" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByRole("heading", { name: "Ticket logged" })).toBeTruthy();
+    expect(services.raiseTicket).toHaveBeenCalledWith({ description: "Shared drive won't map", impact: "team" });
+    expect(screen.getByText("INC-1042")).toBeTruthy();
+    expect(screen.getByText(/P3 · Medium \(a team\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open the ticket" }));
+    expect(push).toHaveBeenCalledWith("/tickets?ticket=INC-1042");
+  });
+
+  it("keeps the text and explains when the ticket was not logged", async () => {
+    services.raiseTicket.mockRejectedValue(new ApiError({ kind: "network", message: "The server could not be reached." }));
+    renderTickets("new");
+
+    fireEvent.change(await screen.findByLabelText("What’s happening?"), { target: { value: "Printer jam" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("The ticket was not logged");
+    expect((screen.getByLabelText("What’s happening?") as HTMLTextAreaElement).value).toBe("Printer jam");
+    expect(screen.queryByRole("heading", { name: "Ticket logged" })).toBeNull();
   });
 });

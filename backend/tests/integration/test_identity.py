@@ -8,54 +8,32 @@ from collections.abc import Iterator
 from typing import Annotated, Any
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi import Depends
+from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
 from app.core.audit import AuditAction
-from app.main import create_app
 from app.modules.identity.dependencies import require_any_role
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser
-from tests.conftest import make_settings
-from tests.identity_support import TokenIssuer, new_subject, trust_issuer
+from tests.identity_support import TokenIssuer, new_subject
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 
 pytestmark = [
     pytest.mark.db,
     pytest.mark.skipif(not TEST_DATABASE_URL, reason="TEST_DATABASE_URL is not set"),
+    pytest.mark.usefixtures("clean_database"),
 ]
 
 ME = "/api/v1/identity/me"
 ADMIN_ONLY = "/test/admin-only"
 
 
-@pytest.fixture(scope="module")
-def engine() -> Iterator[Engine]:
-    assert TEST_DATABASE_URL is not None
-    config = Config(toml_file="pyproject.toml", ini_section="alembic")
-    config.set_main_option("sqlalchemy.url", TEST_DATABASE_URL)
-    command.upgrade(config, "head")
-    engine = create_engine(TEST_DATABASE_URL)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture(autouse=True)
-def empty_tables(engine: Engine) -> None:
-    with engine.begin() as connection:
-        # TRUNCATE is not blocked by the append-only trigger (see the migration).
-        connection.execute(text("TRUNCATE audit_events, user_roles, users, departments"))
-
-
 @pytest.fixture
-def client(token_issuer: TokenIssuer) -> Iterator[TestClient]:
-    assert TEST_DATABASE_URL is not None
-    app = trust_issuer(create_app(make_settings(database_url=TEST_DATABASE_URL)), token_issuer)
+def client(db_app: FastAPI) -> Iterator[TestClient]:
+    app = db_app
 
     @app.get(ADMIN_ONLY)
     async def admin_only(

@@ -50,12 +50,12 @@ describe("areasFor", () => {
     expect(titles(["employee"])).toEqual(["/chat", "/tickets"]);
   });
 
-  it("adds the workspace for a technician, but not knowledge or analytics", () => {
-    expect(titles(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/workspace"]);
+  it("adds the queue and workspace for a technician, but not knowledge or analytics", () => {
+    expect(titles(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/queue", "/workspace"]);
   });
 
-  it("gives an IT administrator knowledge, analytics and administration", () => {
-    expect(titles(["it_administrator"])).toEqual(["/knowledge", "/analytics", "/admin"]);
+  it("gives an IT administrator the queue, knowledge, analytics and administration", () => {
+    expect(titles(["it_administrator"])).toEqual(["/queue", "/knowledge", "/analytics", "/admin"]);
   });
 
   it("gives an organization administrator administration", () => {

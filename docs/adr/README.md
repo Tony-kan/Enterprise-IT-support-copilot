@@ -20,3 +20,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0009](0009-rfc-9457-problem-details-for-errors.md) | RFC 9457 problem details for API errors | Accepted |
 | [0010](0010-database-access-with-sqlalchemy-and-alembic.md) | Database access with async SQLAlchemy, psycopg 3 and Alembic | Accepted |
 | [0011](0011-oidc-sign-in-with-a-backend-for-frontend.md) | OIDC sign-in through a backend-for-frontend; the API validates access tokens | Accepted |
+| [0012](0012-ticket-visibility-and-organisation-data.md) | Ticket visibility, and support teams and categories as organisation data | Accepted |

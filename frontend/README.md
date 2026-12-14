@@ -9,7 +9,9 @@ for what the product does.
 screens run on sample data and call no backend; areas not yet built show a
 planned placeholder. **Sign-in is real** (roadmap step 1): people sign in
 through the organization's identity provider, and each sees only the areas
-their roles allow.
+their roles allow. **Tickets are real** (roadmap step 2): My tickets
+(`/tickets`) and IT's ticket queue (`/queue`) run on the backend through
+`src/services/tickets.ts`.
 
 ## Stack
 
@@ -91,7 +93,10 @@ src/
 │   ├── auth/              # Split layout, illustration and "Try again" button for signed-out pages
 │   ├── common/            # Product components shared by screens (Pill, PageHeader...)
 │   └── ui/                # shadcn/ui components
-├── features/identity/     # useCurrentUser()
+├── features/
+│   ├── identity/          # useCurrentUser()
+│   ├── tickets/           # My tickets: list, detail, new ticket, hooks, text helpers
+│   └── queue/             # IT's ticket queue and triage panel
 ├── hooks/
 ├── lib/
 │   ├── api/               # API client: Zod-validated responses, ApiError
@@ -109,8 +114,9 @@ src/
 ### Prototype screens and sample data
 
 Screens read data through `src/services`, whose functions return Promises.
-Today they resolve the fixtures in `src/mocks`: invented figures for the
-fictional Chuma Retail & Distribution Group in Malawi. When the backend gains
+`tickets.ts` calls the backend. The others still resolve the fixtures in
+`src/mocks`: invented figures for the fictional Chuma Retail & Distribution
+Group in Malawi. When the backend gains
 an endpoint, its service switches to `api` and the screen stays as it is. The
 header tells users the screens are a prototype. Keep that notice until a
 screen is backed by the API.

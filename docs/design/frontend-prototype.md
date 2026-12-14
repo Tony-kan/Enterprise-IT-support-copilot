@@ -112,6 +112,7 @@ emoji. Product mark: `<ProductMark />`.
 | `/m/chat` | Mobile chat (scenario D, outside the shell) | — |
 | `/tickets` | My tickets | For employees |
 | `/tickets/new` | Raise a ticket | For employees |
+| `/queue` | Ticket queue (live since roadmap step 2) | For IT |
 | `/workspace` | Redirects to `/workspace/INC-48213` | For IT |
 | `/workspace/[incidentId]` | Incident workspace | For IT |
 | `/knowledge` | Knowledge sources | For IT |
@@ -250,6 +251,35 @@ the header, quick replies pinned to the bottom, and the rail behind a "What
 Copilot is doing" disclosure.
 
 ### 5.2 My tickets (`/tickets`, `/tickets/new`)
+
+**Live since roadmap step 2.** The screen now runs on the tickets API, and
+what follows was the prototype's starting point. Differences:
+
+- **New ticket** keeps the two inputs of the minimal pass: what is happening
+  and who is affected. Its first line becomes the title. There is no category
+  field, because IT sets category and team when triaging, and no duplicate
+  hint until real matching exists. The confirmation shows the real reference
+  and priority.
+- **Detail** shows the priority and status pill, a one-line headline, the
+  progress bar, how a ticket was resolved (when it was), Team / With / Affects,
+  "What you wrote", the history in plain sentences, **Add an update** and
+  **It's fixed, close this**. The two actions are offered when the API's
+  `actions` allow them.
+
+**Ticket queue (`/queue`, For IT).**
+
+- **List:** the same two panes. A segmented filter offers Unassigned / Mine /
+  All open / Resolved and closed, and the choice is kept in `?view=`. Rows
+  show priority and status pills, the reference, title, requester and
+  department, age, and who has the ticket.
+- **Detail:** the ticket from IT's side, which adds "Raised by" and internal
+  notes on a warm tint labelled "Internal note". A **Triage** panel holds:
+  - quick actions: Take it, Start work, Resolve… (asks how it was resolved),
+    and Reopen or Close on a resolved ticket;
+  - selects for With, Priority, Category and Team, and a field for the
+    affected service, saved together with **Save changes**.
+- **Composer:** "Reply or add a note" opens it, with a Reply / Internal note
+  toggle.
 
 - Header: "My tickets", subtitle "Everything you've asked IT for, and where
   it's up to.", primary **Raise a ticket** (→ `/tickets/new`).

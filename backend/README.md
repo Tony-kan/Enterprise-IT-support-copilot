@@ -8,8 +8,13 @@ for what the product does.
 [ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
 The API validates OIDC access tokens, records each person and their department,
 enforces product roles and audits changes and refusals. It serves
-`GET /api/v1/identity/me` and the liveness and readiness checks. The other
-modules have their routers mounted but no routes yet.
+`GET /api/v1/identity/me` and the liveness and readiness checks.
+
+Tickets are implemented too (roadmap step 2,
+[ADR 0012](../docs/adr/0012-ticket-visibility-and-organisation-data.md)):
+raising, the IT queue, triage, replies and internal notes, resolving and
+closing, with every change kept in the ticket's history. The other modules
+have their routers mounted but no routes yet.
 
 ## Stack
 
@@ -29,6 +34,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env     # set DATABASE_URL to match the root .env
 alembic upgrade head
+python -m app.seed seed/crdg.json   # support teams and ticket categories (fictional CRDG)
 ```
 
 The database and Keycloak come from the root `docker-compose.yml`
@@ -64,6 +70,7 @@ Run from `backend/` with the virtual environment active.
 | `ruff check .` / `ruff format .`         | Lint / format                         |
 | `mypy app tests`                         | Type check                            |
 | `alembic upgrade head`                   | Apply migrations                      |
+| `python -m app.seed seed/crdg.json`      | Load support teams and ticket categories (idempotent) |
 | `alembic revision --autogenerate -m "…"` | New migration from model changes      |
 
 Interactive API docs are at http://localhost:8000/docs outside production.
@@ -97,8 +104,12 @@ app/
     ├── retrieval/     # §7.4, §18  permission-aware search, web search
     ├── agent/         # §7.5, §7.6  LangGraph agent and tools
     ├── tickets/       # §7.7, §7.8  tickets and handover
+    │   ├── models.py        # tickets, ticket_events, support_teams, ticket_categories
+    │   ├── service.py       # visibility, status rules, triage, history
+    │   └── router.py        # /tickets routes
     └── admin/         # §7.9  analytics and configuration
 migrations/            # Alembic environment and versions
+seed/crdg.json         # Organisation data for the fictional CRDG (app/seed.py loads it)
 tests/                 # Unit tests; tests/integration needs a database
                        # tests/identity_support.py signs test tokens with a throwaway key
 ```

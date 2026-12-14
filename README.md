@@ -26,11 +26,13 @@ Every other capability in the specification is planned, not built.
   ([docs/design/frontend-prototype.md](docs/design/frontend-prototype.md));
   areas not yet built are marked planned. A typed API client and a backend
   readiness card. Real sign-in through the organization's identity provider
-  (Keycloak locally), with navigation and pages shown by role.
+  (Keycloak locally), with navigation and pages shown by role. My tickets
+  and the IT ticket queue run on the backend.
 - Backend: OIDC access-token validation, people, departments and roles kept
   in step with the identity provider, role checks and an append-only audit
-  log, and `GET /api/v1/identity/me`. The other functional areas have
-  routers mounted but no routes yet. PostgreSQL access through SQLAlchemy and
+  log, and `GET /api/v1/identity/me`. Tickets: raising, the IT queue,
+  triage, replies and internal notes, resolution, and a full history per
+  ticket. The other functional areas have routers mounted but no routes yet. PostgreSQL access through SQLAlchemy and
   Alembic; a standard error format; liveness and readiness checks.
 - Infrastructure: Docker Compose for PostgreSQL with pgvector, Redis and
   Keycloak (local identity provider with fictional CRDG demo users).

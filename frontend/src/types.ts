@@ -53,34 +53,6 @@ export type Scenario = {
   };
 };
 
-// ── Tickets ─────────────────────────────────────────────────────────────────
-
-export type TicketLogEntry = { time: string; who: string; text: string };
-
-export type Ticket = {
-  id: string;
-  title: string;
-  status: string;
-  tone: Tone;
-  open: boolean;
-  /** One plain sentence: who has it, or how it ended. */
-  headline: string;
-  team: string;
-  priority: string;
-  updated: string;
-  opened: string;
-  flow: string[];
-  /** Index into `flow` of the current stage. */
-  at: number;
-  summary: string;
-  log: TicketLogEntry[];
-};
-
-export type Impact = "me" | "team" | "customers";
-
-/** A ticket that matches what someone is about to raise. */
-export type DuplicateHint = { ticketId: string; title: string; scope: string };
-
 // ── Incident workspace ──────────────────────────────────────────────────────
 
 export type QueueItem = {

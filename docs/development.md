@@ -49,6 +49,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env            # DATABASE_URL must match the root .env; OIDC_* point at Keycloak
 alembic upgrade head            # apply database migrations
+python -m app.seed seed/crdg.json   # support teams and ticket categories
 uvicorn --factory app.main:create_app --reload   # http://localhost:8000
 ```
 

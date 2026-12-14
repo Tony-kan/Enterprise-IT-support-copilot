@@ -4,7 +4,6 @@ import { ANALYTICS } from "./analytics";
 import { DEFAULT_INCIDENT_ID, INCIDENTS, QUEUE } from "./incident";
 import { DEFAULT_SOURCE_ID, INGESTION_STAGES, KNOWLEDGE_SOURCES, KNOWLEDGE_SUMMARY } from "./knowledge";
 import { DEFAULT_SCENARIO_ID, SCENARIOS } from "./scenarios";
-import { TICKETS } from "./tickets";
 
 /** Sample figures were adapted by hand; these keep them consistent with each other. */
 
@@ -30,20 +29,8 @@ describe("scenarios", () => {
     expect(SCENARIOS.some((scenario) => scenario.id === DEFAULT_SCENARIO_ID)).toBe(true);
   });
 
-  it("hands scenario D to the ticket shown in My tickets", () => {
-    const d = SCENARIOS.find((scenario) => scenario.id === "D");
-    expect(TICKETS.some((ticket) => ticket.id === d?.ticket.id)).toBe(true);
-  });
 });
 
-describe("tickets", () => {
-  it("points every ticket at a stage of its own flow", () => {
-    for (const ticket of TICKETS) {
-      expect(ticket.at).toBeGreaterThanOrEqual(0);
-      expect(ticket.at).toBeLessThan(ticket.flow.length);
-    }
-  });
-});
 
 describe("incident workspace", () => {
   it("opens on an incident that is in the queue", () => {

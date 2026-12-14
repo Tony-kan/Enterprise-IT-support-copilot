@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  Inbox,
   type LucideIcon,
   MessageSquare,
   Settings,
@@ -14,10 +15,11 @@ import { holdsAnyRole, type Role } from "@/lib/roles";
 export type Audience = "employees" | "it";
 
 /**
+ * live: built against the backend; what it shows and saves is real.
  * prototype: the screen is built and clickable over sample data; nothing
  * reaches the backend. planned: specified, not built.
  */
-export type AreaStatus = "prototype" | "planned";
+export type AreaStatus = "live" | "prototype" | "planned";
 
 export type AppArea = {
   href: string;
@@ -68,15 +70,27 @@ export const APP_AREAS: AppArea[] = [
     title: "My tickets",
     icon: Ticket,
     audience: "employees",
-    status: "prototype",
+    status: "live",
     summary: "Everything you’ve asked IT for, and where it’s up to.",
     planned: [
-      "Status, priority and history of each request.",
-      "Updates from technicians.",
-      "The troubleshooting already done, so it is not repeated.",
+      "Tickets raised from chat, carrying the troubleshooting already done (§7.8).",
     ],
     specification: "§5.1, §7.7",
     roles: ["employee"],
+  },
+  {
+    href: "/queue",
+    title: "Ticket queue",
+    icon: Inbox,
+    audience: "it",
+    status: "live",
+    summary: "Every ticket raised with IT: pick one up, sort it and see it through.",
+    planned: [
+      "Tickets created by Copilot with a full handover (§7.8).",
+      "Links between related incidents.",
+    ],
+    specification: "§5.2, §7.7",
+    roles: ["it_technician", "it_administrator"],
   },
   {
     href: "/workspace",

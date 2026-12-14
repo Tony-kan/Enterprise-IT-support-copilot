@@ -8,12 +8,12 @@ import { PageHeader } from "@/components/common/page-header";
 import { Panes } from "@/components/common/panes";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
 import { buttonVariants } from "@/components/ui/button";
-import type { Ticket } from "@/types";
+import type { TicketSummary } from "@/lib/api/tickets";
 
 import { NewTicketForm } from "./new-ticket-form";
-import { TicketDetail } from "./ticket-detail";
 import { TicketList } from "./ticket-list";
-import { useTickets } from "./use-tickets";
+import { TicketPanel } from "./ticket-panel";
+import { useMyTickets } from "./use-tickets";
 
 const TITLE = "My tickets";
 
@@ -32,10 +32,10 @@ function Header() {
 
 /**
  * My tickets. `view` is "detail" on /tickets and "new" on /tickets/new. The
- * selected ticket lives in the URL (?ticket=ID) so other screens can link to it.
+ * selected ticket lives in the URL (?ticket=INC-1001) so other screens can link to it.
  */
 export function TicketsPage({ view }: { view: "detail" | "new" }) {
-  const tickets = useTickets();
+  const tickets = useMyTickets();
 
   if (tickets.isPending) {
     return (
@@ -55,14 +55,16 @@ export function TicketsPage({ view }: { view: "detail" | "new" }) {
       </div>
     );
   }
-  return <TicketsView tickets={tickets.data} view={view} />;
+  return <TicketsView tickets={tickets.data.items} view={view} />;
 }
 
-function TicketsView({ tickets, view }: { tickets: Ticket[]; view: "detail" | "new" }) {
+function TicketsView({ tickets, view }: { tickets: TicketSummary[]; view: "detail" | "new" }) {
   const router = useRouter();
   const params = useSearchParams();
-  const requested = tickets.find((ticket) => ticket.id === params.get("ticket"));
-  const selected = requested ?? tickets.find((ticket) => ticket.open) ?? tickets[0] ?? null;
+  // A ticket named in the URL is shown even if it is not in this list yet
+  // (just raised); the panel says so if it can't be seen.
+  const requested = params.get("ticket");
+  const selected = requested ?? tickets.find((ticket) => ticket.isOpen)?.ref ?? tickets[0]?.ref ?? null;
   const detailRef = useRef<HTMLHeadingElement>(null);
   const moveFocus = useRef(false);
 
@@ -70,12 +72,12 @@ function TicketsView({ tickets, view }: { tickets: Ticket[]; view: "detail" | "n
     if (!moveFocus.current) return;
     moveFocus.current = false;
     detailRef.current?.focus();
-  }, [selected?.id, view]);
+  }, [selected, view]);
 
-  function select(id: string) {
+  function select(ref: string) {
     moveFocus.current = true;
-    if (view === "new") router.push(`/tickets?ticket=${id}`);
-    else router.replace(`/tickets?ticket=${id}`, { scroll: false });
+    if (view === "new") router.push(`/tickets?ticket=${ref}`);
+    else router.replace(`/tickets?ticket=${ref}`, { scroll: false });
   }
 
   return (
@@ -83,18 +85,17 @@ function TicketsView({ tickets, view }: { tickets: Ticket[]; view: "detail" | "n
       list={
         <>
           <Header />
-          <TicketList tickets={tickets} selectedId={view === "detail" ? (selected?.id ?? null) : null} onSelect={select} />
+          <TicketList tickets={tickets} selectedRef={view === "detail" ? selected : null} onSelect={select} />
         </>
       }
       detail={
         view === "new" ? (
           <NewTicketForm
-            onCancel={() => router.push(selected ? `/tickets?ticket=${selected.id}` : "/tickets")}
-            onDone={() => router.push("/tickets")}
-            onOpenDuplicate={select}
+            onCancel={() => router.push(selected ? `/tickets?ticket=${selected}` : "/tickets")}
+            onOpen={(ref) => router.push(`/tickets?ticket=${ref}`)}
           />
         ) : selected ? (
-          <TicketDetail key={selected.id} ticket={selected} headingRef={detailRef} />
+          <TicketPanel ticketRef={selected} perspective="requester" headingRef={detailRef} />
         ) : (
           <p className="text-base text-muted-foreground">You haven’t raised any tickets yet.</p>
         )

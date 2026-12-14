@@ -37,8 +37,8 @@ describe("SidebarNavMenu", () => {
     expect(screen.queryByText("For IT")).toBeNull();
   });
 
-  it("shows a technician the workspace but not knowledge, analytics or administration", () => {
-    expect(links(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/workspace"]);
+  it("shows a technician the queue and workspace but not knowledge, analytics or administration", () => {
+    expect(links(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/queue", "/workspace"]);
   });
 
   it("shows someone with no role no areas at all", () => {
