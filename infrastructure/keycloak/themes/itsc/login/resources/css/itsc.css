@@ -193,6 +193,8 @@ a:hover { color: var(--terra-ink); }
   font: inherit;
 }
 .itsc-input:focus { outline: 2px solid var(--terra); outline-offset: 0; border-color: var(--terra); }
+/* Muted, but still 4.5:1 on white so the hint is readable. */
+.itsc-input::placeholder { color: var(--muted); opacity: 1; }
 .itsc-input[aria-invalid="true"] { border-color: var(--danger-ink); }
 .itsc-input-group .itsc-input { padding-right: 48px; }
 .itsc-field-error { font-size: 14px; color: var(--danger-ink); }

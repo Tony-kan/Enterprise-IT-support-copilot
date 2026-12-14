@@ -75,7 +75,11 @@ template frames Keycloak's own forms (password, MFA code, MFA setup, errors)
 in the app's split layout, and its stylesheet uses the app's colour tokens and
 a self-hosted copy of Source Sans 3 (SIL Open Font License, see
 `resources/fonts/SOURCE-SANS-LICENSE.md`). Wording lives in
-`messages/messages_en.properties`. Dev mode does not cache themes, so an edit
+`messages/messages_en.properties`, including the hints inside the fields
+("e.g. firstname.lastname or your work email", "6-digit code"). To show those
+hints, `login.ftl`, `login-otp.ftl` and `login-config-totp.ftl` are copies of
+Keycloak 26.7.3's own with only placeholders added: re-copy them when
+upgrading Keycloak. Dev mode does not cache themes, so an edit
 shows on the next page load; keep the brand panel in step with
 `frontend/src/components/auth/auth-layout.tsx`.
 
