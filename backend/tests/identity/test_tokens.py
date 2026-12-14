@@ -47,7 +47,7 @@ def test_accepts_a_valid_token(verifier: TokenVerifier, token_issuer: TokenIssue
         pytest.param({"exp": int(time.time()) - 120}, id="expired"),
         pytest.param({"nbf": int(time.time()) + 600}, id="not yet valid"),
         pytest.param({"aud": "some-other-api"}, id="issued for another API"),
-        pytest.param({"iss": "https://elsewhere.test/realms/relay"}, id="another issuer"),
+        pytest.param({"iss": "https://elsewhere.test/realms/crdg"}, id="another issuer"),
         pytest.param({"sub": None}, id="no subject"),
         pytest.param({"exp": None}, id="no expiry"),
     ],

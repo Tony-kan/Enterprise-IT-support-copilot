@@ -5,7 +5,7 @@ import { cookiesAreSecure, parseServerConfig } from "./server-config";
 const VALID = {
   APP_BASE_URL: "http://localhost:3000",
   API_BASE_URL: "http://localhost:8000",
-  OIDC_ISSUER: "http://localhost:8180/realms/relay",
+  OIDC_ISSUER: "http://localhost:8180/realms/crdg",
   OIDC_CLIENT_ID: "relay-web",
   OIDC_CLIENT_SECRET: "a-secret-value",
   REDIS_URL: "redis://:pw@localhost:6380/0",

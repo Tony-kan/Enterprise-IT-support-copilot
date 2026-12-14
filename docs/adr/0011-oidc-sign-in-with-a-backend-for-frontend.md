@@ -63,7 +63,7 @@ Three questions had to be answered:
     without a token, and the backend answers 401.
 - **Keycloak is the local stand-in identity provider.**
   - It runs in `docker-compose.yml`, with the realm imported from
-    `infrastructure/keycloak/import/relay-realm.json`.
+    `infrastructure/keycloak/import/crdg-realm.json`.
   - That file holds the fictional CRDG users and placeholders for every
     secret.
   - Deployments use the customer's provider. Keycloak is an option only for an

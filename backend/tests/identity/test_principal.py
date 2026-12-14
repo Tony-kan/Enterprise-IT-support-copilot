@@ -2,7 +2,7 @@ from typing import Any
 
 from app.modules.identity.principal import Principal, Role, principal_from_claims
 
-BASE = {"iss": "https://idp.test/realms/relay", "sub": "subject-1"}
+BASE = {"iss": "https://idp.test/realms/crdg", "sub": "subject-1"}
 
 
 def principal(

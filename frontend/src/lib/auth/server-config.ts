@@ -11,7 +11,7 @@ const serverConfigSchema = z.object({
   APP_BASE_URL: z.url(),
   /** FastAPI root without the /api/v1 prefix, e.g. http://localhost:8000. */
   API_BASE_URL: z.url(),
-  /** The identity provider's issuer, e.g. http://localhost:8180/realms/relay. */
+  /** The identity provider's issuer, e.g. http://localhost:8180/realms/crdg. */
   OIDC_ISSUER: z.url(),
   OIDC_CLIENT_ID: z.string().min(1),
   OIDC_CLIENT_SECRET: z.string().min(1),

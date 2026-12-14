@@ -1,6 +1,6 @@
 {
-  "realm": "relay",
-  "displayName": "Relay (local development)",
+  "realm": "crdg",
+  "displayName": "CRDG (local development)",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,

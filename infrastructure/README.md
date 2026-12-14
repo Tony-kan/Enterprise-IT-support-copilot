@@ -39,8 +39,11 @@ docker compose down -v        # stop and delete all data
 
 Keycloak stands in for the identity provider a real organization already
 runs (Entra ID, Okta, ...). Nothing in the applications is specific to it.
-The `relay` realm is imported from `keycloak/import/relay-realm.json` when
-the container is created. It defines:
+The `crdg` realm is imported from `keycloak/import/crdg-realm.json` when
+the container is created. A realm is an organization's directory of people,
+not an app: `crdg` stands for the fictional CRDG's directory, and Relay is
+one client registered in it, as it would be in the customer's own provider.
+It defines:
 
 - **Roles:** `employee`, `it_technician`, `it_administrator` and
   `org_administrator` (PROJECT_OVERVIEW.md §5).
@@ -79,7 +82,7 @@ then imported again. To change the realm for everyone, edit the file.
 infrastructure/
 ├── keycloak/
 │   └── import/
-│       └── relay-realm.json    # realm, roles, client and demo users
+│       └── crdg-realm.json     # realm, roles, client and demo users
 └── postgres/
     └── init/           # SQL run once when the data volume is first created
         └── 01-extensions.sql   # enables pgvector

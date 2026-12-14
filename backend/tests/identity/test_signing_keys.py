@@ -95,7 +95,7 @@ def test_refetches_once_the_cache_expires(token_issuer: TokenIssuer, clock: Fake
 def test_refuses_a_discovery_document_for_another_issuer(
     token_issuer: TokenIssuer, clock: FakeClock
 ) -> None:
-    provider = FakeProvider(token_issuer.jwk(), issuer="https://attacker.test/realms/relay")
+    provider = FakeProvider(token_issuer.jwk(), issuer="https://attacker.test/realms/crdg")
     keys = remote_keys(provider, clock)
 
     with pytest.raises(IdentityProviderUnavailableError):

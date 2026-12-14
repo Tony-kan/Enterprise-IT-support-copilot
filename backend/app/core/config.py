@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     # Keycloak, a deployment uses the organization's own (Entra ID, Okta, ...).
 
     # Issuer exactly as it appears in the tokens' `iss` claim, e.g.
-    # http://localhost:8180/realms/relay. Required, like DATABASE_URL.
+    # http://localhost:8180/realms/crdg. Required, like DATABASE_URL.
     oidc_issuer: str
     # Audience every access token must carry to be accepted by this API.
     oidc_audience: str

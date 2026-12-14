@@ -40,7 +40,7 @@ Every route except health needs `Authorization: Bearer <access token>`, issued
 by the identity provider named in `OIDC_ISSUER` for the audience in
 `OIDC_AUDIENCE`. Both are required: the app refuses to start without them.
 
-- **Locally** that is Keycloak's `relay` realm. Sign in through the frontend
+- **Locally** that is Keycloak's `crdg` realm. Sign in through the frontend
   and it attaches the token for you.
 - **To call the API by hand**, get a token through the frontend's sign-in or
   Keycloak's account console. The realm disables the password grant on
