@@ -7,12 +7,15 @@ for what the product does.
 **Status:** a clickable prototype is being built screen by screen from
 [docs/design/frontend-prototype.md](../docs/design/frontend-prototype.md). Prototype
 screens run on sample data and call no backend; areas not yet built show a
-planned placeholder. No product feature is implemented.
+planned placeholder. **Sign-in is real** (roadmap step 1): people sign in
+through the organization's identity provider, and each sees only the areas
+their roles allow.
 
 ## Stack
 
 Next.js 16, React 19, strict TypeScript, Tailwind CSS 4, shadcn/ui, TanStack
-Query, Zod, Motion for animation, Vitest with Testing Library.
+Query, Zod, Motion for animation, Vitest with Testing Library. Sign-in uses
+`openid-client`, with sessions in Redis through `@redis/client`.
 
 ## Requirements
 
@@ -28,8 +31,31 @@ cp .env.example .env.local
 pnpm install
 ```
 
-`NEXT_PUBLIC_API_BASE_URL` points at the FastAPI backend. Anything prefixed
-`NEXT_PUBLIC_` is shipped to the browser, so secrets never go in this file.
+Every variable is read by the Next.js server only: the backend URL, the OIDC
+client and its secret, and the Redis URL. None is prefixed `NEXT_PUBLIC_`, so
+none reaches the browser. They are checked when first used, so `pnpm build`
+needs none of them. Start Keycloak, Redis and the backend first
+(see [docs/development.md](../docs/development.md)).
+
+## Sign-in and API calls
+
+The Next.js server is a backend-for-frontend
+([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)):
+
+- **Signing in.** `/auth/login` starts the OIDC authorization-code flow with
+  PKCE, and `/auth/callback` finishes it. Tokens are stored in Redis; the
+  browser gets only a random session id in an httpOnly cookie.
+  `POST /auth/logout` ends both the Relay session and the provider's.
+- **Calling the API.** The browser calls `/api/v1/*` on this app. The route
+  handler refreshes the access token when needed, attaches it and forwards
+  the call to FastAPI. Call it through `api` from `@/lib/api`, never with a
+  bare `fetch`.
+- **Signed out.** `src/proxy.ts` sends visitors without a session cookie to
+  sign in. A 401 from any API call does the same (`src/app/providers.tsx`).
+- **Roles.** `useCurrentUser()` loads the person from `/identity/me`. The
+  sidebar lists only the areas their roles allow, and each page wraps its
+  content in `<AreaGate areaHref="…">`. This is presentation only: the
+  backend enforces access on every call.
 
 ## Commands
 
@@ -49,20 +75,25 @@ src/
 ├── app/
 │   ├── globals.css        # Design tokens (palette, shadcn mapping, focus ring)
 │   ├── layout.tsx         # Root layout: fonts, metadata, providers
-│   ├── providers.tsx      # TanStack Query, Motion and tooltip providers
+│   ├── providers.tsx      # TanStack Query (401 -> sign in), Motion and tooltip providers
+│   ├── auth/              # login, callback, logout route handlers; signed-out and error pages
+│   ├── api/v1/[...path]/  # Forwards browser API calls to FastAPI with the access token
 │   └── (app)/             # Signed-in shell: sidebar and header
 │       ├── chat/  tickets/  workspace/  knowledge/  analytics/  admin/
 ├── components/
-│   ├── app-shell/         # Sidebar, signed-in person, backend status, planned placeholder
+│   ├── app-shell/         # Sidebar, signed-in person, AreaGate, backend status, planned placeholder
 │   ├── common/            # Product components shared by screens (Pill, PageHeader...)
 │   └── ui/                # shadcn/ui components
+├── features/identity/     # useCurrentUser()
 ├── hooks/
 ├── lib/
 │   ├── api/               # API client: Zod-validated responses, ApiError
-│   ├── env.ts             # Validated public environment
-│   └── navigation.ts      # The product areas, their audience and status
+│   ├── auth/              # Server-only sign-in, sessions, token refresh, API proxy
+│   ├── roles.ts           # Product roles and their labels
+│   └── navigation.ts      # The product areas, their audience, status and roles
 ├── mocks/                 # Sample data for the fictional CRDG
 ├── services/              # Data access for screens; resolves sample data today
+├── proxy.ts               # Sends visitors without a session to sign in
 └── types.ts               # Shapes of the sample data
 ```
 

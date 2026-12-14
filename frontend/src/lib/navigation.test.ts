@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { APP_AREAS, NAV_GROUPS, areaByHref, audienceForPath, isAreaActive } from "./navigation";
+import { APP_AREAS, NAV_GROUPS, areaByHref, areaForPath, areasFor, isAreaActive } from "./navigation";
 
 describe("APP_AREAS", () => {
   it("has a unique route for every area", () => {
@@ -31,16 +31,38 @@ describe("isAreaActive", () => {
   });
 });
 
-describe("audienceForPath", () => {
-  it("tells employee screens from IT screens", () => {
-    expect(audienceForPath("/chat")).toBe("employees");
-    expect(audienceForPath("/tickets/new")).toBe("employees");
-    expect(audienceForPath("/workspace/INC-48213")).toBe("it");
-    expect(audienceForPath("/analytics")).toBe("it");
+describe("areaForPath", () => {
+  it("finds the area that owns a page, sub-pages included", () => {
+    expect(areaForPath("/tickets/new")?.href).toBe("/tickets");
+    expect(areaForPath("/workspace/INC-48213")?.href).toBe("/workspace");
   });
 
   it("is null outside every area", () => {
-    expect(audienceForPath("/")).toBeNull();
-    expect(audienceForPath(null)).toBeNull();
+    expect(areaForPath("/")).toBeNull();
+    expect(areaForPath(null)).toBeNull();
+  });
+});
+
+describe("areasFor", () => {
+  const titles = (roles: Parameters<typeof areasFor>[0]) => areasFor(roles).map((area) => area.href);
+
+  it("gives an employee the employee areas only", () => {
+    expect(titles(["employee"])).toEqual(["/chat", "/tickets"]);
+  });
+
+  it("adds the workspace for a technician, but not knowledge or analytics", () => {
+    expect(titles(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/workspace"]);
+  });
+
+  it("gives an IT administrator knowledge, analytics and administration", () => {
+    expect(titles(["it_administrator"])).toEqual(["/knowledge", "/analytics", "/admin"]);
+  });
+
+  it("gives an organization administrator administration", () => {
+    expect(titles(["org_administrator"])).toEqual(["/admin"]);
+  });
+
+  it("gives someone with no role nothing", () => {
+    expect(titles([])).toEqual([]);
   });
 });

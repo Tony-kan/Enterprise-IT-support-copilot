@@ -1,8 +1,12 @@
-"""Identity and access (PROJECT_OVERVIEW.md §7.1).
+"""Identity and access (PROJECT_OVERVIEW.md §7.1, docs/adr/0011).
 
-Users, roles and department membership, sessions and the OIDC identity
-provider integration. Every other module asks this one who the caller is and
-what they may do; none of them decides that for itself.
+This API is an OIDC resource server: it validates access tokens issued by the
+organization's identity provider and reads the caller's department and roles
+from them. Every other module asks this one who the caller is and what they
+may do (`CurrentUserDep`, `require_any_role`); none of them decides that for
+itself.
 
-Status: planned. The router is mounted but has no routes yet.
+Implemented: token validation, the local user and department record, role
+checks with audited refusals, and `GET /identity/me`. Planned: user
+administration (§7.9).
 """

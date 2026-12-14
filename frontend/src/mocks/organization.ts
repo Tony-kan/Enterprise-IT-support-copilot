@@ -1,4 +1,4 @@
-import type { Organization, Person } from "@/types";
+import type { Organization } from "@/types";
 
 /*
  * Sample data for the prototype. Chuma Retail & Distribution Group (CRDG) is the
@@ -10,18 +10,6 @@ import type { Organization, Person } from "@/types";
 export const ORGANIZATION: Organization = {
   name: "Chuma Retail & Distribution Group",
   shortName: "CRDG",
-};
-
-/** The signed-in person on employee screens until identity is built. */
-export const EMPLOYEE: Person = {
-  name: "Chikondi Banda",
-  role: "Store manager · Old Town (04)",
-};
-
-/** The signed-in person on IT screens until identity is built. */
-export const TECHNICIAN: Person = {
-  name: "Kondwani Phiri",
-  role: "Store Systems · L2 technician",
 };
 
 /** Where the employee works. Prefills the new-ticket form. */

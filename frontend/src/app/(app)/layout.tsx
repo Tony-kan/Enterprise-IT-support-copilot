@@ -15,10 +15,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Separator orientation="vertical" className="max-sm:hidden data-vertical:h-4 data-vertical:self-auto" />
           {/* PROJECT_OVERVIEW.md §20.11: keep what works apart from what is shown. */}
           <p className="text-sm text-muted-foreground">
-            <span className="font-semibold text-ink-3">Prototype.</span> Screens use sample data for
-            the fictional CRDG; nothing is saved or sent.
+            <span className="font-semibold text-ink-3">Prototype.</span> Sign-in is real; the screens
+            still use sample data for the fictional CRDG, and nothing on them is saved or sent.
           </p>
         </header>
+        {/* Always renders the page; each page applies its own role gate (AreaGate). */}
         <div className="flex min-w-0 flex-1 flex-col px-[clamp(16px,4vw,56px)] py-8">{children}</div>
       </SidebarInset>
     </SidebarProvider>

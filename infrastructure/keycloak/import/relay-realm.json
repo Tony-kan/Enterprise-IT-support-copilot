@@ -1,0 +1,205 @@
+{
+  "realm": "relay",
+  "displayName": "Relay (local development)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "roles": {
+    "realm": [
+      {
+        "name": "employee",
+        "description": "Uses Relay for IT help: chat, troubleshooting and their own tickets (PROJECT_OVERVIEW.md §5.1)."
+      },
+      {
+        "name": "it_technician",
+        "description": "Investigates incidents and works the ticket queue (§5.2)."
+      },
+      {
+        "name": "it_administrator",
+        "description": "Manages knowledge sources, ingestion, support configuration and analytics (§5.3)."
+      },
+      {
+        "name": "org_administrator",
+        "description": "Manages organization-level configuration and access to the platform (§5.4)."
+      }
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"unmanagedAttributePolicy\":\"ADMIN_VIEW\",\"attributes\":[{\"name\":\"username\",\"displayName\":\"Username\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"Email\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"First name\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"Last name\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false},{\"name\":\"department\",\"displayName\":\"Department\",\"validations\":{\"length\":{\"max\":200}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "relay-web",
+      "name": "Relay web app",
+      "description": "The Next.js server signs users in with this client and holds their tokens (backend-for-frontend).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_RELAY_WEB_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["http://localhost:3000/auth/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3000/auth/signed-out"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": ["offline_access"],
+      "protocolMappers": [
+        {
+          "name": "relay-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "relay-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "department",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "department",
+            "claim.name": "department",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "chikondi.banda",
+      "email": "chikondi.banda@crdg.example",
+      "emailVerified": true,
+      "firstName": "Chikondi",
+      "lastName": "Banda",
+      "enabled": true,
+      "attributes": { "department": ["Retail Operations"] },
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["employee"]
+    },
+    {
+      "username": "tamanda.chirwa",
+      "email": "tamanda.chirwa@crdg.example",
+      "emailVerified": true,
+      "firstName": "Tamanda",
+      "lastName": "Chirwa",
+      "enabled": true,
+      "attributes": { "department": ["Finance and Accounting"] },
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["employee"]
+    },
+    {
+      "username": "kondwani.phiri",
+      "email": "kondwani.phiri@crdg.example",
+      "emailVerified": true,
+      "firstName": "Kondwani",
+      "lastName": "Phiri",
+      "enabled": true,
+      "attributes": { "department": ["Information Technology"] },
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["employee", "it_technician"]
+    },
+    {
+      "username": "thoko.mwale",
+      "email": "thoko.mwale@crdg.example",
+      "emailVerified": true,
+      "firstName": "Thoko",
+      "lastName": "Mwale",
+      "enabled": true,
+      "attributes": { "department": ["Information Technology"] },
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_USER_PASSWORD}", "temporary": false }
+      ],
+      "requiredActions": ["CONFIGURE_TOTP"],
+      "realmRoles": ["employee", "it_technician", "it_administrator"]
+    },
+    {
+      "username": "mphatso.kachingwe",
+      "email": "mphatso.kachingwe@crdg.example",
+      "emailVerified": true,
+      "firstName": "Mphatso",
+      "lastName": "Kachingwe",
+      "enabled": true,
+      "attributes": { "department": ["Executive and General Administration"] },
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": ["employee", "org_administrator"]
+    },
+    {
+      "username": "grace.nyirenda",
+      "email": "grace.nyirenda@crdg.example",
+      "emailVerified": true,
+      "firstName": "Grace",
+      "lastName": "Nyirenda",
+      "enabled": true,
+      "attributes": { "department": ["Procurement"] },
+      "credentials": [
+        { "type": "password", "value": "${KEYCLOAK_DEMO_USER_PASSWORD}", "temporary": false }
+      ],
+      "realmRoles": []
+    }
+  ]
+}

@@ -4,14 +4,18 @@ FastAPI application for the Enterprise IT Support Copilot. See the
 [root README](../README.md) and [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md)
 for what the product does.
 
-**Status:** scaffolded. One package per functional area, with its router
-mounted but no routes yet. The API serves liveness and readiness checks; no
-product feature is implemented.
+**Status:** identity is implemented (roadmap step 1,
+[ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
+The API validates OIDC access tokens, records each person and their department,
+enforces product roles and audits changes and refusals. It serves
+`GET /api/v1/identity/me` and the liveness and readiness checks. The other
+modules have their routers mounted but no routes yet.
 
 ## Stack
 
 Python 3.11+, FastAPI, Pydantic Settings, Uvicorn, SQLAlchemy 2 (async) with
-psycopg 3, Alembic. Tooling: pytest, Ruff, mypy (strict).
+psycopg 3, Alembic, PyJWT (token validation) and httpx2 (fetching the identity
+provider's keys). Tooling: pytest, Ruff, mypy (strict).
 
 LangChain/LangGraph, Celery, pgvector's Python package and the provider SDKs
 listed in the overview are not installed yet. Each is added with the first
@@ -27,8 +31,27 @@ cp .env.example .env     # set DATABASE_URL to match the root .env
 alembic upgrade head
 ```
 
-The database comes from the root `docker-compose.yml` (`pnpm infra:up` from the
-repository root).
+The database and Keycloak come from the root `docker-compose.yml`
+(`pnpm infra:up` from the repository root).
+
+## Authentication
+
+Every route except health needs `Authorization: Bearer <access token>`, issued
+by the identity provider named in `OIDC_ISSUER` for the audience in
+`OIDC_AUDIENCE`. Both are required: the app refuses to start without them.
+
+- **Locally** that is Keycloak's `relay` realm. Sign in through the frontend
+  and it attaches the token for you.
+- **To call the API by hand**, get a token through the frontend's sign-in or
+  Keycloak's account console. The realm disables the password grant on
+  purpose.
+- **Department and roles** are read from the claims named in
+  `OIDC_DEPARTMENT_CLAIM` and `OIDC_ROLES_CLAIM` (defaults `department` and
+  `roles`; a dotted path reaches a nested claim, e.g. `realm_access.roles`).
+- **Protecting a route:**
+  - `user: CurrentUserDep` for any signed-in person;
+  - `user: Annotated[CurrentUser, Depends(require_any_role(Role.X))]` to
+    require a role. Refusals are written to the audit log.
 
 ## Commands
 
@@ -37,7 +60,7 @@ Run from `backend/` with the virtual environment active.
 | Command                                  | What it does                          |
 |------------------------------------------|---------------------------------------|
 | `uvicorn --factory app.main:create_app --reload` | Dev server on http://localhost:8000 |
-| `pytest`                                 | Tests (`db` tests need `TEST_DATABASE_URL`) |
+| `pytest`                                 | Tests (`db` tests need `TEST_DATABASE_URL`; no identity provider needed) |
 | `ruff check .` / `ruff format .`         | Lint / format                         |
 | `mypy app tests`                         | Type check                            |
 | `alembic upgrade head`                   | Apply migrations                      |
@@ -51,6 +74,7 @@ Interactive API docs are at http://localhost:8000/docs outside production.
 app/
 ├── main.py            # create_app(): settings, database engine, CORS, errors, routers
 ├── core/
+│   ├── audit.py       # Append-only audit log: model and record_audit_event()
 │   ├── config.py      # Settings, read from the environment / .env
 │   └── errors.py      # RFC 9457 problem responses (ADR 0009)
 ├── db/
@@ -61,7 +85,13 @@ app/
 │   ├── router.py      # Mounts health and every module router under /api/v1
 │   └── routes/health.py
 └── modules/           # One package per functional area (overview §7)
-    ├── identity/      # §7.1  users, roles, departments, OIDC
+    ├── identity/      # §7.1  OIDC token validation, users, departments, roles
+    │   ├── tokens.py        # JWKS cache and TokenVerifier
+    │   ├── principal.py     # Role, and claims -> Principal
+    │   ├── models.py        # users, departments, user_roles
+    │   ├── service.py       # sync_user(): keep the local record in step, audit changes
+    │   ├── dependencies.py  # CurrentUserDep, require_any_role()
+    │   └── router.py        # GET /identity/me
     ├── knowledge/     # §7.2  documents, metadata, permissions
     ├── ingestion/     # §7.3  async document pipeline
     ├── retrieval/     # §7.4, §18  permission-aware search, web search
@@ -70,6 +100,7 @@ app/
     └── admin/         # §7.9  analytics and configuration
 migrations/            # Alembic environment and versions
 tests/                 # Unit tests; tests/integration needs a database
+                       # tests/identity_support.py signs test tokens with a throwaway key
 ```
 
 Each module starts with a `router.py`. Add `schemas.py`, `service.py` and

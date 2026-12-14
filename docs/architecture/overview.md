@@ -4,14 +4,15 @@
 
 | Component | State |
 |---|---|
-| Frontend (`frontend/`) | Relay design system and app shell, and a clickable prototype of the screens built step by step from [docs/design/frontend-prototype.md](../design/frontend-prototype.md). Prototype screens run on sample data through a service layer and call no backend. Typed API client (Zod-validated responses, one `ApiError` type) and a backend readiness card on Administration. |
-| Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. One package per functional area with its router mounted but no routes. No auth, RAG or agent code. |
+| Frontend (`frontend/`) | Relay design system and app shell, and a clickable prototype of the screens built step by step from [docs/design/frontend-prototype.md](../design/frontend-prototype.md). Prototype screens run on sample data through a service layer and call no backend. Typed API client (Zod-validated responses, one `ApiError` type) and a backend readiness card on Administration. **Sign-in is real:** the Next.js server is a backend-for-frontend that runs OIDC sign-in, keeps tokens in Redis and forwards API calls with the access token; pages and navigation are gated by role (UX only). |
+| Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. **Identity is implemented:** OIDC access-token validation, users, departments and role grants kept in step with tokens, `require_any_role`, an append-only audit log and `GET /identity/me`. Other modules have their routers mounted but no routes. No RAG or agent code. |
 | CI | GitHub Actions running lint, typecheck and tests for each app; backend database tests run against a pgvector service container. |
-| Data services | Docker Compose runs PostgreSQL 18 with pgvector and Redis 8 locally. The backend connects to PostgreSQL; nothing uses Redis yet. No object storage. |
+| Data services | Docker Compose runs PostgreSQL 18 with pgvector, Redis 8 and Keycloak 26 locally. The backend uses PostgreSQL; the frontend's server keeps sessions in Redis; Keycloak is the local identity provider. No object storage. |
 
-No product feature from [PROJECT_OVERVIEW.md](../../PROJECT_OVERVIEW.md) §16
-is implemented yet. Everything below this section is the **target**, not the
-current system.
+Of the MVP in [PROJECT_OVERVIEW.md](../../PROJECT_OVERVIEW.md) §16, only
+authentication and organizational users (item 1) is implemented, apart from
+user administration screens. Everything below this section is the **target**,
+not the current system.
 
 ## Target architecture (planned)
 
@@ -138,7 +139,6 @@ Decisions not yet made. Each becomes an ADR once settled.
   and how they are hosted.
 - How document permissions are enforced in PostgreSQL: filters built into
   every retrieval query, row-level security, or both.
-- Whether Keycloak runs in local development or is stubbed.
 - How sensitivity detection works before an external call: rules,
   a classifier, an LLM check, or a combination, and how it is evaluated.
 - Default freshness windows per question type, and whether administrators can

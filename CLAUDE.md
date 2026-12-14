@@ -7,8 +7,13 @@ the overview disagree about product behaviour, the overview wins.
 
 ## Current status
 
-**No product features are implemented yet.** Every capability in the overview
-is *planned*, not built.
+**Implemented:** sign-in and identity (roadmap step 1, overview §7.1;
+[ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
+People sign in through the organization's OIDC provider (Keycloak locally).
+The backend validates access tokens, records each person and their
+department, enforces roles, and audits changes and refusals. The frontend
+shows each person only the areas their roles allow. Every other capability in
+the overview is *planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. Relay design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -16,15 +21,22 @@ is *planned*, not built.
   Prototype screens run on sample data (`src/mocks`) through `src/services`;
   they are not features. Areas not yet built show a planned placeholder. Call
   the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
-  `ApiError`). See `frontend/README.md` for layout and commands.
+  `ApiError`). Sign-in is real: the Next.js server is a backend-for-frontend
+  (`src/lib/auth`, `src/app/auth`, `src/app/api/v1`) that keeps tokens in a
+  Redis session and forwards API calls with the access token. Each page wraps
+  its content in `AreaGate` (UX only). See `frontend/README.md`.
 - `backend/`: scaffolded (FastAPI, Python 3.11+, pip + venv). App factory
   `create_app()`, RFC 9457 errors (`app/core/errors.py`, ADR 0009), async
   SQLAlchemy + psycopg 3 + Alembic (ADR 0010), liveness and readiness checks.
-  One package per functional area in `app/modules/`, routers mounted, no
+  One package per functional area in `app/modules/`, routers mounted.
+  `identity` is built: token validation, users, departments, role grants,
+  `CurrentUserDep` and `require_any_role`, and `GET /api/v1/identity/me`. An
+  append-only audit log lives in `app/core/audit.py`. Other modules have no
   routes yet. LangGraph and the provider SDKs are not installed. See
   `backend/README.md` for layout and commands.
-- `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector and
-  Redis 8 for local development, on localhost ports 5434 and 6380. No object
+- `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
+  Redis 8 (frontend sessions) and Keycloak 26 (local identity provider, realm
+  with fictional CRDG users) on localhost ports 5434, 6380 and 8180. No object
   storage yet (see `infrastructure/README.md`).
 - CI: GitHub Actions workflows for each application.
 - `docs/`: development guide, architecture overview, API conventions, ADRs.
@@ -126,9 +138,13 @@ logging and observability.
 - REST over HTTP, with requests and responses validated on both sides
   (Pydantic in the backend, Zod in the frontend).
 - One consistent response and error format across the API.
-- The frontend reads the backend URL from an environment variable
-  (`NEXT_PUBLIC_API_BASE_URL`). Anything `NEXT_PUBLIC_*` is shipped to the
-  browser, so no secret or provider key ever goes in one.
+- The browser calls `/api/v1/*` on the Next.js server, which adds the
+  signed-in person's access token and forwards to the backend at the
+  server-only `API_BASE_URL` (ADR 0011). The browser never holds a token.
+  Anything `NEXT_PUBLIC_*` is shipped to the browser, so no secret or provider
+  key ever goes in one; the frontend currently has none.
+- Every backend route except health depends on `CurrentUserDep` or
+  `require_any_role`. Frontend role gating (nav, `AreaGate`) is UX only.
 - CORS is configured explicitly for local development and for each deployment.
 - Business logic, authorisation, RAG and agent execution stay in the backend.
 - API contracts are documented and kept in step between the two applications.
@@ -162,7 +178,11 @@ decision here once it is made.
 Adopted so far: async SQLAlchemy 2, psycopg 3 and Alembic for database access
 ([ADR 0010](docs/adr/0010-database-access-with-sqlalchemy-and-alembic.md));
 RFC 9457 problem details for API errors
-([ADR 0009](docs/adr/0009-rfc-9457-problem-details-for-errors.md)).
+([ADR 0009](docs/adr/0009-rfc-9457-problem-details-for-errors.md));
+OIDC sign-in through a Next.js backend-for-frontend, with the API validating
+access tokens: PyJWT and httpx2 in the backend, `openid-client` and
+`@redis/client` in the frontend, Keycloak as the local identity provider only
+([ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation

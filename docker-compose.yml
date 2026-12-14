@@ -42,6 +42,43 @@ services:
       timeout: 5s
       retries: 12
 
+  # Local stand-in for the organization's OIDC identity provider (docs/adr/0011).
+  # Production uses the customer's own provider (Entra ID, Okta, ...); nothing
+  # in the applications is specific to Keycloak.
+  keycloak:
+    image: keycloak/keycloak:26.7.3
+    restart: unless-stopped
+    # Dev mode keeps its data inside the container. The realm file is the source
+    # of truth: it is imported when the container is created, so recreating the
+    # container (docker compose down/up) resets users, including MFA enrolment.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env (copy .env.example)}
+      # Fixes the issuer the applications validate against, whatever host name
+      # a request arrives on.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HEALTH_ENABLED: "true"
+      # Substituted into the realm file on import.
+      KEYCLOAK_RELAY_WEB_CLIENT_SECRET: ${KEYCLOAK_RELAY_WEB_CLIENT_SECRET:?Set KEYCLOAK_RELAY_WEB_CLIENT_SECRET in .env (copy .env.example)}
+      KEYCLOAK_DEMO_USER_PASSWORD: ${KEYCLOAK_DEMO_USER_PASSWORD:?Set KEYCLOAK_DEMO_USER_PASSWORD in .env (copy .env.example)}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./infrastructure/keycloak/import:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image has no curl; bash's /dev/tcp asks the management port instead.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
 volumes:
   postgres-data:
   redis-data:

@@ -14,22 +14,25 @@ run on its own; neither depends on the other to start.
 
 ## Data services
 
-PostgreSQL (with pgvector) and Redis run in Docker. The backend needs
-PostgreSQL; nothing uses Redis yet.
+PostgreSQL (with pgvector), Redis and Keycloak run in Docker. The backend needs
+PostgreSQL and Keycloak (for its signing keys). The frontend needs Redis (sign-in
+sessions) and Keycloak (sign-in).
 
 ```bash
 cp .env.example .env       # repository root, first time only
 docker compose up -d --wait
 ```
 
-Postgres listens on `127.0.0.1:5434` and Redis on `127.0.0.1:6380`. Details:
-[infrastructure/README.md](../infrastructure/README.md).
+Postgres listens on `127.0.0.1:5434`, Redis on `127.0.0.1:6380` and Keycloak on
+`127.0.0.1:8180`. Sign in as one of the fictional CRDG demo users listed in
+[infrastructure/README.md](../infrastructure/README.md#keycloak). Their password
+is `KEYCLOAK_DEMO_USER_PASSWORD` in the root `.env`.
 
 ## Frontend
 
 ```bash
 cd frontend
-cp .env.example .env.local
+cp .env.example .env.local      # OIDC_CLIENT_SECRET and REDIS_URL must match the root .env
 corepack pnpm install
 corepack pnpm dev          # http://localhost:3000
 ```
@@ -44,13 +47,15 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env            # DATABASE_URL must match the root .env
+cp .env.example .env            # DATABASE_URL must match the root .env; OIDC_* point at Keycloak
 alembic upgrade head            # apply database migrations
 uvicorn --factory app.main:create_app --reload   # http://localhost:8000
 ```
 
-The backend refuses to start without `DATABASE_URL`. With the database down it
-still starts, and `GET /api/v1/health/ready` answers 503.
+The backend refuses to start without `DATABASE_URL`, `OIDC_ISSUER` and
+`OIDC_AUDIENCE`. With the database down it still starts, and
+`GET /api/v1/health/ready` answers 503. With Keycloak down, authenticated
+routes answer 503 `identity_provider_unavailable`.
 
 Full command list: [backend/README.md](../backend/README.md).
 
@@ -65,7 +70,7 @@ provides shortcuts:
 | `pnpm dev:inline` | Both apps in the current terminal, output prefixed per app. One Ctrl+C stops both. |
 | `pnpm dev:frontend` | Next.js dev server on http://localhost:3000 |
 | `pnpm dev:backend` | FastAPI dev server on http://localhost:8000 (extra args go to uvicorn) |
-| `pnpm infra:up` | Start Postgres and Redis and wait until healthy |
+| `pnpm infra:up` | Start Postgres, Redis and Keycloak and wait until healthy |
 | `pnpm infra:down` | Stop them, keeping data |
 | `pnpm db:migrate` | Apply backend database migrations (`alembic upgrade head`) |
 
@@ -92,10 +97,12 @@ system-wide (for example in `/usr/local/bin`), that needs `sudo corepack
 enable`. Without it, prefix commands with `corepack`, e.g.
 `corepack pnpm dev`.
 
-The frontend reads the backend's
-address from `NEXT_PUBLIC_API_BASE_URL` (default `http://localhost:8000`), and
-the backend allows the frontend's origin through `CORS_ORIGINS` (default
-`["http://localhost:3000"]`).
+The browser talks only to the frontend (http://localhost:3000). The
+frontend's server forwards API calls to the backend at `API_BASE_URL` (default
+`http://localhost:8000`) with the signed-in person's access token
+([ADR 0011](adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)). The
+backend still allows the frontend's origin through `CORS_ORIGINS`, for tools
+such as Swagger UI.
 
 ## Checks before committing
 
@@ -115,7 +122,9 @@ docker compose exec postgres psql -U copilot -d copilot -c "CREATE DATABASE copi
 TEST_DATABASE_URL=postgresql+psycopg://copilot:<password>@localhost:5434/copilot_test pytest
 ```
 
-CI runs them against a PostgreSQL service container.
+CI runs them against a PostgreSQL service container. No test needs Keycloak:
+backend tests sign tokens with a throwaway key, and frontend tests mock the
+identity provider and Redis.
 
 ## Continuous integration
 
@@ -131,4 +140,13 @@ GitHub Actions run on pushes to `main` and on pull requests:
 Each application has its own `.env.example`. Copy it to `.env.local`
 (frontend) or `.env` (backend). The root `.env.example` is read by
 `docker-compose.yml` only. Real env files are gitignored. Anything
-prefixed `NEXT_PUBLIC_` is shipped to the browser and must never hold a secret.
+prefixed `NEXT_PUBLIC_` is shipped to the browser and must never hold a secret;
+the frontend has none today.
+
+Three values must match across files:
+
+| Value | Root `.env` | Application file |
+|---|---|---|
+| Keycloak client secret | `KEYCLOAK_RELAY_WEB_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` in the frontend's env file |
+| Redis password | `REDIS_PASSWORD` | Inside `REDIS_URL` in the frontend's env file |
+| Postgres credentials | `POSTGRES_*` | `DATABASE_URL` in `backend/.env` |

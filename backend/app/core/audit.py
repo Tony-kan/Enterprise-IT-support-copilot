@@ -1,0 +1,65 @@
+"""Audit log (PROJECT_OVERVIEW.md §10): who did what, and when.
+
+Records are append-only; a database trigger rejects UPDATE and DELETE on the
+table (see the migration that creates it). Write an event in the same
+transaction as the change it describes, so neither exists without the other.
+`details` holds identifiers and names, never secrets, tokens or message text.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import DateTime, ForeignKey, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+
+class AuditAction:
+    """Stable action names. Analytics and audit screens filter on them."""
+
+    USER_PROVISIONED = "identity.user.provisioned"
+    USER_UPDATED = "identity.user.updated"
+    DEPARTMENT_CREATED = "identity.department.created"
+    ACCESS_DENIED = "identity.access.denied"
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    # Null when the system acted on its own behalf.
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    action: Mapped[str] = mapped_column(Text, index=True)
+    target_type: Mapped[str | None] = mapped_column(Text)
+    target_id: Mapped[str | None] = mapped_column(Text)
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+
+
+def record_audit_event(
+    session: AsyncSession,
+    *,
+    action: str,
+    actor_user_id: uuid.UUID | None,
+    occurred_at: datetime,
+    target_type: str | None = None,
+    target_id: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Add an event to the session. It is written when the caller commits."""
+    session.add(
+        AuditEvent(
+            occurred_at=occurred_at,
+            actor_user_id=actor_user_id,
+            action=action,
+            target_type=target_type,
+            target_id=target_id,
+            details=details or {},
+        )
+    )

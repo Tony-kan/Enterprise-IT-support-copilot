@@ -120,9 +120,9 @@ emoji. Product mark: `<ProductMark />`.
 Sidebar (`frontend/src/components/app-shell`): product mark, "Relay" / "IT
 Support Copilot", organization chip, the two groups (items 44px, active item
 white, semibold, `aria-current="page"`; an unbuilt area's page says "Planned"), and the
-signed-in person at the bottom. Until identity exists, employee routes show
-**Chikondi Banda**, Store manager · Old Town (04), and IT routes show
-**Kondwani Phiri**, Store Systems · L2 technician. The header carries the
+signed-in person at the bottom, with a sign-out button. Since roadmap step 1
+the person is the real signed-in user (name, most specific role, department),
+and each group lists only the areas their roles allow. The header carries the
 prototype notice.
 
 ## 4. Shared components

@@ -27,8 +27,8 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="gap-2 px-1">
         {/* With cacheComponents, usePathname can suspend on dynamic routes. The
-            fallback is the same menu without a highlighted item. */}
-        <Suspense fallback={<SidebarNavMenu pathname={null} />}>
+            fallback shows no areas until the route and the person are known. */}
+        <Suspense fallback={<SidebarNavMenu pathname={null} roles={[]} />}>
           <ActiveSidebarNav />
         </Suspense>
       </SidebarContent>

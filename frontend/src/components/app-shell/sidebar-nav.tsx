@@ -11,18 +11,25 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { APP_AREAS, NAV_GROUPS, isAreaActive } from "@/lib/navigation";
+import { useCurrentUser } from "@/features/identity/use-current-user";
+import { NAV_GROUPS, areasFor, isAreaActive } from "@/lib/navigation";
+import type { Role } from "@/lib/roles";
 
-/** The navigation menu, grouped by audience. `pathname` is null while the route is unknown. */
-export function SidebarNavMenu({ pathname }: { pathname: string | null }) {
-  return NAV_GROUPS.map((group) => (
+/**
+ * The navigation menu, grouped by audience, showing only the areas `roles`
+ * allow. `pathname` is null while the route is unknown. A group with no
+ * visible area is left out.
+ */
+export function SidebarNavMenu({ pathname, roles }: { pathname: string | null; roles: readonly Role[] }) {
+  const visible = areasFor(roles);
+  return NAV_GROUPS.filter((group) => visible.some((area) => area.audience === group.audience)).map((group) => (
     <SidebarGroup key={group.audience}>
       <SidebarGroupLabel className="text-[13px] font-normal text-muted-foreground">
         {group.label}
       </SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu className="gap-1">
-          {APP_AREAS.filter((area) => area.audience === group.audience).map((area) => {
+          {visible.filter((area) => area.audience === group.audience).map((area) => {
             const active = isAreaActive(pathname, area.href);
             return (
               <SidebarMenuItem key={area.href}>
@@ -44,7 +51,13 @@ export function SidebarNavMenu({ pathname }: { pathname: string | null }) {
   ));
 }
 
-/** The menu with the current page highlighted. */
+/**
+ * The menu for the signed-in person, with the current page highlighted. Until
+ * their roles are known, and if they cannot be loaded, it shows no areas: the
+ * page content explains why (AreaGate).
+ */
 export function ActiveSidebarNav() {
-  return <SidebarNavMenu pathname={usePathname()} />;
+  const pathname = usePathname();
+  const user = useCurrentUser();
+  return <SidebarNavMenu pathname={pathname} roles={user.data?.roles ?? []} />;
 }

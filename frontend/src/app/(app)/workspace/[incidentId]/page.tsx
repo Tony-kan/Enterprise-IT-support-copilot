@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { AreaGate } from "@/components/app-shell/area-gate";
 import { LoadingBlock } from "@/components/common/query-state";
 import { WorkspacePage } from "@/features/workspace/workspace-page";
 import { incidentIds } from "@/services/incidents";
@@ -25,10 +27,26 @@ export async function generateMetadata({ params }: PageProps<"/workspace/[incide
  */
 export default function Page({ params }: PageProps<"/workspace/[incidentId]">) {
   return (
-    <Suspense fallback={<LoadingBlock label="Loading the incident" />}>
-      <Workspace params={params} />
-    </Suspense>
+    <>
+      {/* The content below is behind the role gate, which decides in the
+          browser, so the prerender holds no per-request part of its own. The
+          marker says the route is dynamic on purpose, which lets the title
+          read the incident id (Next.js: blocking-prerender-metadata-runtime). */}
+      <Suspense fallback={null}>
+        <DynamicMarker />
+      </Suspense>
+      <AreaGate areaHref="/workspace">
+        <Suspense fallback={<LoadingBlock label="Loading the incident" />}>
+          <Workspace params={params} />
+        </Suspense>
+      </AreaGate>
+    </>
   );
+}
+
+async function DynamicMarker() {
+  await connection();
+  return null;
 }
 
 async function Workspace({ params }: { params: Params }) {

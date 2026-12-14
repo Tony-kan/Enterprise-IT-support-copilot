@@ -16,18 +16,24 @@ entirely fictional. The product itself is industry-agnostic.
 
 ## Status
 
-**Early setup. No product features are implemented yet.** Everything described
-in the specification is planned, not built.
+**Early build. Sign-in and identity are implemented** (roadmap step 1: OIDC
+sign-in, users, departments, roles and an audit log;
+[ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
+Every other capability in the specification is planned, not built.
 
 - Frontend: the Relay design system and app shell, and a clickable prototype
   of the screens being built step by step on sample data
   ([docs/design/frontend-prototype.md](docs/design/frontend-prototype.md));
   areas not yet built are marked planned. A typed API client and a backend
-  readiness card.
-- Backend: one package per functional area with routers mounted but no
-  routes yet; PostgreSQL access through SQLAlchemy and Alembic; a standard
-  error format; liveness and readiness checks.
-- Infrastructure: Docker Compose for PostgreSQL with pgvector and Redis.
+  readiness card. Real sign-in through the organization's identity provider
+  (Keycloak locally), with navigation and pages shown by role.
+- Backend: OIDC access-token validation, people, departments and roles kept
+  in step with the identity provider, role checks and an append-only audit
+  log, and `GET /api/v1/identity/me`. The other functional areas have
+  routers mounted but no routes yet. PostgreSQL access through SQLAlchemy and
+  Alembic; a standard error format; liveness and readiness checks.
+- Infrastructure: Docker Compose for PostgreSQL with pgvector, Redis and
+  Keycloak (local identity provider with fictional CRDG demo users).
 
 ## Repository layout
 

@@ -8,7 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ApiError, api, getReadiness } from "@/lib/api";
 
 function failureText(error: Error) {
-  if (error instanceof ApiError && error.kind === "network") {
+  // "network": this app's own server is down; "backend_unreachable": it is up
+  // but cannot reach the API behind it.
+  if (error instanceof ApiError && (error.kind === "network" || error.code === "backend_unreachable")) {
     return "The backend could not be reached. Is it running?";
   }
   return error.message;

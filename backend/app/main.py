@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx2
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,11 +9,13 @@ from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.db.session import create_engine, create_session_factory
+from app.modules.identity.tokens import RemoteSigningKeys, TokenVerifier
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
+    await app.state.http_client.aclose()
     await app.state.engine.dispose()
 
 
@@ -34,6 +37,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = create_engine(settings)
     app.state.session_factory = create_session_factory(app.state.engine)
+
+    # Outbound HTTP to the identity provider. Redirects are not followed, so a
+    # misconfigured URL fails loudly instead of fetching keys from elsewhere.
+    app.state.http_client = httpx2.AsyncClient(
+        timeout=settings.oidc_http_timeout_seconds, follow_redirects=False
+    )
+    app.state.token_verifier = TokenVerifier(
+        settings,
+        RemoteSigningKeys(
+            issuer=settings.oidc_issuer,
+            jwks_url=settings.oidc_jwks_url,
+            http=app.state.http_client,
+        ),
+    )
 
     app.add_middleware(
         CORSMiddleware,

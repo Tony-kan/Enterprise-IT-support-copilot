@@ -8,7 +8,9 @@ import {
   Wrench,
 } from "lucide-react";
 
-/** Who an area is for. Picks the sidebar group and the signed-in person shown. */
+import { holdsAnyRole, type Role } from "@/lib/roles";
+
+/** Who an area is for. Picks its sidebar group. */
 export type Audience = "employees" | "it";
 
 /**
@@ -28,6 +30,11 @@ export type AppArea = {
   planned: string[];
   /** Where PROJECT_OVERVIEW.md specifies it. */
   specification: string;
+  /**
+   * Roles that may use the area; holding any one is enough. Presentation
+   * only: the backend enforces access on every API call.
+   */
+  roles: Role[];
 };
 
 export const NAV_GROUPS: { audience: Audience; label: string }[] = [
@@ -54,6 +61,7 @@ export const APP_AREAS: AppArea[] = [
       "Create a ticket or ask for a technician without leaving the conversation.",
     ],
     specification: "§5.1, §7.4–§7.6, §18",
+    roles: ["employee"],
   },
   {
     href: "/tickets",
@@ -68,6 +76,7 @@ export const APP_AREAS: AppArea[] = [
       "The troubleshooting already done, so it is not repeated.",
     ],
     specification: "§5.1, §7.7",
+    roles: ["employee"],
   },
   {
     href: "/workspace",
@@ -83,6 +92,7 @@ export const APP_AREAS: AppArea[] = [
       "Documenting resolutions so they feed back into knowledge.",
     ],
     specification: "§5.2, §7.7, §7.8",
+    roles: ["it_technician"],
   },
   {
     href: "/knowledge",
@@ -98,6 +108,7 @@ export const APP_AREAS: AppArea[] = [
       "Knowledge gaps: questions the copilot could not answer.",
     ],
     specification: "§4.2, §7.2, §7.3, §18.7",
+    roles: ["it_administrator"],
   },
   {
     href: "/analytics",
@@ -113,6 +124,7 @@ export const APP_AREAS: AppArea[] = [
       "Where the copilot struggles, linked to the knowledge that is missing.",
     ],
     specification: "§7.9, §15, §18.7",
+    roles: ["it_administrator"],
   },
   {
     href: "/admin",
@@ -128,6 +140,7 @@ export const APP_AREAS: AppArea[] = [
       "Audit records.",
     ],
     specification: "§5.3, §5.4, §7.9",
+    roles: ["it_administrator", "org_administrator"],
   },
 ];
 
@@ -142,7 +155,16 @@ export function isAreaActive(pathname: string | null, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** The audience of the area that owns `pathname`, or null outside every area. */
-export function audienceForPath(pathname: string | null): Audience | null {
-  return APP_AREAS.find((area) => isAreaActive(pathname, area.href))?.audience ?? null;
+/** The area that owns `pathname`, or null outside every area. */
+export function areaForPath(pathname: string | null): AppArea | null {
+  return APP_AREAS.find((area) => isAreaActive(pathname, area.href)) ?? null;
+}
+
+export function canUseArea(area: AppArea, roles: readonly Role[]): boolean {
+  return holdsAnyRole(roles, area.roles);
+}
+
+/** The areas a person with `roles` may use, in sidebar order. */
+export function areasFor(roles: readonly Role[]): AppArea[] {
+  return APP_AREAS.filter((area) => canUseArea(area, roles));
 }

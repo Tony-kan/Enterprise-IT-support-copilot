@@ -47,9 +47,32 @@ class AppError(Exception):
     status_code: int = HTTPStatus.BAD_REQUEST
     code: str = "bad_request"
 
-    def __init__(self, detail: str | None = None) -> None:
+    def __init__(
+        self, detail: str | None = None, *, headers: Mapping[str, str] | None = None
+    ) -> None:
         super().__init__(detail)
         self.detail = detail
+        self.headers = headers
+
+
+class UnauthenticatedError(AppError):
+    """No valid access token. RFC 6750 asks for a `WWW-Authenticate` challenge."""
+
+    status_code = HTTPStatus.UNAUTHORIZED
+    code = "unauthenticated"
+
+    def __init__(self, *, invalid_token: bool = False) -> None:
+        # `invalid_token` tells the client to sign in again rather than retry.
+        challenge = 'Bearer error="invalid_token"' if invalid_token else "Bearer"
+        super().__init__("Sign in to continue.", headers={"WWW-Authenticate": challenge})
+
+
+class ForbiddenError(AppError):
+    status_code = HTTPStatus.FORBIDDEN
+    code = "forbidden"
+
+    def __init__(self, detail: str = "You do not have access to this.") -> None:
+        super().__init__(detail)
 
 
 class NotFoundError(AppError):
@@ -107,7 +130,9 @@ def _field_errors(raw: list[Any]) -> list[FieldError]:
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def handle_app_error(_: Request, exc: AppError) -> JSONResponse:
-        return problem_response(exc.status_code, code=exc.code, detail=exc.detail)
+        return problem_response(
+            exc.status_code, code=exc.code, detail=exc.detail, headers=exc.headers
+        )
 
     @app.exception_handler(StarletteHTTPException)
     async def handle_http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:

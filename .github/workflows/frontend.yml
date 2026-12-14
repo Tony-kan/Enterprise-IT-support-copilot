@@ -47,7 +47,6 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Needs no environment: server configuration is read when first used
+      # (src/lib/auth/server-config.ts), and nothing is NEXT_PUBLIC_.
       - run: pnpm build
-        env:
-          # Build-time placeholder; real values are set per deployment.
-          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000

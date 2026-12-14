@@ -4,16 +4,17 @@ Configuration for the local development data services. They are defined in
 the root [docker-compose.yml](../docker-compose.yml); files in this folder are
 mounted into those containers.
 
-**Status:** services run, but no application code connects to them yet. The
-backend gains its database and Redis settings with the first feature that uses
-them.
+**Status:** the backend uses PostgreSQL. The frontend's server keeps sign-in
+sessions in Redis, and both applications use Keycloak as the local identity
+provider ([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
 
 ## Services
 
 | Service | Image | Host address | Purpose (planned) |
 |---|---|---|---|
-| `postgres` | `pgvector/pgvector:1.0.0-pg18` | `127.0.0.1:5434` | Application data, document chunks and embeddings |
-| `redis` | `redis:8.8-alpine` | `127.0.0.1:6380` | Celery broker and caching |
+| `postgres` | `pgvector/pgvector:1.0.0-pg18` | `127.0.0.1:5434` | Application data; later document chunks and embeddings |
+| `redis` | `redis:8.8-alpine` | `127.0.0.1:6380` | Frontend sign-in sessions; later the Celery broker and caching |
+| `keycloak` | `keycloak/keycloak:26.7.3` | `127.0.0.1:8180` | Local stand-in for the organization's OIDC identity provider |
 
 Ports are bound to `127.0.0.1` only and can be changed in `.env`.
 
@@ -29,15 +30,56 @@ From the repository root:
 ```bash
 cp .env.example .env          # first time only
 docker compose up -d          # start in the background
-docker compose ps             # both services should be "healthy"
+docker compose ps             # every service should be "healthy" (Keycloak takes ~30 s)
 docker compose down           # stop, keeping data
 docker compose down -v        # stop and delete all data
 ```
+
+## Keycloak
+
+Keycloak stands in for the identity provider a real organization already
+runs (Entra ID, Okta, ...). Nothing in the applications is specific to it.
+The `relay` realm is imported from `keycloak/import/relay-realm.json` when
+the container is created. It defines:
+
+- **Roles:** `employee`, `it_technician`, `it_administrator` and
+  `org_administrator` (PROJECT_OVERVIEW.md §5).
+- **A `department` user attribute.**
+- **The `relay-web` client**, used by the frontend's server. It is
+  confidential, uses authorization code with PKCE (S256), and has password
+  grants off. Its tokens carry the `relay-api` audience and flat `roles` and
+  `department` claims.
+
+Secrets are placeholders filled from the root `.env` at import:
+`KEYCLOAK_RELAY_WEB_CLIENT_SECRET` (must equal `OIDC_CLIENT_SECRET` in
+`frontend/.env`) and `KEYCLOAK_DEMO_USER_PASSWORD`.
+
+The demo users are fictional CRDG employees, and all share that password:
+
+| Username | Department | Roles | Shows |
+|---|---|---|---|
+| `chikondi.banda` | Retail Operations | employee | Employee areas only |
+| `tamanda.chirwa` | Finance and Accounting | employee | A second department |
+| `kondwani.phiri` | Information Technology | employee, it_technician | The incident workspace |
+| `thoko.mwale` | Information Technology | employee, it_technician, it_administrator | Must set up MFA (TOTP) at first sign-in |
+| `mphatso.kachingwe` | Executive and General Administration | employee, org_administrator | Administration |
+| `grace.nyirenda` | Procurement | none | Signed in, but no access to any area |
+
+The admin console is at http://localhost:8180/admin, using
+`KEYCLOAK_ADMIN_USERNAME` and `KEYCLOAK_ADMIN_PASSWORD`.
+
+Dev mode keeps Keycloak's data inside the container. Changes made in the
+console, MFA enrolment included, last until the container is recreated
+(`docker compose down`, or a change to its configuration). The realm file is
+then imported again. To change the realm for everyone, edit the file.
 
 ## Layout
 
 ```text
 infrastructure/
+├── keycloak/
+│   └── import/
+│       └── relay-realm.json    # realm, roles, client and demo users
 └── postgres/
     └── init/           # SQL run once when the data volume is first created
         └── 01-extensions.sql   # enables pgvector
