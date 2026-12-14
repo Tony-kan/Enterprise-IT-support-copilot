@@ -42,13 +42,13 @@ needs none of them. Start Keycloak, Redis and the backend first
 The Next.js server is a backend-for-frontend
 ([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)):
 
-- **Signing in.** `/sign-in` is Relay's own page: a brand panel and one
+- **Signing in.** `/sign-in` is ITSC's own page: a brand panel and one
   "Continue with your work account" button, which leads to `/auth/login`.
   That starts the OIDC authorization-code flow with PKCE, and
   `/auth/callback` finishes it. A failed attempt comes back to
   `/sign-in?error=…` with an explanation. Tokens are stored in Redis; the
   browser gets only a random session id in an httpOnly cookie.
-  `POST /auth/logout` ends both the Relay session and the provider's.
+  `POST /auth/logout` ends both the ITSC session and the provider's.
 - **Calling the API.** The browser calls `/api/v1/*` on this app. The route
   handler refreshes the access token when needed, attaches it and forwards
   the call to FastAPI. Call it through `api` from `@/lib/api`, never with a
@@ -81,7 +81,7 @@ src/
 │   ├── globals.css        # Design tokens (palette, shadcn mapping, focus ring)
 │   ├── layout.tsx         # Root layout: fonts, metadata, providers
 │   ├── providers.tsx      # TanStack Query (401 -> sign in), Motion and tooltip providers
-│   ├── sign-in/           # Relay's sign-in page
+│   ├── sign-in/           # ITSC's sign-in page
 │   ├── auth/              # login, callback, logout route handlers; signed-out page
 │   ├── api/v1/[...path]/  # Forwards browser API calls to FastAPI with the access token
 │   └── (app)/             # Signed-in shell: sidebar and header

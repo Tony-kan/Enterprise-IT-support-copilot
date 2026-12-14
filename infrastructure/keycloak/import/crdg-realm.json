@@ -22,7 +22,7 @@
     "realm": [
       {
         "name": "employee",
-        "description": "Uses Relay for IT help: chat, troubleshooting and their own tickets (PROJECT_OVERVIEW.md §5.1)."
+        "description": "Uses IT Support Copilot for IT help: chat, troubleshooting and their own tickets (PROJECT_OVERVIEW.md §5.1)."
       },
       {
         "name": "it_technician",
@@ -53,14 +53,14 @@
   },
   "clients": [
     {
-      "clientId": "relay-web",
-      "name": "Relay web app",
+      "clientId": "itsc-web",
+      "name": "IT Support Copilot web app",
       "description": "The Next.js server signs users in with this client and holds their tokens (backend-for-frontend).",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "${KEYCLOAK_RELAY_WEB_CLIENT_SECRET}",
+      "secret": "${KEYCLOAK_ITSC_WEB_CLIENT_SECRET}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
@@ -76,12 +76,12 @@
       "optionalClientScopes": ["offline_access"],
       "protocolMappers": [
         {
-          "name": "relay-api audience",
+          "name": "itsc-api audience",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",
           "consentRequired": false,
           "config": {
-            "included.custom.audience": "relay-api",
+            "included.custom.audience": "itsc-api",
             "access.token.claim": "true",
             "id.token.claim": "false",
             "introspection.token.claim": "true"

@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class Role(StrEnum):
     """Product roles (PROJECT_OVERVIEW.md §5). The identity provider assigns them.
 
-    They are additive: a technician who also uses Relay for their own IT
+    They are additive: a technician who also uses Copilot for their own IT
     problems holds both `employee` and `it_technician`.
     """
 

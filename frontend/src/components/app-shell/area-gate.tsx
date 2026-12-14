@@ -37,7 +37,7 @@ export function AreaGate({ children, areaHref }: { children: ReactNode; areaHref
     }
     return (
       <LoadError onRetry={() => void user.refetch()} retrying={user.isFetching}>
-        We couldn’t load your profile, so Relay can’t tell which areas you can use. {user.error.message}
+        We couldn’t load your profile, so IT Support Copilot can’t tell which areas you can use. {user.error.message}
       </LoadError>
     );
   }
@@ -45,9 +45,9 @@ export function AreaGate({ children, areaHref }: { children: ReactNode; areaHref
   const allowed = areasFor(user.data.roles);
   if (allowed.length === 0) {
     return (
-      <NoAccess title="Your account doesn’t have access to Relay yet">
-        You’re signed in as {user.data.displayName}, but your organization hasn’t given you a Relay
-        role. Ask your IT service desk to add one.
+      <NoAccess title="Your account doesn’t have access to IT Support Copilot yet">
+        You’re signed in as {user.data.displayName}, but your organization hasn’t given you an IT
+        Support Copilot role. Ask your IT service desk to add one.
       </NoAccess>
     );
   }

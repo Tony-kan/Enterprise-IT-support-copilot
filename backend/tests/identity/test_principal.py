@@ -32,7 +32,7 @@ def test_maps_the_standard_claims() -> None:
 
 
 def test_ignores_roles_the_product_does_not_define() -> None:
-    result = principal({"roles": ["offline_access", "default-roles-relay", "employee"]})
+    result = principal({"roles": ["offline_access", "default-roles-crdg", "employee"]})
 
     assert result.roles == {Role.EMPLOYEE}
 

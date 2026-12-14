@@ -144,7 +144,7 @@ describe("WorkspacePage", () => {
   it("takes feedback on the investigation in one line", async () => {
     renderWorkspace();
     await screen.findByRole("heading", { level: 1 });
-    const group = screen.getByRole("group", { name: "Was Relay right?" });
+    const group = screen.getByRole("group", { name: "Was Copilot right?" });
     fireEvent.click(within(group).getByRole("button", { name: "No" }));
     expect(within(group).getByRole("status").textContent).toBe("Thanks, noted for evaluation.");
     fireEvent.click(within(group).getByRole("button", { name: "Yes" }));

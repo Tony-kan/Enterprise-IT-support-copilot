@@ -12,7 +12,7 @@ import type { Accepted } from "./handover";
 export type Feedback = "yes" | "no" | null;
 
 /**
- * Relay's investigation. The likely cause is the focal card; the affected
+ * Copilot's investigation. The likely cause is the focal card; the affected
  * outlets and the evidence open beneath it on request. The technician accepts
  * the steps they want; nothing runs without them.
  */
@@ -124,7 +124,7 @@ export function Investigation({
 
       <div role="group" aria-labelledby="feedback-label" className="flex flex-wrap items-center gap-2 text-[15px]">
         <span id="feedback-label" className="text-ink-3">
-          Was Relay right?
+          Was Copilot right?
         </span>
         {(
           [

@@ -37,7 +37,7 @@ export function MobileChat() {
         </Link>
         <ProductMark className="size-8 rounded-[9px]" />
         <div className="min-w-0 flex-1">
-          <p className="text-base leading-tight font-bold text-ink">Relay</p>
+          <p className="text-base leading-tight font-bold text-ink">Copilot</p>
           <p className="truncate text-[13px] text-muted-foreground">{EMPLOYEE_SITE}</p>
         </div>
         <Pill className="mr-2">Prototype</Pill>
@@ -49,7 +49,7 @@ export function MobileChat() {
       ) : scenarios.isError ? (
         <div className="p-4">
           <LoadError onRetry={() => void scenarios.refetch()} retrying={scenarios.isFetching}>
-            Relay could not load this conversation.
+            Copilot could not load this conversation.
           </LoadError>
         </div>
       ) : (

@@ -9,7 +9,7 @@ import type { Ticket } from "@/types";
 
 /**
  * One ticket, read as plain sentences: who has it, how far it has got and the
- * updates. What Relay told IT is folded away; the reply box opens on request.
+ * updates. What Copilot told IT is folded away; the reply box opens on request.
  * Key it by ticket id so the reply box closes when another ticket is chosen.
  */
 export function TicketDetail({ ticket, headingRef }: { ticket: Ticket; headingRef?: Ref<HTMLHeadingElement> }) {
@@ -51,7 +51,7 @@ export function TicketDetail({ ticket, headingRef }: { ticket: Ticket; headingRe
 
       <details className="group rounded-xl">
         <summary className="min-h-9 w-fit cursor-pointer text-[15px] text-ink-3 underline underline-offset-[3px] hover:text-ink">
-          What Relay told IT
+          What Copilot told IT
         </summary>
         <div className="mt-2 flex flex-col gap-1.5 border-l-2 border-line pl-4">
           <p className="text-[15px] text-ink-2">{ticket.summary}</p>

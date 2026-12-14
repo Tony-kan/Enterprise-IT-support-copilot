@@ -36,7 +36,7 @@ export function PersonCard({ person }: { person: Person }) {
 
 /** "IT technician · Information Technology", or whichever parts are known. */
 export function personSubtitle(roles: Parameters<typeof primaryRoleLabel>[0], department: string | null) {
-  return [primaryRoleLabel(roles) ?? "No Relay role", department].filter(Boolean).join(" · ");
+  return [primaryRoleLabel(roles) ?? "No ITSC role", department].filter(Boolean).join(" · ");
 }
 
 /** A form, so signing out is a POST the browser follows to the identity provider. */

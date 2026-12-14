@@ -17,17 +17,17 @@ type Connection = ReturnType<typeof connect>;
 
 // One connection per server process. Kept on globalThis so development hot
 // reloads reuse it instead of opening a new one on every edit.
-const holder = globalThis as typeof globalThis & { __relayRedis?: Connection };
+const holder = globalThis as typeof globalThis & { __itscRedis?: Connection };
 
 function client(): Connection {
-  const existing = holder.__relayRedis;
+  const existing = holder.__itscRedis;
   if (existing) return existing;
   const connecting = connect().catch((error: unknown) => {
     // Let the next request try to connect again.
-    holder.__relayRedis = undefined;
+    holder.__itscRedis = undefined;
     throw error;
   });
-  holder.__relayRedis = connecting;
+  holder.__itscRedis = connecting;
   return connecting;
 }
 

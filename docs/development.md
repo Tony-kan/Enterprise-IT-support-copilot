@@ -147,6 +147,6 @@ Three values must match across files:
 
 | Value | Root `.env` | Application file |
 |---|---|---|
-| Keycloak client secret | `KEYCLOAK_RELAY_WEB_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` in the frontend's env file |
+| Keycloak client secret | `KEYCLOAK_ITSC_WEB_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` in the frontend's env file |
 | Redis password | `REDIS_PASSWORD` | Inside `REDIS_URL` in the frontend's env file |
 | Postgres credentials | `POSTGRES_*` | `DATABASE_URL` in `backend/.env` |

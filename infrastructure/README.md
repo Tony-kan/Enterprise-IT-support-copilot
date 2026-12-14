@@ -41,20 +41,20 @@ Keycloak stands in for the identity provider a real organization already
 runs (Entra ID, Okta, ...). Nothing in the applications is specific to it.
 The `crdg` realm is imported from `keycloak/import/crdg-realm.json` when
 the container is created. A realm is an organization's directory of people,
-not an app: `crdg` stands for the fictional CRDG's directory, and Relay is
+not an app: `crdg` stands for the fictional CRDG's directory, and IT Support Copilot is
 one client registered in it, as it would be in the customer's own provider.
 It defines:
 
 - **Roles:** `employee`, `it_technician`, `it_administrator` and
   `org_administrator` (PROJECT_OVERVIEW.md §5).
 - **A `department` user attribute.**
-- **The `relay-web` client**, used by the frontend's server. It is
+- **The `itsc-web` client**, used by the frontend's server. It is
   confidential, uses authorization code with PKCE (S256), and has password
-  grants off. Its tokens carry the `relay-api` audience and flat `roles` and
+  grants off. Its tokens carry the `itsc-api` audience and flat `roles` and
   `department` claims.
 
 Secrets are placeholders filled from the root `.env` at import:
-`KEYCLOAK_RELAY_WEB_CLIENT_SECRET` (must equal `OIDC_CLIENT_SECRET` in
+`KEYCLOAK_ITSC_WEB_CLIENT_SECRET` (must equal `OIDC_CLIENT_SECRET` in
 `frontend/.env`) and `KEYCLOAK_DEMO_USER_PASSWORD`.
 
 The demo users are fictional CRDG employees, and all share that password:

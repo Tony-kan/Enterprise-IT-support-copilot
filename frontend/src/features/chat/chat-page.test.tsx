@@ -32,7 +32,7 @@ function clickOption(name: string) {
 }
 
 function detailsToggle() {
-  return screen.getByRole("button", { name: /How Relay worked this out|Hide details/ });
+  return screen.getByRole("button", { name: /How Copilot worked this out|Hide details/ });
 }
 
 describe("ChatPage", () => {
@@ -52,7 +52,7 @@ describe("ChatPage", () => {
     expect(within(stepCard()).queryByText(/KB-0520/)).toBeNull();
   });
 
-  it("shows how Relay worked it out only on request, without confidence", async () => {
+  it("shows how Copilot worked it out only on request, without confidence", async () => {
     renderChat();
     await screen.findByRole("heading", { name: "Check the reader cable" });
     expect(detailsToggle().getAttribute("aria-expanded")).toBe("false");
@@ -118,7 +118,7 @@ describe("ChatPage", () => {
   it("shows a failed read as an error with a retry, not as an empty chat", async () => {
     getScenarios.mockRejectedValue(new Error("boom"));
     renderChat();
-    expect((await screen.findByRole("alert")).textContent).toContain("Relay could not load this conversation.");
+    expect((await screen.findByRole("alert")).textContent).toContain("Copilot could not load this conversation.");
     expect(screen.queryByText("There is no conversation to show.")).toBeNull();
 
     getScenarios.mockResolvedValue(SCENARIOS);

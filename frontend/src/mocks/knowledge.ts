@@ -67,7 +67,7 @@ export const KNOWLEDGE_SOURCES: KnowledgeSource[] = [
     issues: [
       {
         doc: "POS-Till-Rebuild-v3.pdf",
-        why: "Scanned pages with no text layer. Relay can’t read it yet.",
+        why: "Scanned pages with no text layer. Copilot can’t read it yet.",
         fix: "Retry with OCR",
       },
       {

@@ -36,7 +36,7 @@ describe("AnalyticsPage", () => {
   it("leads with the finding for the last 7 days and four figures without cards", async () => {
     renderAnalytics();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Relay solves 58% of problems without a technician" }),
+      await screen.findByRole("heading", { level: 1, name: "Copilot solves 58% of problems without a technician" }),
     ).toBeTruthy();
     expect(screen.getByText("Last 7 days · 386 conversations")).toBeTruthy();
     expect(kpiValues()).toEqual(["386", "58%", "6.5 min", "4.4 / 5"]);
@@ -50,7 +50,7 @@ describe("AnalyticsPage", () => {
     renderAnalytics();
     fireEvent.click(await screen.findByRole("button", { name: label }));
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      `Relay solves ${self} of problems without a technician`,
+      `Copilot solves ${self} of problems without a technician`,
     );
     expect(kpiValues()).toEqual(values);
     expect(screen.getByRole("button", { name: label }).getAttribute("aria-pressed")).toBe("true");

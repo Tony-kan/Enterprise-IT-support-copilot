@@ -15,7 +15,7 @@ department, enforces roles, and audits changes and refusals. The frontend
 shows each person only the areas their roles allow. Every other capability in
 the overview is *planned*, not built.
 
-- `frontend/`: Next.js 16, pnpm. Relay design system (tokens, fonts, shell)
+- `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
   from [docs/design/frontend-prototype.md](docs/design/frontend-prototype.md).
   Prototype screens run on sample data (`src/mocks`) through `src/services`;

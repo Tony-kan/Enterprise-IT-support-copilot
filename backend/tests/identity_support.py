@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.modules.identity.tokens import InvalidTokenError, TokenVerifier
 
 TEST_ISSUER = "https://idp.test/realms/crdg"
-TEST_AUDIENCE = "relay-api"
+TEST_AUDIENCE = "itsc-api"
 
 
 class TokenIssuer:

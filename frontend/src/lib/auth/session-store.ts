@@ -46,7 +46,7 @@ export const LOGIN_STATE_TTL_SECONDS = 600;
 export const MAX_SESSION_SECONDS = 12 * 60 * 60;
 
 function storeKey(kind: "session" | "login", id: string): string {
-  return `relay:${kind}:${createHash("sha256").update(id).digest("base64url")}`;
+  return `itsc:${kind}:${createHash("sha256").update(id).digest("base64url")}`;
 }
 
 function newId(): string {

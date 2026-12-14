@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Source_Code_Pro, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
+import { PRODUCT } from "@/lib/product";
+
 import { Providers } from "./providers";
 
 const sourceSans = Source_Sans_3({
@@ -15,8 +17,8 @@ const sourceCode = Source_Code_Pro({
 
 export const metadata: Metadata = {
   title: {
-    default: "Relay · IT Support Copilot",
-    template: "%s · Relay",
+    default: PRODUCT.name,
+    template: `%s · ${PRODUCT.shortName}`,
   },
   description: "AI-assisted internal IT support and troubleshooting",
 };

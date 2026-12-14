@@ -21,7 +21,7 @@ export function Composer({ id = "composer", className }: { id?: string; classNam
       onSubmit={(event) => event.preventDefault()}
     >
       <label htmlFor={id} className="sr-only">
-        Message Relay
+        Message Copilot
       </label>
       <input
         id={id}

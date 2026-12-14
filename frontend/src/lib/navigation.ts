@@ -49,7 +49,7 @@ export const DEFAULT_HREF = "/chat";
 export const APP_AREAS: AppArea[] = [
   {
     href: "/chat",
-    title: "Chat with Relay",
+    title: "Chat with Copilot",
     icon: MessageSquare,
     audience: "employees",
     status: "prototype",
@@ -100,7 +100,7 @@ export const APP_AREAS: AppArea[] = [
     icon: BookOpen,
     audience: "it",
     status: "prototype",
-    summary: "What Relay may answer from. Every answer cites one of these.",
+    summary: "What Copilot may answer from. Every answer cites one of these.",
     planned: [
       "Upload PDF, DOCX and other approved formats.",
       "Categories, departments, owners, review dates and permissions.",
@@ -116,7 +116,7 @@ export const APP_AREAS: AppArea[] = [
     icon: BarChart3,
     audience: "it",
     status: "prototype",
-    summary: "How support is going and whether Relay’s answers can be trusted.",
+    summary: "How support is going and whether Copilot’s answers can be trusted.",
     planned: [
       "Volumes, self-resolution and resolution times.",
       "Ingestion and agent failures, and AI cost.",

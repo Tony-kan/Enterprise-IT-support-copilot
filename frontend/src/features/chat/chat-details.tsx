@@ -1,7 +1,7 @@
 import type { Scenario } from "@/types";
 
 /**
- * "How Relay worked this out": what Relay understood, the sources it used and
+ * "How Copilot worked this out": what Copilot understood, the sources it used and
  * the limit it works within. Confidence is not shown to employees (§11.3).
  */
 export function ChatDetails({ scenario }: { scenario: Scenario }) {

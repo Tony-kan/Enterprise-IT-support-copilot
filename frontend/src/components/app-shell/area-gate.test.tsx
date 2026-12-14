@@ -46,7 +46,7 @@ describe("AreaGate", () => {
 
     expect(screen.getByRole("heading", { name: "You don’t have access to Knowledge sources" })).toBeTruthy();
     expect(screen.queryByText("Protected content")).toBeNull();
-    expect(screen.getByRole("link", { name: "Go to Chat with Relay" }).getAttribute("href")).toBe("/chat");
+    expect(screen.getByRole("link", { name: "Go to Chat with Copilot" }).getAttribute("href")).toBe("/chat");
   });
 
   it("gives a department without a role nothing", () => {
@@ -55,7 +55,7 @@ describe("AreaGate", () => {
 
     renderGate("/workspace");
 
-    expect(screen.getByRole("heading", { name: "Your account doesn’t have access to Relay yet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Your account doesn’t have access to IT Support Copilot yet" })).toBeTruthy();
     expect(screen.queryByText("Protected content")).toBeNull();
   });
 

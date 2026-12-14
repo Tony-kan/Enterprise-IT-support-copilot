@@ -31,7 +31,7 @@ function appUrl(path: string): URL {
   return new URL(path, serverConfig().APP_BASE_URL);
 }
 
-/** Back to Relay's sign-in page with the reason, keeping where to return to when it is known. */
+/** Back to the product's sign-in page with the reason, keeping where to return to when it is known. */
 function failed(reason: SignInFailure, returnTo?: string): NextResponse {
   const response = NextResponse.redirect(appUrl(signInPageHref({ error: reason, returnTo })), 303);
   response.cookies.delete({ name: LOGIN_COOKIE, path: "/auth/callback" });
@@ -165,7 +165,7 @@ export async function signOut(request: NextRequest): Promise<NextResponse> {
       });
     }
   } catch (error) {
-    // Relay's session is gone either way; the provider's ends when it expires.
+    // Copilot's session is gone either way; the provider's ends when it expires.
     console.warn("Signed out locally; the identity provider could not be reached", error);
   }
   const response = NextResponse.redirect(destination, 303);

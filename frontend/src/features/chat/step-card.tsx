@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Step, StepOption } from "@/types";
 
-/** The step Relay is guiding the person through now: the focal card of the chat. */
+/** The step Copilot is guiding the person through now: the focal card of the chat. */
 export function StepCard({
   step,
   index,

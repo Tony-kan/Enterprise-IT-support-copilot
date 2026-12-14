@@ -40,7 +40,7 @@ export function HandoverPanel({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[15px] text-muted-foreground">
-        For {handover.to}. Drafted by Relay, check before sending.
+        For {handover.to}. Drafted by Copilot, check before sending.
       </p>
 
       <article aria-label="Handover" className={cn(FOCAL_CARD, "flex flex-col gap-5")}>

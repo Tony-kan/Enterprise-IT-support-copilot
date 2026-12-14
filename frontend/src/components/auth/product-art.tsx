@@ -9,14 +9,14 @@ const STEPS = [
 ] as const;
 
 /**
- * Relay's idea in one picture: someone describes a problem in their own words,
- * Relay walks them through approved steps one at a time, and it ends either
+ * Copilot's idea in one picture: someone describes a problem in their own words,
+ * Copilot walks them through approved steps one at a time, and it ends either
  * fixed or handed over to IT with the work so far.
  *
  * Decoration only. Bars stand in for text, so no message, procedure or ticket
  * is invented (PROJECT_OVERVIEW.md §20.12). Colours are design tokens.
  */
-export function RelayArt({ className }: { className?: string }) {
+export function ProductArt({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden
@@ -29,7 +29,7 @@ export function RelayArt({ className }: { className?: string }) {
       <rect x="214" y="22" width="132" height="7" rx="3.5" className="fill-ink-3 opacity-30" />
       <rect x="214" y="35" width="88" height="7" rx="3.5" className="fill-ink-3 opacity-30" />
 
-      {/* Relay's mark */}
+      {/* The product mark */}
       <rect x="8" y="78" width="36" height="36" rx="10" className="fill-terra" />
       <g transform="translate(14 84)" className="stroke-white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M5 12h9" />

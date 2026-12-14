@@ -14,7 +14,7 @@ describe("APP_AREAS", () => {
   });
 
   it("finds an area by its route", () => {
-    expect(areaByHref("/chat").title).toBe("Chat with Relay");
+    expect(areaByHref("/chat").title).toBe("Chat with Copilot");
   });
 
   it("fails loudly for an unregistered route", () => {

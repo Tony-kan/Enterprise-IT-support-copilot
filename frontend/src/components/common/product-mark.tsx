@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Relay's mark: a terracotta rounded square with a white "→|" glyph. Decorative. */
+/** The product mark: a terracotta rounded square with a white "→|" glyph. Decorative. */
 export function ProductMark({ className }: { className?: string }) {
   return (
     <span

@@ -1,14 +1,15 @@
-# Relay frontend prototype: design and build spec
+# IT Support Copilot (ITSC) frontend prototype: design and build spec
 
-The clickable prototype of the employee and IT screens. Relay is the product
-name shown in the UI; CRDG, the fictional reference customer of
+The clickable prototype of the employee and IT screens. IT Support Copilot
+(ITSC) is the product name shown in the UI, and the assistant is called
+Copilot in running text (it was called Copilot until 2026-12-14); CRDG, the fictional reference customer of
 [PROJECT_OVERVIEW.md §6](../../PROJECT_OVERVIEW.md#6-fictional-reference-customer),
 is the organization it runs for.
 
 **Status:** a prototype. Every screen runs on typed sample data in
 `frontend/src/mocks`, read through `frontend/src/services`. Nothing calls the
 backend except the readiness card on Administration, no model produces
-Relay's replies, and nothing is saved. The UI says so in its header. Each
+Copilot's replies, and nothing is saved. The UI says so in its header. Each
 screen is replaced, service by service, as the backend gains the endpoints.
 
 This document adapts a design handed over as a standalone build spec. Where
@@ -32,7 +33,7 @@ the two differ, this one reflects the repository; the
 
 ## 1. Product summary
 
-Relay is an AI support copilot for a retail group's IT team.
+IT Support Copilot is an AI support copilot for a retail group's IT team.
 
 | Audience | Screens |
 |---|---|
@@ -41,11 +42,11 @@ Relay is an AI support copilot for a retail group's IT team.
 
 Principles:
 
-- **Moderate agent visibility.** Always show what Relay is doing
+- **Moderate agent visibility.** Always show what Copilot is doing
   (classifying → finding sources → guiding step N of M → resolved / handed
   off), never raw model internals.
 - **Every answer cites a source** (KB article, policy, catalogue item, alert).
-- **Relay suggests, humans decide.** Technician actions need an explicit Accept.
+- **Copilot suggests, humans decide.** Technician actions need an explicit Accept.
 - **Neutral product brand.** CRDG appears in the organization chip, not the skin.
 - **Warm and approachable** for non-technical staff: plain language, large
   targets, soft tones.
@@ -107,7 +108,7 @@ emoji. Product mark: `<ProductMark />`.
 | Route | Screen | Sidebar group |
 |---|---|---|
 | `/` | Redirects to `/chat` | — |
-| `/chat` | Chat with Relay | For employees |
+| `/chat` | Chat with Copilot | For employees |
 | `/m/chat` | Mobile chat (scenario D, outside the shell) | — |
 | `/tickets` | My tickets | For employees |
 | `/tickets/new` | Raise a ticket | For employees |
@@ -119,8 +120,8 @@ emoji. Product mark: `<ProductMark />`.
 | `/sign-in` | Sign in (outside the shell; `?error=` explains a failed attempt) | — |
 | `/auth/signed-out` | Signed out (outside the shell) | — |
 
-Sidebar (`frontend/src/components/app-shell`): product mark, "Relay" / "IT
-Support Copilot", organization chip, the two groups (items 44px, active item
+Sidebar (`frontend/src/components/app-shell`): product mark, "IT Support Copilot" / the
+organization's name, the two groups (items 44px, active item
 white, semibold, `aria-current="page"`; an unbuilt area's page says "Planned"), and the
 signed-in person at the bottom, with a sign-out button. Since roadmap step 1
 the person is the real signed-in user (name, most specific role, department),
@@ -130,7 +131,7 @@ prototype notice.
 Signed-out pages (`frontend/src/components/auth`) use a split layout modelled
 on BidMind's sign-in page:
 
-- **Brand panel (left, `lg` and up):** Relay's mark, a decorative picture of a
+- **Brand panel (left, `lg` and up):** Copilot's mark, a decorative picture of a
   guided fix ending either fixed or handed to IT (bars stand in for text, so
   nothing is invented), a one-line tagline, a short description and three
   feature pills. It sits on a faded grid with a terracotta glow, and ends with
@@ -141,7 +142,7 @@ on BidMind's sign-in page:
 - **Small screens:** the brand panel collapses to the mark above the action
   column, and the prototype notice moves below it.
 
-Passwords and MFA are never entered on Relay's pages
+Passwords and MFA are never entered on ITSC's pages
 ([ADR 0011](../adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
 
 ## 4. Shared components
@@ -173,15 +174,15 @@ screen that needs it.
 > The minimal UI pass in [§11](#11-minimal-ui-pass) changes every screen
 > below. Where the two differ, §11 wins.
 
-### 5.1 Chat with Relay (`/chat`): workflows A–D
+### 5.1 Chat with Copilot (`/chat`): workflows A–D
 
-Two columns that wrap: conversation (`flex: 999 1 520px`) and the "What Relay
+Two columns that wrap: conversation (`flex: 999 1 520px`) and the "What Copilot
 is doing" rail (`flex: 1 1 300px`, `bg-surface-2`, left border).
 
 Conversation, top to bottom:
 
-1. Header: "Chat with Relay", subtitle "Describe the problem in your own
-   words. Relay finds the fix or gets the right person on it." Right: a
+1. Header: "Chat with Copilot", subtitle "Describe the problem in your own
+   words. Copilot finds the fix or gets the right person on it." Right: a
    status pill with `role="status"`: guiding (accent) "Guiding you · step N of
    M", resolved (ok) "Resolved", ticket (info) "Handed to {team}".
 2. **Prototype scenario switcher**: dashed box labelled "Prototype scenario",
@@ -202,13 +203,13 @@ Conversation, top to bottom:
      ticket = "Your words + N steps you tried"), primary link "View in My
      tickets" → `/tickets`.
 8. "Start this scenario again" ghost link, only once there is an outcome.
-9. Composer: input (visually hidden label "Message Relay", placeholder
+9. Composer: input (visually hidden label "Message Copilot", placeholder
    "Reply, or describe a different problem…"), attach button
    (`aria-label="Attach a screenshot"`), Send. **Visual only**: Send is a TODO.
 
 Rail:
 
-- "What Relay is doing": StageTimeline with four stages:
+- "What Copilot is doing": StageTimeline with four stages:
   1. Understand the problem: "Classified as {category}" (done)
   2. Find trusted answers: "{n} approved sources matched" (done)
   3. Guide you through it: "Step N of M: {title}" (active), then "{k} of M
@@ -239,7 +240,7 @@ The chat opens on **D**.
 
 Below 600px `/chat` takes the mobile layout of §5.3: the status strip under
 the header, quick replies pinned to the bottom, and the rail behind a "What
-Relay is doing" disclosure.
+Copilot is doing" disclosure.
 
 ### 5.2 My tickets (`/tickets`, `/tickets/new`)
 
@@ -252,14 +253,14 @@ Relay is doing" disclosure.
   ticket is in the URL (`/tickets?ticket=ID`) so other screens can link to it;
   without one, the first open ticket (INC-48213) is selected.
 - Detail: IdBadge, status pill and "opened" meta; h2 title; StepperBar over
-  `flow` at `at` (a closed ticket shows every stage done); `<dl>` Team / With / Priority on surface-2; "What Relay told
+  `flow` at `at` (a closed ticket shows every stage done); `<dl>` Team / With / Priority on surface-2; "What Copilot told
   IT" (summary on the page background, note "Written from your chat, so you
   don't have to repeat yourself."); "Updates" timeline (mono time, who, text);
   "Add an update" textarea, **Send update** and **It's fixed, close this**
   (visual only, and only on open tickets).
 - New ticket (`/tickets/new`):
   - "Raise a ticket", and a note linking to Chat ("Most problems are quicker
-    in Chat with Relay…").
+    in Chat with Copilot…").
   - Duplicate banner (info): "This may already be reported — INC-48213 'Card
     reader not found' is open for 4 outlets. Add your store to it instead of a
     new ticket?"
@@ -269,7 +270,7 @@ Relay is doing" disclosure.
     Customers are waiting; default the last), "Add a photo or screenshot"
     (dashed button, visual only), **Submit ticket** / Cancel. What it's about
     and the summary are required; a missing one is named under its field.
-  - Submit → confirmation: check icon, "Ticket INC-48230 logged", "Relay
+  - Submit → confirmation: check icon, "Ticket INC-48230 logged", "Copilot
     sorted it to {team} as {P2 (customers affected) | P3 (team affected) |
     P4 (one person)}.", Back to my tickets. The team follows what it's about
     (`CATEGORY_TEAM`): Store Systems for tills, PIN pads and scanners.
@@ -279,7 +280,7 @@ Relay is doing" disclosure.
 Scenario D only, full-height column, outside the app shell:
 
 - Header (white): back button (44px, `aria-label="Back"`, → `/chat`), product
-  mark, "Relay" / "Store 04 · Old Town".
+  mark, "Copilot" / "Store 04 · Old Town".
 - Status strip, toned by state: "Guiding you · step N of 4 · P2" →
   "Resolved" → "Handed to Store Systems · P2".
 - Scrolling thread: user bubble, assistant bubble, compact done rows
@@ -299,32 +300,32 @@ Scenario D only, full-height column, outside the app shell:
   line). The current item has a terracotta border; "Response in 18 min" is
   warn-ink.
 - Incident header: IdBadge, pills "P2 · Trading impact" (danger) and "Response
-  due in 18 min" (warn), "Opened 09:42 by Relay for Chikondi Banda"; h1 title;
+  due in 18 min" (warn), "Opened 09:42 by Copilot for Chikondi Banda"; h1 title;
   chips "Linked: …" and "Assigned to you · Store Systems L2".
 - Tabs: Investigation | Handover summary.
 
 Investigation:
 
-1. Status strip "Relay investigation": the four `investigation` stages, the
+1. Status strip "Copilot investigation": the four `investigation` stages, the
    last one active.
 2. **Most likely cause** (terracotta border): "Confidence 82% · hypothesis 1 of
    2", explanation, citation chips (mono), and an "Also possible" row with the
    alternative, its confidence and why it is less likely.
 3. **Affected outlets** table in a scroll container (min-width 560): Outlet,
    Ticket, Tills down, Firmware, Hardware, First report (right-aligned, mono).
-4. **Evidence Relay gathered**: type badge (Change / Log / Asset / Vendor),
+4. **Evidence Copilot gathered**: type badge (Change / Log / Asset / Vendor),
    text, mono reference.
-5. **Suggested next steps**, caption "Relay suggests. You decide. Nothing runs
+5. **Suggested next steps**, caption "Copilot suggests. You decide. Nothing runs
    without you." Each has an Accept ↔ Accepted toggle (`aria-pressed`,
    named "Accept: {title}");
    accepted rows turn ok-soft. The first is accepted by default.
 6. "Was this investigation accurate?" Accurate / Needs correction
    (single-select) and a confirmation ("Thanks. This feeds the weekly
-   evaluation." / "Thanks. Tell Relay what was wrong in the handover notes.").
+   evaluation." / "Thanks. Tell Copilot what was wrong in the handover notes.").
 
 Handover summary:
 
-- Strip: "To **Store Systems L3 · night shift** · drafted by Relay, edited by
+- Strip: "To **Store Systems L3 · night shift** · drafted by Copilot, edited by
   you" and "Updated with your accepted steps".
 - Sections: Situation · Likely cause · Already tried · **Actions in flight**
   (the accepted suggestions; empty state "None yet. Accept steps on the
@@ -343,7 +344,7 @@ unit-tested function.
 
 ### 5.5 Knowledge sources (`/knowledge`)
 
-- Header: "Knowledge sources", subtitle "What Relay may answer from. Every
+- Header: "Knowledge sources", subtitle "What Copilot may answer from. Every
   answer cites one of these.", primary **Add a source** (visual only).
 - KPI row (auto-fit, min 170px): Sources connected · Items indexed · **Need
   attention** (warn card) · Last full sync.
@@ -362,7 +363,7 @@ unit-tested function.
 
 ### 5.6 Analytics & evaluation (`/analytics`)
 
-- Header: the finding as the title, "Relay now solves {self} of problems
+- Header: the finding as the title, "Copilot now solves {self} of problems
   without a technician", the range headline as subtitle; segmented range Last
   7 days / 30 days / 90 days, which changes the title and KPIs.
 - KPI grid (auto-fit, min 180px): the five KPIs with deltas.
@@ -379,7 +380,7 @@ unit-tested function.
   Grounded in sources, Right source in top 3, Correct answer, Policy breaches,
   Risky actions blocked; latest row highlighted; pill "All release gates
   passed"; footnote with the gates.
-- **Where Relay struggles this week**: three cards (tag pill, title, body,
+- **Where Copilot struggles this week**: three cards (tag pill, title, body,
   link).
 - Footer "Sample data for the prototype."
 
@@ -424,7 +425,7 @@ Each step is a complete screen with its sub-pages, checked and committed on
 its own:
 
 1. Foundation: tokens, fonts, shell, sample data, services, this document. **Done.**
-2. Chat with Relay, including the small-screen layout and `/m/chat`. **Done.**
+2. Chat with Copilot, including the small-screen layout and `/m/chat`. **Done.**
 3. My tickets: list, detail, new ticket and confirmation. **Done.**
 4. Incident workspace: queue, investigation, handover. **Done.**
 5. Knowledge sources. **Done.**
@@ -487,7 +488,7 @@ the order it was built in. It wins over §2–§5 and §10 where they differ.
 | `BarRow`: label and value on one line, 6px bar below at full width | `components/common/bar-row.tsx` |
 | `ProgressDots` 16×4px; tabs underline in ink, 2px | shared components |
 | Page titles 24px on list screens; page padding `32px clamp(16px, 4vw, 56px)` | `PageHeader`, `(app)/layout.tsx` |
-| Sidebar: the organization's name under "Relay"; the separate chip is gone | `app-sidebar.tsx` |
+| Sidebar: the organization's name under the product name; the separate chip is gone | `app-sidebar.tsx` |
 
 ### 11.3 Decisions
 
@@ -512,7 +513,7 @@ Adopted as revised unless listed here.
 ### 11.4 Build order
 
 1. Foundation: tokens, shared parts, sidebar, this section. **Done.**
-2. Chat with Relay and `/m/chat`. **Done.**
+2. Chat with Copilot and `/m/chat`. **Done.**
 3. My tickets. **Done.**
 4. Incident workspace. **Done.**
 5. Knowledge sources. **Done.**
@@ -522,12 +523,12 @@ Adopted as revised unless listed here.
 
 - Chat has no right rail: one centred column of at most 720px, one progress
   indicator (step label and dots).
-- "How Relay worked this out" toggles the details with `aria-expanded` and
+- "How Copilot worked this out" toggles the details with `aria-expanded` and
   closes when the scenario changes or restarts.
 - A and D troubleshooting answers have equal (secondary) weight; B and C
   primary options are filled.
 - No screen shows more than one filled terracotta button at a time.
-- Tickets: Open and Closed groups; a headline sentence; "What Relay told IT"
+- Tickets: Open and Closed groups; a headline sentence; "What Copilot told IT"
   closed by default; the update box appears only after "Add an update";
   closed tickets show no actions.
 - New ticket has exactly two inputs (description, who's affected), and the

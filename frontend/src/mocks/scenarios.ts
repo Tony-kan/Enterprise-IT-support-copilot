@@ -2,12 +2,12 @@ import type { Scenario, ScenarioId, StepOption } from "@/types";
 
 /*
  * Sample conversations for the prototype: workflows A–D of PROJECT_OVERVIEW.md
- * §8, set at the fictional CRDG (see ./organization.ts). Relay's replies are
+ * §8, set at the fictional CRDG (see ./organization.ts). Copilot's replies are
  * scripted here; no model produces them.
  */
 
 const FIX: StepOption = { label: "That fixed it", kind: "resolved" };
-// Equal weight: the person reports what happened; Relay does not nudge the answer.
+// Equal weight: the person reports what happened; Copilot does not nudge the answer.
 const MORE: StepOption = { label: "Done, still not working", kind: "next" };
 const LAST: StepOption = { label: "Still not working", kind: "ticket" };
 
@@ -31,7 +31,7 @@ export const SCENARIOS: Scenario[] = [
     category: "Network › Remote access (VPN)",
     priority: "P3 · One person affected",
     confidence: 94,
-    guard: "Read-only checks. Relay never changes your network settings for you.",
+    guard: "Read-only checks. Copilot never changes your network settings for you.",
     sources: [
       { id: "KB-0412", title: "VPN “Gateway unreachable”: troubleshooting" },
       { id: "KB-0198", title: "Choosing a VPN gateway (LLW-01, BLZ-01, MZU-01)" },
@@ -152,7 +152,7 @@ export const SCENARIOS: Scenario[] = [
     category: "Request › Software installation",
     priority: "P4 · Standard request",
     confidence: 91,
-    guard: "Licensed software always needs manager approval (POL-12). Relay can’t skip it.",
+    guard: "Licensed software always needs manager approval (POL-12). Copilot can’t skip it.",
     sources: [
       { id: "CAT-PBI", title: "Software catalogue: Power BI Desktop" },
       { id: "POL-12", title: "Licensed software approval" },
@@ -200,7 +200,7 @@ export const SCENARIOS: Scenario[] = [
     category: "Store systems › POS card reader",
     priority: "P2 · Trading impact",
     confidence: 96,
-    guard: "3 other outlets reported this error today. Relay will link your ticket to theirs.",
+    guard: "3 other outlets reported this error today. Copilot will link your ticket to theirs.",
     sources: [
       { id: "KB-0520", title: "POS: “Card reader not found”" },
       { id: "KB-0522", title: "Restarting the PIN pad safely" },

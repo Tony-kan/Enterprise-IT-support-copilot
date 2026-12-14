@@ -12,7 +12,7 @@ export function defaultAccepted(actions: SuggestedAction[]): Accepted {
   return Object.fromEntries(actions.map((action) => [action.id, action.acceptedByDefault]));
 }
 
-/** Accepted actions, in the order Relay suggested them. */
+/** Accepted actions, in the order Copilot suggested them. */
 export function actionsInFlight(actions: SuggestedAction[], accepted: Accepted): SuggestedAction[] {
   return actions.filter((action) => accepted[action.id] === true);
 }

@@ -62,9 +62,9 @@ describe("TicketsPage", () => {
     expect(within(open).getByText("In progress · updated 4 min ago")).toBeTruthy();
   });
 
-  it("keeps what Relay told IT folded away until asked", async () => {
+  it("keeps what Copilot told IT folded away until asked", async () => {
     renderTickets("detail");
-    const summary = await screen.findByText("What Relay told IT");
+    const summary = await screen.findByText("What Copilot told IT");
     const details = summary.closest("details");
     expect(details?.open).toBe(false);
     expect(within(details as HTMLElement).getByText(/Stores 07, 09 and 11 reported the same error/)).toBeTruthy();

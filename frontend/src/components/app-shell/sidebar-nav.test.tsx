@@ -48,6 +48,6 @@ describe("SidebarNavMenu", () => {
   it("marks the current page", () => {
     links(["employee"]);
 
-    expect(screen.getByRole("link", { name: "Chat with Relay" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Chat with Copilot" }).getAttribute("aria-current")).toBe("page");
   });
 });

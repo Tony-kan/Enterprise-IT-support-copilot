@@ -21,10 +21,10 @@ export const TICKETS: Ticket[] = [
     summary:
       "Till 3 at Store 04 shows “Card reader not found” and can’t take card payments. Staff reseated the cable, restarted the PIN pad, restarted the POS app and tried the spare reader. None worked. Stores 07, 09 and 11 reported the same error this morning.",
     log: [
-      { time: "09:42", who: "Relay", text: "Ticket created from your chat, with the 4 steps you tried." },
+      { time: "09:42", who: "Copilot", text: "Ticket created from your chat, with the 4 steps you tried." },
       {
         time: "09:44",
-        who: "Relay",
+        who: "Copilot",
         text: "Linked to 3 matching reports. Priority set to P2 because a till is down while trading.",
       },
       {
@@ -50,8 +50,8 @@ export const TICKETS: Ticket[] = [
     summary:
       "Request for Power BI Desktop to build the monthly Central Region sales report. Laptop CRDG-LT-0931 meets requirements. Licence to be charged to the requester’s cost centre.",
     log: [
-      { time: "08:31", who: "Relay", text: "Request submitted and checked against the software catalogue." },
-      { time: "08:32", who: "Relay", text: "Approval request sent to Tiwonge Mwale by Teams and email." },
+      { time: "08:31", who: "Copilot", text: "Request submitted and checked against the software catalogue." },
+      { time: "08:32", who: "Copilot", text: "Approval request sent to Tiwonge Mwale by Teams and email." },
     ],
   },
   {
@@ -75,7 +75,7 @@ export const TICKETS: Ticket[] = [
         who: "Mphatso Chirwa · Workplace Support",
         text: "Changed tray 2 to labels and sent a one-page guide to the store.",
       },
-      { time: "Mon", who: "Relay", text: "Marked resolved after 3 days with no new jams." },
+      { time: "Mon", who: "Copilot", text: "Marked resolved after 3 days with no new jams." },
     ],
   },
   {
@@ -93,7 +93,7 @@ export const TICKETS: Ticket[] = [
     at: 3,
     summary:
       "Store 04 shared mailbox missing in Outlook. Fixed in chat by restarting Outlook after access was confirmed.",
-    log: [{ time: "26 Nov", who: "Relay", text: "Resolved in chat in 4 minutes. No technician needed." }],
+    log: [{ time: "26 Nov", who: "Copilot", text: "Resolved in chat in 4 minutes. No technician needed." }],
   },
 ];
 
@@ -113,7 +113,7 @@ export const DUPLICATE_HINT: DuplicateHint = {
 /** The id the prototype gives a newly raised ticket. */
 export const NEW_TICKET_ID = "INC-48230";
 
-/** Priority Relay assigns from who is affected. */
+/** Priority Copilot assigns from who is affected. */
 export const IMPACT_PRIORITY: Record<Impact, string> = {
   customers: "P2, customers affected",
   team: "P3, team affected",

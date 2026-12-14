@@ -27,7 +27,7 @@ const RANGES: { value: RangeKey; label: string }[] = [
 
 const EVAL_COLUMNS = ["Grounded", "Right source in top 3", "Correct", "Breaches"];
 
-/** Analytics & evaluation: how much Relay solves, how good its answers are, and where it struggles. */
+/** Analytics & evaluation: how much Copilot solves, how good its answers are, and where it struggles. */
 export function AnalyticsPage() {
   const analytics = useQuery({ queryKey: ["analytics"], queryFn: getAnalytics });
 
@@ -54,7 +54,7 @@ function AnalyticsView({ data }: { data: Analytics }) {
       <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
         <div className="flex max-w-[620px] flex-col gap-2">
           <h1 className="text-[32px] leading-[1.15] font-bold text-balance text-ink max-sm:text-[28px]">
-            Relay solves {current.self} of problems without a technician
+            Copilot solves {current.self} of problems without a technician
           </h1>
           <p className="text-base text-muted-foreground">{current.headline}</p>
         </div>
@@ -90,7 +90,7 @@ function AnalyticsView({ data }: { data: Analytics }) {
 
       <section aria-labelledby="struggles" className="flex flex-col gap-1">
         <h2 id="struggles" className="text-lg font-bold text-ink">
-          Where Relay struggles
+          Where Copilot struggles
         </h2>
         <ul className={DIVIDER_LIST}>
           {data.gaps.map((gap) => (

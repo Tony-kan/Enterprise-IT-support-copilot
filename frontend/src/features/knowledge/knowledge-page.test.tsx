@@ -62,7 +62,7 @@ describe("KnowledgePage", () => {
 
   it("sums up the sources in a sentence instead of KPI cards", async () => {
     renderKnowledge();
-    expect(await screen.findByText("Relay only answers from these. 10,672 items, synced 06:00.")).toBeTruthy();
+    expect(await screen.findByText("Copilot only answers from these. 10,672 items, synced 06:00.")).toBeTruthy();
     expect(screen.queryByText("Need attention")).toBeNull();
   });
 

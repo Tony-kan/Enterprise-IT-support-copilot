@@ -4,7 +4,7 @@ import { SESSION_COOKIE } from "@/lib/auth/cookie-names";
 import { signInPageHref } from "@/lib/auth/return-to";
 
 /**
- * Sends people without a session cookie to Relay's sign-in page before a page
+ * Sends people without a session cookie to Copilot's sign-in page before a page
  * renders, remembering where they were going.
  *
  * This is the optimistic check the Next.js guides describe: it only looks for

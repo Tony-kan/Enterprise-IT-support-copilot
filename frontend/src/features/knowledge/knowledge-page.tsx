@@ -28,7 +28,7 @@ function Header() {
   );
 }
 
-/** Knowledge sources: what Relay may answer from, what needs fixing, and how ingestion is going. */
+/** Knowledge sources: what Copilot may answer from, what needs fixing, and how ingestion is going. */
 export function KnowledgePage() {
   const sources = useKnowledgeSources();
 
@@ -79,7 +79,7 @@ function Summary() {
   }
   return (
     <p className="text-[15px] text-muted-foreground">
-      Relay only answers from these. {summary.data.itemsIndexed} items, synced {summary.data.lastFullSync}.
+      Copilot only answers from these. {summary.data.itemsIndexed} items, synced {summary.data.lastFullSync}.
     </p>
   );
 }

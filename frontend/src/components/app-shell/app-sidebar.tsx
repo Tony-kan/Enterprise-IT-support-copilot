@@ -7,6 +7,7 @@ import {
   SidebarFooter,
   SidebarHeader,
 } from "@/components/ui/sidebar";
+import { PRODUCT } from "@/lib/product";
 import { ORGANIZATION } from "@/mocks/organization";
 
 import { ActiveSidebarNav, SidebarNavMenu } from "./sidebar-nav";
@@ -19,7 +20,7 @@ export function AppSidebar() {
         <div className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
           <ProductMark className="group-data-[collapsible=icon]:size-8" />
           <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <p className="text-xl leading-tight font-bold text-ink">Relay</p>
+            <p className="text-lg leading-tight font-bold text-ink">{PRODUCT.name}</p>
             {/* Single organization (ADR 0008): its name, not a tenant switcher. */}
             <p className="text-[13px] leading-snug text-muted-foreground">{ORGANIZATION.name}</p>
           </div>

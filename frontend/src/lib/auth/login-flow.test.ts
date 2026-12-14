@@ -46,7 +46,7 @@ vi.mock("./server-config", () => ({
     APP_BASE_URL: APP,
     API_BASE_URL: "http://localhost:8000",
     OIDC_ISSUER: "http://idp.test",
-    OIDC_CLIENT_ID: "relay-web",
+    OIDC_CLIENT_ID: "itsc-web",
     OIDC_CLIENT_SECRET: "secret",
     OIDC_SCOPES: "openid profile email",
     REDIS_URL: "redis://localhost:6379",

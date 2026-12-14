@@ -60,7 +60,7 @@ services:
       KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
       KC_HEALTH_ENABLED: "true"
       # Substituted into the realm file on import.
-      KEYCLOAK_RELAY_WEB_CLIENT_SECRET: ${KEYCLOAK_RELAY_WEB_CLIENT_SECRET:?Set KEYCLOAK_RELAY_WEB_CLIENT_SECRET in .env (copy .env.example)}
+      KEYCLOAK_ITSC_WEB_CLIENT_SECRET: ${KEYCLOAK_ITSC_WEB_CLIENT_SECRET:?Set KEYCLOAK_ITSC_WEB_CLIENT_SECRET in .env (copy .env.example)}
       KEYCLOAK_DEMO_USER_PASSWORD: ${KEYCLOAK_DEMO_USER_PASSWORD:?Set KEYCLOAK_DEMO_USER_PASSWORD in .env (copy .env.example)}
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"

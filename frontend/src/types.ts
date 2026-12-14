@@ -122,7 +122,7 @@ export type Incident = {
   affected: AffectedSite[];
   evidence: Evidence[];
   actions: SuggestedAction[];
-  /** Drafted by Relay; "In progress" is built from the accepted actions. */
+  /** Drafted by Copilot; "In progress" is built from the accepted actions. */
   handover: {
     to: string;
     situation: string;
@@ -178,7 +178,7 @@ export type EvalRun = {
   policyBreaches: string;
 };
 
-/** A topic Relay handles badly, with where to fix it. */
+/** A topic Copilot handles badly, with where to fix it. */
 export type KnowledgeGap = {
   title: string;
   body: string;

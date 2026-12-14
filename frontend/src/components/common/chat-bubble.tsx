@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 import { ProductMark } from "./product-mark";
 
-/** One message. The person's sits in a bubble on the right; Relay's sits beside its mark, unboxed. */
+/** One message. The person's sits in a bubble on the right; Copilot's sits beside its mark, unboxed. */
 export function ChatBubble({
   from,
   children,
@@ -28,7 +28,7 @@ export function ChatBubble({
     <div className={cn("flex items-start gap-3", className)}>
       <ProductMark className="size-[30px] rounded-[9px]" />
       <div className="min-w-0 flex-1 pt-0.5 text-base text-ink">
-        <span className="sr-only">Relay said: </span>
+        <span className="sr-only">Copilot said: </span>
         {children}
       </div>
     </div>

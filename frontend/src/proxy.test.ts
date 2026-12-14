@@ -7,7 +7,7 @@ import { SESSION_COOKIE } from "@/lib/auth/cookie-names";
 import { config, proxy } from "./proxy";
 
 describe("proxy", () => {
-  it("sends a visitor without a session to Relay's sign-in page, remembering the page", () => {
+  it("sends a visitor without a session to Copilot's sign-in page, remembering the page", () => {
     const response = proxy(new NextRequest("http://localhost:3000/tickets?view=open"));
 
     expect(response.status).toBe(307);

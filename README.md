@@ -21,7 +21,7 @@ sign-in, users, departments, roles and an audit log;
 [ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
 Every other capability in the specification is planned, not built.
 
-- Frontend: the Relay design system and app shell, and a clickable prototype
+- Frontend: the ITSC design system and app shell, and a clickable prototype
   of the screens being built step by step on sample data
   ([docs/design/frontend-prototype.md](docs/design/frontend-prototype.md));
   areas not yet built are marked planned. A typed API client and a backend

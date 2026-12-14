@@ -5,10 +5,10 @@
 
 ## Context
 
-Relay must sign people in through the organization's own identity provider
+IT Support Copilot (ITSC) must sign people in through the organization's own identity provider
 (PROJECT_OVERVIEW.md §7.1: "OIDC identity provider integration"). The customer
 already runs one, such as Entra ID, Okta or Google Workspace. That provider is
-where passwords, MFA and account recovery live. Relay must never hold them
+where passwords, MFA and account recovery live. ITSC must never hold them
 (§3.1; CLAUDE.md: no secret handling).
 
 The caller's department and roles decide what they may see, including in
@@ -18,7 +18,7 @@ from a request parameter (docs/api/README.md).
 Three questions had to be answered:
 
 1. **Which service owns sign-in?** One option was an embedded authentication
-   framework (Better Auth was considered). That would make Relay a user store
+   framework (Better Auth was considered). That would make ITSC a user store
    with its own accounts, passwords and MFA. It also runs only in a
    JavaScript/TypeScript server, which would move identity out of the backend
    (CLAUDE.md: the backend owns authentication and authorisation enforcement).

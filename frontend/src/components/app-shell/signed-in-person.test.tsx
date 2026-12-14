@@ -54,7 +54,7 @@ describe("SignedInPerson", () => {
 
 describe("personSubtitle", () => {
   it("names a person with no role as such", () => {
-    expect(personSubtitle([], "Procurement")).toBe("No Relay role · Procurement");
+    expect(personSubtitle([], "Procurement")).toBe("No ITSC role · Procurement");
   });
 
   it("leaves out a missing department", () => {

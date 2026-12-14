@@ -2,9 +2,10 @@ import { ListChecks, MessageSquare, UserRoundCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ProductMark } from "@/components/common/product-mark";
+import { PRODUCT } from "@/lib/product";
 import { ORGANIZATION } from "@/mocks/organization";
 
-import { RelayArt } from "./relay-art";
+import { ProductArt } from "./product-art";
 
 const FEATURES = [
   { icon: MessageSquare, label: "Describe it your way" },
@@ -18,8 +19,8 @@ function Brand({ className }: { className?: string }) {
       <div className="flex items-center gap-2.5">
         <ProductMark />
         <div>
-          <p className="text-xl leading-tight font-bold text-ink">Relay</p>
-          <p className="text-[13px] leading-snug text-muted-foreground">IT Support Copilot</p>
+          <p className="text-xl leading-tight font-bold text-ink">{PRODUCT.name}</p>
+          <p className="text-[13px] leading-snug text-muted-foreground">{ORGANIZATION.name}</p>
         </div>
       </div>
     </div>
@@ -48,16 +49,16 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <Backdrop />
         <Brand className="relative" />
         <div className="relative flex max-w-xl flex-col gap-4">
-          <RelayArt className="mb-4" />
+          <ProductArt className="mb-4" />
           <p className="max-w-md text-[30px] leading-tight font-bold tracking-[-0.02em] text-ink">
             Describe the problem. Get it fixed, or get it to IT.
           </p>
           <p className="max-w-md text-[15px] leading-relaxed text-ink-3">
-            Relay answers from {ORGANIZATION.shortName}’s approved IT documentation and shows where
+            Copilot answers from {ORGANIZATION.shortName}’s approved IT documentation and shows where
             each step comes from. When a fix needs a technician, it hands over what you have already
             tried, so you are not asked again.
           </p>
-          <ul aria-label="What Relay does" className="flex max-w-md flex-wrap gap-2">
+          <ul aria-label="What Copilot does" className="flex max-w-md flex-wrap gap-2">
             {FEATURES.map(({ icon: Icon, label }) => (
               <li
                 key={label}
@@ -71,7 +72,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         </div>
         {/* PROJECT_OVERVIEW.md §20.11: say what is real. */}
         <p className="relative text-[13px] text-muted-foreground">
-          {ORGANIZATION.name} · Prototype: sign-in is real; the screens still use sample data.
+          Prototype: sign-in is real; the screens still use sample data.
         </p>
       </aside>
 

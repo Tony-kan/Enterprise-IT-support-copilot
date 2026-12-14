@@ -8,7 +8,7 @@ import { actionsInFlight, defaultAccepted, handoverText } from "./handover";
 const incident = INCIDENTS[0] as Incident;
 
 describe("handover", () => {
-  it("starts with Relay's default suggestion accepted", () => {
+  it("starts with Copilot's default suggestion accepted", () => {
     expect(defaultAccepted(incident.actions)).toEqual({ a1: true, a2: false, a3: false, a4: false });
   });
 

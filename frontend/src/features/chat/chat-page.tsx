@@ -18,12 +18,12 @@ import { ScenarioSwitcher } from "./scenario-switcher";
 import { StepCard, StepOptions } from "./step-card";
 import { useChatSession, useScenarios } from "./use-chat";
 
-const TITLE = "Chat with Relay";
+const TITLE = "Chat with Copilot";
 
 /**
- * Chat with Relay: guided troubleshooting over the sample scenarios
+ * Chat with Copilot: guided troubleshooting over the sample scenarios
  * (workflows A–D). One centred column; the step card is the focal element and
- * everything Relay used to get there is behind "How Relay worked this out".
+ * everything Copilot used to get there is behind "How Copilot worked this out".
  */
 export function ChatPage() {
   const scenarios = useScenarios();
@@ -34,7 +34,7 @@ export function ChatPage() {
       <Column>
         <PageHeader title={TITLE} />
         <LoadError onRetry={() => void scenarios.refetch()} retrying={scenarios.isFetching}>
-          Relay could not load this conversation.
+          Copilot could not load this conversation.
         </LoadError>
       </Column>
     );
@@ -78,7 +78,7 @@ function ChatSession({ scenarios }: { scenarios: Scenario[] }) {
       <ChatBubble from="assistant">
         <p>{scenario.intro}</p>
         <Disclosure
-          showLabel="How Relay worked this out"
+          showLabel="How Copilot worked this out"
           hideLabel="Hide details"
           open={detailsOpen}
           onOpenChange={setDetailsOpen}

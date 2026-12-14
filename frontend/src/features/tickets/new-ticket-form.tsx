@@ -24,9 +24,9 @@ const IMPACT_OPTIONS: { value: Impact; label: string }[] = [
 
 /**
  * Raise a ticket with two inputs: what is happening and who it affects.
- * Relay infers the category, and the location comes from the person's
+ * Copilot infers the category, and the location comes from the person's
  * profile. In the prototype nothing is sent: submitting shows the
- * confirmation Relay would give.
+ * confirmation Copilot would give.
  */
 export function NewTicketForm({
   onCancel,
@@ -94,7 +94,7 @@ export function NewTicketForm({
         <p className="text-[15px] text-muted-foreground">
           Faster option:{" "}
           <Link href="/chat" className="text-terra-text underline underline-offset-[3px]">
-            ask Relay in chat
+            ask Copilot in chat
           </Link>
           . It can often fix things in minutes.
         </p>
@@ -151,7 +151,7 @@ export function NewTicketForm({
               Cancel
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">Relay picks the right team and priority for you.</p>
+          <p className="text-sm text-muted-foreground">Copilot picks the right team and priority for you.</p>
         </div>
       </form>
     </section>

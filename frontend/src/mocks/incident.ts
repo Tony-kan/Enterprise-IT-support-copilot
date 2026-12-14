@@ -23,7 +23,7 @@ export const INCIDENTS: Incident[] = [
     title: "Card reader not found: Store 04, Till 3",
     priority: "P2 · Trading impact",
     responseDue: "Response due in 18 min",
-    opened: "Opened 09:42 by Relay for Chikondi Banda",
+    opened: "Opened 09:42 by Copilot for Chikondi Banda",
     linked: ["INC-48197", "INC-48204", "INC-48209"],
     cause: {
       confidence: 82,

@@ -59,7 +59,7 @@ export async function forwardToBackend(
   if (!SAFE_METHODS.has(request.method)) {
     const origin = request.headers.get("origin");
     if (origin !== new URL(deps.appBaseUrl).origin) {
-      return problemResponse(403, "cross_site_request", "This request must come from Relay itself.");
+      return problemResponse(403, "cross_site_request", "This request must come from IT Support Copilot itself.");
     }
   }
 
@@ -84,7 +84,7 @@ export async function forwardToBackend(
         );
       }
       console.error("Session store unavailable", error);
-      return problemResponse(503, "session_unavailable", "Relay cannot check your session right now. Try again shortly.");
+      return problemResponse(503, "session_unavailable", "IT Support Copilot cannot check your session right now. Try again shortly.");
     }
     if (token) headers.set("authorization", `Bearer ${token}`);
   }
@@ -101,7 +101,7 @@ export async function forwardToBackend(
     });
   } catch (error) {
     console.error("Backend unreachable", error);
-    return problemResponse(502, "backend_unreachable", "Relay's server could not be reached.");
+    return problemResponse(502, "backend_unreachable", "The IT Support Copilot server could not be reached.");
   }
 
   const responseHeaders = new Headers({ "cache-control": "no-store" });

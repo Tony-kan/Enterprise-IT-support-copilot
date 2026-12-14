@@ -1,7 +1,7 @@
 /** Where a user lands after signing in when nothing else is asked for. */
 export const DEFAULT_RETURN_TO = "/chat";
 
-/** Relay's own sign-in page, which leads to the identity provider. */
+/** The product's own sign-in page, which leads to the identity provider. */
 export const SIGN_IN_PATH = "/sign-in";
 
 /**
@@ -17,7 +17,7 @@ export function safeReturnTo(value: string | null | undefined): string {
   }
   // Control characters can be stripped by browsers, turning "/\t/x" into "//x".
   if (/[\u0000-\u001f\u007f]/.test(value)) return DEFAULT_RETURN_TO;
-  const base = "http://relay.invalid";
+  const base = "http://itsc.invalid";
   const url = new URL(value, base);
   if (url.origin !== base || url.pathname.startsWith("/auth/") || url.pathname === SIGN_IN_PATH) {
     return DEFAULT_RETURN_TO;
@@ -30,7 +30,7 @@ export function signInHref(path: string): string {
   return `/auth/login?returnTo=${encodeURIComponent(path)}`;
 }
 
-/** Relay's sign-in page, optionally explaining a failure and keeping where to return to. */
+/** The product's sign-in page, optionally explaining a failure and keeping where to return to. */
 export function signInPageHref({ returnTo, error }: { returnTo?: string; error?: string } = {}): string {
   const params = new URLSearchParams();
   if (error) params.set("error", error);
