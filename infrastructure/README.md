@@ -68,6 +68,19 @@ The demo users are fictional CRDG employees, and all share that password:
 | `mphatso.kachingwe` | Executive and General Administration | employee, org_administrator | Administration |
 | `grace.nyirenda` | Procurement | none | Signed in, but no access to any area |
 
+### Login theme
+
+The realm's sign-in pages use the `itsc` theme in `keycloak/themes/itsc`. Its
+template frames Keycloak's own forms (password, MFA code, MFA setup, errors)
+in the app's split layout, and its stylesheet uses the app's colour tokens and
+a self-hosted copy of Source Sans 3 (SIL Open Font License, see
+`resources/fonts/SOURCE-SANS-LICENSE.md`). Wording lives in
+`messages/messages_en.properties`. Dev mode does not cache themes, so an edit
+shows on the next page load; keep the brand panel in step with
+`frontend/src/components/auth/auth-layout.tsx`.
+
+### Admin console
+
 The admin console is at http://localhost:8180/admin, using
 `KEYCLOAK_ADMIN_USERNAME` and `KEYCLOAK_ADMIN_PASSWORD`.
 
@@ -81,8 +94,9 @@ then imported again. To change the realm for everyone, edit the file.
 ```text
 infrastructure/
 ├── keycloak/
-│   └── import/
-│       └── crdg-realm.json     # realm, roles, client and demo users
+│   ├── import/
+│   │   └── crdg-realm.json     # realm, roles, client and demo users
+│   └── themes/itsc/login/      # sign-in pages in the app's design
 └── postgres/
     └── init/           # SQL run once when the data volume is first created
         └── 01-extensions.sql   # enables pgvector

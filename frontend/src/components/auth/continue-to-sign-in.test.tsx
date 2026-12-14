@@ -11,13 +11,13 @@ const { ContinueToSignIn } = await import("./continue-to-sign-in");
 function renderWith(query: string) {
   search.current = new URLSearchParams(query);
   render(<ContinueToSignIn />);
-  return screen.getByRole("link", { name: /Continue with your work account|Taking you to sign in/ });
+  return screen.getByRole("link", { name: /Try again|Taking you to sign in/ });
 }
 
 describe("ContinueToSignIn", () => {
   afterEach(cleanup);
 
-  it("leads to the identity provider, coming back to where the person was going", () => {
+  it("leads back to the identity provider, coming back to where the person was going", () => {
     expect(renderWith("returnTo=%2Ftickets%3Fview%3Dopen").getAttribute("href")).toBe(
       "/auth/login?returnTo=%2Ftickets%3Fview%3Dopen",
     );

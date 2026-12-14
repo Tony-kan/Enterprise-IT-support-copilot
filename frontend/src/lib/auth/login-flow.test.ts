@@ -132,7 +132,7 @@ describe("startSignIn", () => {
 
     const { response } = await signInStarted();
 
-    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=unavailable&returnTo=%2Ftickets`);
+    expect(response.headers.get("location")).toBe(`${APP}/auth/error?error=unavailable&returnTo=%2Ftickets`);
   });
 });
 
@@ -173,7 +173,7 @@ describe("finishSignIn", () => {
   it("refuses a callback that no sign-in started", async () => {
     const response = await finishSignIn(callback(null));
 
-    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=expired`);
+    expect(response.headers.get("location")).toBe(`${APP}/auth/error?error=expired`);
     expect(mocks.authorizationCodeGrant).not.toHaveBeenCalled();
   });
 
@@ -184,7 +184,7 @@ describe("finishSignIn", () => {
 
     const replay = await finishSignIn(callback(loginId));
 
-    expect(replay.headers.get("location")).toBe(`${APP}/sign-in?error=expired`);
+    expect(replay.headers.get("location")).toBe(`${APP}/auth/error?error=expired`);
     expect(cookie(replay, SESSION_COOKIE)).toBeUndefined();
   });
 
@@ -194,7 +194,7 @@ describe("finishSignIn", () => {
 
     const response = await finishSignIn(callback(loginId));
 
-    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=denied&returnTo=%2Ftickets`);
+    expect(response.headers.get("location")).toBe(`${APP}/auth/error?error=denied&returnTo=%2Ftickets`);
     expect(cookie(response, SESSION_COOKIE)).toBeUndefined();
   });
 
@@ -204,7 +204,7 @@ describe("finishSignIn", () => {
 
     const response = await finishSignIn(callback(loginId));
 
-    expect(response.headers.get("location")).toBe(`${APP}/sign-in?error=failed&returnTo=%2Ftickets`);
+    expect(response.headers.get("location")).toBe(`${APP}/auth/error?error=failed&returnTo=%2Ftickets`);
   });
 });
 

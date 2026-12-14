@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { SESSION_COOKIE } from "@/lib/auth/cookie-names";
-import { signInPageHref } from "@/lib/auth/return-to";
+import { signInHref } from "@/lib/auth/return-to";
 
 /**
- * Sends people without a session cookie to Copilot's sign-in page before a page
- * renders, remembering where they were going.
+ * Sends people without a session cookie straight to sign-in at the identity
+ * provider (whose page carries the product's design locally, see
+ * infrastructure/keycloak/themes), remembering where they were going.
  *
  * This is the optimistic check the Next.js guides describe: it only looks for
  * the cookie. Whether the session is still valid is decided when the page
@@ -15,11 +16,11 @@ import { signInPageHref } from "@/lib/auth/return-to";
 export function proxy(request: NextRequest) {
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
   const { pathname, search } = request.nextUrl;
-  return NextResponse.redirect(new URL(signInPageHref({ returnTo: `${pathname}${search}` }), request.url));
+  return NextResponse.redirect(new URL(signInHref(`${pathname}${search}`), request.url));
 }
 
 export const config = {
-  // Everything except the sign-in page and routes, the API proxy (which
+  // Everything except the sign-in routes and pages, the API proxy (which
   // answers 401 in problem+json rather than redirecting) and static assets.
-  matcher: ["/((?!sign-in$|auth/|api/|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|woff2?)$).*)"],
+  matcher: ["/((?!auth/|api/|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|woff2?)$).*)"],
 };

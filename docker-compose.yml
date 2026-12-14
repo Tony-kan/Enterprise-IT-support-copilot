@@ -66,6 +66,9 @@ services:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
     volumes:
       - ./infrastructure/keycloak/import:/opt/keycloak/data/import:ro
+      # The login pages in the app's own design. Dev mode does not cache
+      # themes, so edits show on the next page load.
+      - ./infrastructure/keycloak/themes/itsc:/opt/keycloak/themes/itsc:ro
     healthcheck:
       # The image has no curl; bash's /dev/tcp asks the management port instead.
       test:

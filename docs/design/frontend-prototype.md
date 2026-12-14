@@ -117,7 +117,7 @@ emoji. Product mark: `<ProductMark />`.
 | `/knowledge` | Knowledge sources | For IT |
 | `/analytics` | Analytics & evaluation | For IT |
 | `/admin` | Administration (planned) + backend readiness | For IT |
-| `/sign-in` | Sign in (outside the shell; `?error=` explains a failed attempt) | — |
+| `/auth/error` | Sign-in failed (outside the shell; `?error=` gives the reason) | — |
 | `/auth/signed-out` | Signed out (outside the shell) | — |
 
 Sidebar (`frontend/src/components/app-shell`): product mark, "IT Support Copilot" / the
@@ -128,22 +128,29 @@ the person is the real signed-in user (name, most specific role, department),
 and each group lists only the areas their roles allow. The header carries the
 prototype notice.
 
-Signed-out pages (`frontend/src/components/auth`) use a split layout modelled
-on BidMind's sign-in page:
+Signed-out pages use a split layout modelled on BidMind's sign-in page. The
+app's own (`frontend/src/components/auth`: sign-in failed, signed out) and the
+local identity provider's sign-in, MFA and error pages (Keycloak theme in
+`infrastructure/keycloak/themes/itsc`) share it, so signing in looks like one
+product throughout:
 
 - **Brand panel (left, `lg` and up):** Copilot's mark, a decorative picture of a
   guided fix ending either fixed or handed to IT (bars stand in for text, so
   nothing is invented), a one-line tagline, a short description and three
   feature pills. It sits on a faded grid with a terracotta glow, and ends with
   the organization's name and the prototype notice.
-- **Action column (right):** at most 384px wide, holding the heading, one line
-  of explanation, an error alert when the last attempt failed, and one dark
-  full-width button to the organization's identity provider.
+- **Action column (right):** at most 384px wide, holding the heading, an error
+  alert when something failed, and the form or one dark full-width button. On
+  the provider's page it holds Keycloak's own forms (username and password,
+  MFA code, MFA setup with its QR code) restyled with the app's tokens and
+  self-hosted Source Sans 3.
 - **Small screens:** the brand panel collapses to the mark above the action
   column, and the prototype notice moves below it.
 
-Passwords and MFA are never entered on ITSC's pages
-([ADR 0011](../adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
+Passwords and MFA are entered only on the identity provider's page, never on
+the app's ([ADR 0011](../adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
+In a deployment that page is the organization's own (Entra ID, Okta, ...),
+styled by its IT team; the theme is for local development and demos.
 
 ## 4. Shared components
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_RETURN_TO, safeReturnTo, signInHref, signInPageHref } from "./return-to";
+import { DEFAULT_RETURN_TO, safeReturnTo, signInErrorHref, signInHref } from "./return-to";
 
 describe("safeReturnTo", () => {
   it("keeps a same-site path with its query and hash", () => {
@@ -16,7 +16,7 @@ describe("safeReturnTo", () => {
     ["tab trick", "/\t/evil.test"],
     ["javascript URL", "javascript:alert(1)"],
     ["back into sign-in", "/auth/login?returnTo=/auth/login"],
-    ["the sign-in page", "/sign-in?error=denied"],
+    ["the sign-in error page", "/auth/error?error=denied"],
   ])("replaces a %s value with the default", (_, value) => {
     expect(safeReturnTo(value)).toBe(DEFAULT_RETURN_TO);
   });
@@ -28,15 +28,11 @@ describe("signInHref", () => {
   });
 });
 
-describe("signInPageHref", () => {
-  it("is the bare page when there is nothing to explain or return to", () => {
-    expect(signInPageHref()).toBe("/sign-in");
-    expect(signInPageHref({ returnTo: DEFAULT_RETURN_TO })).toBe("/sign-in");
-  });
-
-  it("carries the failure and the destination", () => {
-    expect(signInPageHref({ error: "denied", returnTo: "/tickets?view=open" })).toBe(
-      "/sign-in?error=denied&returnTo=%2Ftickets%3Fview%3Dopen",
+describe("signInErrorHref", () => {
+  it("carries the failure, and the destination unless it is the default", () => {
+    expect(signInErrorHref({ error: "denied", returnTo: "/tickets?view=open" })).toBe(
+      "/auth/error?error=denied&returnTo=%2Ftickets%3Fview%3Dopen",
     );
+    expect(signInErrorHref({ error: "expired", returnTo: DEFAULT_RETURN_TO })).toBe("/auth/error?error=expired");
   });
 });

@@ -38,8 +38,10 @@ function Backdrop() {
 }
 
 /**
- * The pages a signed-out person sees: a brand panel on wide screens and the
- * action on the right. Sign-in itself happens at the organization's identity
+ * The app's pages for signed-out people (sign-in failed, signed out): a brand
+ * panel on wide screens and the action on the right. The local identity
+ * provider's own sign-in page repeats this layout and wording in its theme
+ * (infrastructure/keycloak/themes/itsc); keep the two in step. Sign-in itself happens at the organization's identity
  * provider (docs/adr/0011); these pages only lead there and back.
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
@@ -54,8 +56,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             Describe the problem. Get it fixed, or get it to IT.
           </p>
           <p className="max-w-md text-[15px] leading-relaxed text-ink-3">
-            Copilot answers from {ORGANIZATION.shortName}’s approved IT documentation and shows where
-            each step comes from. When a fix needs a technician, it hands over what you have already
+            Copilot answers from your organization’s approved IT documentation and shows where each
+            step comes from. When a fix needs a technician, it hands over what you have already
             tried, so you are not asked again.
           </p>
           <ul aria-label="What Copilot does" className="flex max-w-md flex-wrap gap-2">

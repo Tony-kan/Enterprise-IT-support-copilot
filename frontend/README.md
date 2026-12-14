@@ -42,19 +42,20 @@ needs none of them. Start Keycloak, Redis and the backend first
 The Next.js server is a backend-for-frontend
 ([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)):
 
-- **Signing in.** `/sign-in` is ITSC's own page: a brand panel and one
-  "Continue with your work account" button, which leads to `/auth/login`.
-  That starts the OIDC authorization-code flow with PKCE, and
-  `/auth/callback` finishes it. A failed attempt comes back to
-  `/sign-in?error=…` with an explanation. Tokens are stored in Redis; the
-  browser gets only a random session id in an httpOnly cookie.
-  `POST /auth/logout` ends both the ITSC session and the provider's.
+- **Signing in.** `/auth/login` starts the OIDC authorization-code flow with
+  PKCE at the identity provider, and `/auth/callback` finishes it. Locally,
+  the provider's page carries this app's design through a Keycloak theme
+  (`infrastructure/keycloak/themes/itsc`), so people see one sign-in page in
+  one design. A failed attempt lands on `/auth/error?error=…`, which explains
+  it and offers "Try again". Tokens are stored in Redis; the browser gets
+  only a random session id in an httpOnly cookie. `POST /auth/logout` ends
+  both the ITSC session and the provider's, then shows `/auth/signed-out`.
 - **Calling the API.** The browser calls `/api/v1/*` on this app. The route
   handler refreshes the access token when needed, attaches it and forwards
   the call to FastAPI. Call it through `api` from `@/lib/api`, never with a
   bare `fetch`.
-- **Signed out.** `src/proxy.ts` sends visitors without a session cookie to
-  `/sign-in`. A 401 from any API call goes straight to `/auth/login`
+- **Signed out.** `src/proxy.ts` sends visitors without a session cookie
+  straight to `/auth/login`, and so does a 401 from any API call
   (`src/app/providers.tsx`). If the provider's session is still alive, the
   person is signed back in without seeing a page.
 - **Roles.** `useCurrentUser()` loads the person from `/identity/me`. The
@@ -81,14 +82,13 @@ src/
 │   ├── globals.css        # Design tokens (palette, shadcn mapping, focus ring)
 │   ├── layout.tsx         # Root layout: fonts, metadata, providers
 │   ├── providers.tsx      # TanStack Query (401 -> sign in), Motion and tooltip providers
-│   ├── sign-in/           # ITSC's sign-in page
-│   ├── auth/              # login, callback, logout route handlers; signed-out page
+│   ├── auth/              # login, callback, logout route handlers; error and signed-out pages
 │   ├── api/v1/[...path]/  # Forwards browser API calls to FastAPI with the access token
 │   └── (app)/             # Signed-in shell: sidebar and header
 │       ├── chat/  tickets/  workspace/  knowledge/  analytics/  admin/
 ├── components/
 │   ├── app-shell/         # Sidebar, signed-in person, AreaGate, backend status, planned placeholder
-│   ├── auth/              # Split layout, illustration and sign-in button for signed-out pages
+│   ├── auth/              # Split layout, illustration and "Try again" button for signed-out pages
 │   ├── common/            # Product components shared by screens (Pill, PageHeader...)
 │   └── ui/                # shadcn/ui components
 ├── features/identity/     # useCurrentUser()

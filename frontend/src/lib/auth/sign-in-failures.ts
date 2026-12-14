@@ -1,4 +1,4 @@
-/** What went wrong, by the `error` the sign-in routes redirect to /sign-in with (login-flow.ts). */
+/** What went wrong, by the `error` the sign-in routes redirect to /auth/error with (login-flow.ts). */
 export const SIGN_IN_FAILURES = {
   expired: "Signing in took too long, or was started in another tab. Try again.",
   denied: "Sign-in was cancelled, or your organization’s sign-in service did not let you in.",

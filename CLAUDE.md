@@ -36,7 +36,7 @@ the overview is *planned*, not built.
   `backend/README.md` for layout and commands.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
   Redis 8 (frontend sessions) and Keycloak 26 (local identity provider, realm
-  with fictional CRDG users) on localhost ports 5434, 6380 and 8180. No object
+  with fictional CRDG users, login theme in the app's design) on localhost ports 5434, 6380 and 8180. No object
   storage yet (see `infrastructure/README.md`).
 - CI: GitHub Actions workflows for each application.
 - `docs/`: development guide, architecture overview, API conventions, ADRs.

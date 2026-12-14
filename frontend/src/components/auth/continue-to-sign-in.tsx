@@ -10,11 +10,11 @@ import { signInFailureText } from "@/lib/auth/sign-in-failures";
 import { cn } from "@/lib/utils";
 
 /**
- * The sign-in action: an explanation when the last attempt failed, and the
- * button that leads to the organization's identity provider. It is a link,
+ * Back to sign-in: an explanation of why the last attempt failed, and the
+ * button that leads to the organization's identity provider again. It is a link,
  * not a form: /auth/login is a route handler that redirects there.
  */
-export function ContinueToSignIn({ label = "Continue with your work account" }: { label?: string }) {
+export function ContinueToSignIn({ label = "Try again" }: { label?: string }) {
   const params = useSearchParams();
   const [leaving, setLeaving] = useState(false);
   const error = params.get("error");
@@ -45,7 +45,7 @@ export function ContinueToSignIn({ label = "Continue with your work account" }: 
 }
 
 /** Shown while the search params are read; the same button, without the error. */
-export function ContinueToSignInFallback({ label = "Continue with your work account" }: { label?: string }) {
+export function ContinueToSignInFallback({ label = "Try again" }: { label?: string }) {
   return (
     <a href={signInHref(safeReturnTo(null))} className={cn(buttonVariants({ variant: "dark", size: "touch" }), "w-full")}>
       <KeyRound aria-hidden />

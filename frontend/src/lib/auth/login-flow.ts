@@ -12,7 +12,7 @@ import {
   tokenResult,
 } from "./oidc";
 import { redisStore } from "./redis-store";
-import { safeReturnTo, signInPageHref } from "./return-to";
+import { safeReturnTo, signInErrorHref } from "./return-to";
 import { cookiesAreSecure, serverConfig } from "./server-config";
 import {
   LOGIN_STATE_TTL_SECONDS,
@@ -24,16 +24,16 @@ import {
   takeLoginState,
 } from "./session-store";
 
-/** Why sign-in failed, explained on /sign-in (sign-in-failures.ts). */
+/** Why sign-in failed, explained on /auth/error (sign-in-failures.ts). */
 export type SignInFailure = "expired" | "denied" | "unavailable" | "failed";
 
 function appUrl(path: string): URL {
   return new URL(path, serverConfig().APP_BASE_URL);
 }
 
-/** Back to the product's sign-in page with the reason, keeping where to return to when it is known. */
+/** To the page that explains the failure, keeping where to return to when it is known. */
 function failed(reason: SignInFailure, returnTo?: string): NextResponse {
-  const response = NextResponse.redirect(appUrl(signInPageHref({ error: reason, returnTo })), 303);
+  const response = NextResponse.redirect(appUrl(signInErrorHref({ error: reason, returnTo })), 303);
   response.cookies.delete({ name: LOGIN_COOKIE, path: "/auth/callback" });
   return response;
 }

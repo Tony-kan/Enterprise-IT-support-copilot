@@ -1,6 +1,7 @@
 {
   "realm": "crdg",
   "displayName": "CRDG (local development)",
+  "loginTheme": "itsc",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
