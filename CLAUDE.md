@@ -19,8 +19,16 @@ shows each person only the areas their roles allow.
 Employees raise tickets and follow their own; IT works a queue, triages (team,
 category, priority, affected service, assignee), adds replies and internal
 notes, and resolves with a written resolution. Requesters see only their own
-tickets and never IT's notes. Every other capability in the overview is
-*planned*, not built.
+tickets and never IT's notes.
+
+**Implemented:** the knowledge library (roadmap step 3, overview §4.2, §7.2;
+[ADR 0013](docs/adr/0013-document-storage-through-the-s3-api.md)). IT
+administrators upload documents (checked by content), describe them, set who
+may read them, add versions and archive them; files go to S3-compatible
+storage (SeaweedFS locally). Anyone may download a document they may read;
+that rule is one SQL condition (`knowledge/permissions.py`) for retrieval to
+reuse. Documents are not processed for search yet. Every other capability in
+the overview is *planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -28,8 +36,8 @@ tickets and never IT's notes. Every other capability in the overview is
   Prototype screens run on sample data (`src/mocks`) through `src/services`;
   they are not features. Areas not yet built show a planned placeholder. Call
   the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
-  `ApiError`). My tickets (`/tickets`) and the ticket queue (`/queue`) run on
-  the backend. Sign-in is real: the Next.js server is a backend-for-frontend
+  `ApiError`). My tickets (`/tickets`), the ticket queue (`/queue`) and the
+  knowledge library (`/knowledge`) run on the backend. Sign-in is real: the Next.js server is a backend-for-frontend
   (`src/lib/auth`, `src/app/auth`, `src/app/api/v1`) that keeps tokens in a
   Redis session and forwards API calls with the access token. Each page wraps
   its content in `AreaGate` (UX only). See `frontend/README.md`.
@@ -42,13 +50,16 @@ tickets and never IT's notes. Every other capability in the overview is
   append-only audit log lives in `app/core/audit.py`. `tickets` is built:
   tickets, their history, support teams and categories, with visibility
   enforced in the service's queries. Teams and categories are organisation
-  data loaded with `python -m app.seed seed/crdg.json`. Other modules have no
-  routes yet. LangGraph and the provider SDKs are not installed. See
+  data loaded with `python -m app.seed seed/crdg.json`. `knowledge` is built:
+  documents, versions and audiences, upload checks (`files.py`), the access
+  rule (`permissions.py`) and S3 storage (`app/core/storage.py`). Other
+  modules have no routes yet. LangGraph and the provider SDKs are not installed. See
   `backend/README.md` for layout and commands.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
-  Redis 8 (frontend sessions) and Keycloak 26 (local identity provider, realm
-  with fictional CRDG users, login theme in the app's design) on localhost ports 5434, 6380 and 8180. No object
-  storage yet (see `infrastructure/README.md`).
+  Redis 8 (frontend sessions), Keycloak 26 (local identity provider, realm
+  with fictional CRDG users, login theme in the app's design) and SeaweedFS
+  (S3-compatible document storage) on localhost ports 5434, 6380, 8180 and
+  8333 (see `infrastructure/README.md`).
 - CI: GitHub Actions workflows for each application.
 - `docs/`: development guide, architecture overview, API conventions, ADRs.
 
@@ -193,7 +204,10 @@ RFC 9457 problem details for API errors
 OIDC sign-in through a Next.js backend-for-frontend, with the API validating
 access tokens: PyJWT and httpx2 in the backend, `openid-client` and
 `@redis/client` in the frontend, Keycloak as the local identity provider only
-([ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
+([ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md));
+document storage through the S3 API with boto3, SeaweedFS locally instead of
+MinIO
+([ADR 0013](docs/adr/0013-document-storage-through-the-s3-api.md)).
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation

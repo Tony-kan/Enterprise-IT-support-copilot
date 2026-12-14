@@ -74,7 +74,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         </div>
         {/* PROJECT_OVERVIEW.md §20.11: say what is real. */}
         <p className="relative text-[13px] text-muted-foreground">
-          Prototype: sign-in and tickets are real; the other screens use sample data.
+          Prototype: sign-in, tickets and the knowledge library are real; the rest uses sample data.
         </p>
       </aside>
 
@@ -83,7 +83,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <Brand className="lg:hidden" />
           {children}
           <p className="text-[13px] text-muted-foreground lg:hidden">
-            Prototype: sign-in and tickets are real; the other screens use sample data.
+            Prototype: sign-in, tickets and the knowledge library are real; the rest uses sample data.
           </p>
         </div>
       </main>

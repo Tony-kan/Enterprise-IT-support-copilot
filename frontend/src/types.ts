@@ -103,37 +103,6 @@ export type Incident = {
   };
 };
 
-// ── Knowledge sources ───────────────────────────────────────────────────────
-
-export type StageState = "done" | "warn" | "active" | "todo";
-
-export type KnowledgeIssue = { doc: string; why: string; fix: string };
-
-export type KnowledgeSource = {
-  id: string;
-  name: string;
-  kind: string;
-  path: string;
-  items: string;
-  audience: string;
-  status: string;
-  tone: Tone;
-  synced: string;
-  schedule: string;
-  owner: string;
-  cited: string;
-  stages: StageState[];
-  stageNotes: string[];
-  issues: KnowledgeIssue[];
-};
-
-export type KnowledgeSummary = {
-  connected: number;
-  itemsIndexed: string;
-  needAttention: number;
-  lastFullSync: string;
-};
-
 // ── Analytics ───────────────────────────────────────────────────────────────
 
 export type RangeKey = "7d" | "30d" | "90d";

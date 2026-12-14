@@ -4,15 +4,15 @@
 
 | Component | State |
 |---|---|
-| Frontend (`frontend/`) | ITSC design system and app shell, and a clickable prototype of the screens built step by step from [docs/design/frontend-prototype.md](../design/frontend-prototype.md). Prototype screens run on sample data through a service layer and call no backend. Typed API client (Zod-validated responses, one `ApiError` type) and a backend readiness card on Administration. **Sign-in is real:** the Next.js server is a backend-for-frontend that runs OIDC sign-in, keeps tokens in Redis and forwards API calls with the access token; pages and navigation are gated by role (UX only). **My tickets and the IT ticket queue run on the backend.** |
-| Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. **Identity is implemented:** OIDC access-token validation, users, departments and role grants kept in step with tokens, `require_any_role`, an append-only audit log and `GET /identity/me`. **Tickets are implemented:** raising, queue, triage, replies and internal notes, resolution and per-ticket history, with visibility enforced in queries. Other modules have their routers mounted but no routes. No RAG or agent code. |
+| Frontend (`frontend/`) | ITSC design system and app shell, and a clickable prototype of the screens built step by step from [docs/design/frontend-prototype.md](../design/frontend-prototype.md). Prototype screens run on sample data through a service layer and call no backend. Typed API client (Zod-validated responses, one `ApiError` type) and a backend readiness card on Administration. **Sign-in is real:** the Next.js server is a backend-for-frontend that runs OIDC sign-in, keeps tokens in Redis and forwards API calls with the access token; pages and navigation are gated by role (UX only). **My tickets, the IT ticket queue and the knowledge library run on the backend.** |
+| Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. **Identity is implemented:** OIDC access-token validation, users, departments and role grants kept in step with tokens, `require_any_role`, an append-only audit log and `GET /identity/me`. **Tickets are implemented:** raising, queue, triage, replies and internal notes, resolution and per-ticket history, with visibility enforced in queries. **The knowledge library is implemented:** uploads checked by content, audiences per document as one SQL rule, versions, archiving and S3 storage. Other modules have their routers mounted but no routes. No RAG or agent code. |
 | CI | GitHub Actions running lint, typecheck and tests for each app; backend database tests run against a pgvector service container. |
-| Data services | Docker Compose runs PostgreSQL 18 with pgvector, Redis 8 and Keycloak 26 locally. The backend uses PostgreSQL; the frontend's server keeps sessions in Redis; Keycloak is the local identity provider. No object storage. |
+| Data services | Docker Compose runs PostgreSQL 18 with pgvector, Redis 8 and Keycloak 26 locally. The backend uses PostgreSQL and SeaweedFS (S3 API) for uploaded documents; the frontend's server keeps sessions in Redis; Keycloak is the local identity provider. |
 
 Of the MVP in [PROJECT_OVERVIEW.md](../../PROJECT_OVERVIEW.md) §16,
 authentication and organizational users (item 1, apart from user
-administration screens) and IT ticket creation and management (item 8) are
-implemented. Everything below this section is the **target**,
+administration screens), knowledge document upload and management (item 2)
+and IT ticket creation and management (item 8) are implemented. Everything below this section is the **target**,
 not the current system.
 
 ## Target architecture (planned)
@@ -147,6 +147,3 @@ Decisions not yet made. Each becomes an ADR once settled.
 - Whether to add audio interaction (overview §19) at all, and if so which
   speech-to-text and text-to-speech providers, or a self-hosted model for
   organizations that cannot send audio out.
-- Object storage for uploaded documents. MinIO no longer publishes a public
-  community image; SeaweedFS, RustFS and Garage are S3-compatible
-  candidates.

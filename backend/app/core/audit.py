@@ -25,6 +25,11 @@ class AuditAction:
     USER_UPDATED = "identity.user.updated"
     DEPARTMENT_CREATED = "identity.department.created"
     ACCESS_DENIED = "identity.access.denied"
+    DOCUMENT_CREATED = "knowledge.document.created"
+    DOCUMENT_UPDATED = "knowledge.document.updated"
+    DOCUMENT_VERSION_ADDED = "knowledge.document.version_added"
+    DOCUMENT_ARCHIVED = "knowledge.document.archived"
+    DOCUMENT_RESTORED = "knowledge.document.restored"
 
 
 class AuditEvent(Base):

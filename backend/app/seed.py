@@ -1,4 +1,4 @@
-"""Load an organisation's support teams and ticket categories.
+"""Load an organisation's support teams, ticket categories and knowledge categories.
 
     python -m app.seed seed/crdg.json
 
@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.db.session import create_engine, create_session_factory
+from app.modules.knowledge.models import KnowledgeCategory
 from app.modules.tickets.models import SupportTeam, TicketCategory
 
 
@@ -32,6 +33,7 @@ class CategorySeed(BaseModel):
 class SeedFile(BaseModel):
     support_teams: list[str] = []
     ticket_categories: list[CategorySeed] = []
+    knowledge_categories: list[str] = []
 
 
 async def load(session: AsyncSession, data: SeedFile) -> dict[str, int]:
@@ -52,10 +54,17 @@ async def load(session: AsyncSession, data: SeedFile) -> dict[str, int]:
             .values(name=category.name, default_team_id=team_id)
             .on_conflict_do_update(index_elements=["name"], set_={"default_team_id": team_id})
         )
+    for name in data.knowledge_categories:
+        await session.execute(
+            insert(KnowledgeCategory)
+            .values(name=name)
+            .on_conflict_do_nothing(index_elements=["name"])
+        )
     await session.commit()
     return {
         "support_teams": len(data.support_teams),
         "ticket_categories": len(data.ticket_categories),
+        "knowledge_categories": len(data.knowledge_categories),
     }
 
 
@@ -66,8 +75,8 @@ async def main(data: SeedFile, source: Path) -> None:
             counts = await load(session, data)
     finally:
         await engine.dispose()
-    teams, categories = counts["support_teams"], counts["ticket_categories"]
-    print(f"Loaded {teams} support teams and {categories} categories from {source}")
+    loaded = ", ".join(f"{count} {name.replace('_', ' ')}" for name, count in counts.items())
+    print(f"Loaded from {source}: {loaded}")
 
 
 if __name__ == "__main__":

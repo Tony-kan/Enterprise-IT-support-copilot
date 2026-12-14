@@ -22,5 +22,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Everything except the sign-in routes and pages, the API proxy (which
   // answers 401 in problem+json rather than redirecting) and static assets.
+  // Keep /api/ out: Next.js buffers request bodies for routes proxy runs on
+  // and cuts them at 10 MB, which would truncate document uploads.
   matcher: ["/((?!auth/|api/|_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|woff2?)$).*)"],
 };

@@ -14,8 +14,9 @@ run on its own; neither depends on the other to start.
 
 ## Data services
 
-PostgreSQL (with pgvector), Redis and Keycloak run in Docker. The backend needs
-PostgreSQL and Keycloak (for its signing keys). The frontend needs Redis (sign-in
+PostgreSQL (with pgvector), Redis, Keycloak and SeaweedFS run in Docker. The
+backend needs PostgreSQL, Keycloak (for its signing keys) and SeaweedFS (for
+uploaded documents). The frontend needs Redis (sign-in
 sessions) and Keycloak (sign-in).
 
 ```bash
@@ -23,8 +24,8 @@ cp .env.example .env       # repository root, first time only
 docker compose up -d --wait
 ```
 
-Postgres listens on `127.0.0.1:5434`, Redis on `127.0.0.1:6380` and Keycloak on
-`127.0.0.1:8180`. Sign in as one of the fictional CRDG demo users listed in
+Postgres listens on `127.0.0.1:5434`, Redis on `127.0.0.1:6380`, Keycloak on
+`127.0.0.1:8180` and SeaweedFS's S3 API on `127.0.0.1:8333`. Sign in as one of the fictional CRDG demo users listed in
 [infrastructure/README.md](../infrastructure/README.md#keycloak). Their password
 is `KEYCLOAK_DEMO_USER_PASSWORD` in the root `.env`.
 
@@ -151,3 +152,4 @@ Three values must match across files:
 | Keycloak client secret | `KEYCLOAK_ITSC_WEB_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` in the frontend's env file |
 | Redis password | `REDIS_PASSWORD` | Inside `REDIS_URL` in the frontend's env file |
 | Postgres credentials | `POSTGRES_*` | `DATABASE_URL` in `backend/.env` |
+| S3 credentials | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The same names in `backend/.env` |

@@ -44,7 +44,7 @@ describe("AreaGate", () => {
 
     renderGate("/knowledge");
 
-    expect(screen.getByRole("heading", { name: "You don’t have access to Knowledge sources" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "You don’t have access to Knowledge library" })).toBeTruthy();
     expect(screen.queryByText("Protected content")).toBeNull();
     expect(screen.getByRole("link", { name: "Go to Chat with Copilot" }).getAttribute("href")).toBe("/chat");
   });

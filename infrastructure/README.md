@@ -4,7 +4,8 @@ Configuration for the local development data services. They are defined in
 the root [docker-compose.yml](../docker-compose.yml); files in this folder are
 mounted into those containers.
 
-**Status:** the backend uses PostgreSQL. The frontend's server keeps sign-in
+**Status:** the backend uses PostgreSQL, and SeaweedFS for uploaded documents
+([ADR 0013](../docs/adr/0013-document-storage-through-the-s3-api.md)). The frontend's server keeps sign-in
 sessions in Redis, and both applications use Keycloak as the local identity
 provider ([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
 
@@ -15,13 +16,19 @@ provider ([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.m
 | `postgres` | `pgvector/pgvector:1.0.0-pg18` | `127.0.0.1:5434` | Application data; later document chunks and embeddings |
 | `redis` | `redis:8.8-alpine` | `127.0.0.1:6380` | Frontend sign-in sessions; later the Celery broker and caching |
 | `keycloak` | `keycloak/keycloak:26.7.3` | `127.0.0.1:8180` | Local stand-in for the organization's OIDC identity provider |
+| `seaweedfs` | `chrislusf/seaweedfs:4.57` | `127.0.0.1:8333` | S3-compatible storage for uploaded documents |
 
 Ports are bound to `127.0.0.1` only and can be changed in `.env`.
 
-**Object storage is not included yet.** The specification names MinIO, but
-MinIO no longer publishes its community image to Docker Hub, and quay.io now
-requires a login. An S3-compatible replacement (for example SeaweedFS, RustFS
-or Garage) will be chosen, with an ADR, when document ingestion needs it.
+**Object storage is SeaweedFS.** The specification named MinIO, but MinIO
+no longer publishes its community image. The backend speaks only the S3 API,
+so a deployment can use any S3-compatible service (ADR 0013).
+
+SeaweedFS's S3 credentials are `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`
+in the root `.env`, written to its config when the container starts. The
+backend creates its bucket (`S3_BUCKET`) on first use when
+`S3_CREATE_BUCKET=true`. Files live in the `seaweedfs-data` volume, so
+`docker compose down -v` deletes them along with the database.
 
 ## Usage
 

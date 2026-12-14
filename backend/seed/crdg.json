@@ -10,14 +10,55 @@
     "Security Operations"
   ],
   "ticket_categories": [
-    { "name": "Identity, authentication and account access", "default_team": "Identity & Access" },
-    { "name": "Network and connectivity", "default_team": "Network Operations" },
-    { "name": "Laptop and desktop", "default_team": "Workplace Support" },
-    { "name": "Software installation and applications", "default_team": "Workplace Apps" },
-    { "name": "Enterprise business applications", "default_team": "Business Applications" },
-    { "name": "Printers and peripheral devices", "default_team": "Workplace Support" },
-    { "name": "Retail and warehouse technology", "default_team": "Store Systems" },
-    { "name": "Email and collaboration tools", "default_team": "Workplace Support" },
-    { "name": "Security and policy requests", "default_team": "Security Operations" }
+    {
+      "name": "Identity, authentication and account access",
+      "default_team": "Identity & Access"
+    },
+    {
+      "name": "Network and connectivity",
+      "default_team": "Network Operations"
+    },
+    {
+      "name": "Laptop and desktop",
+      "default_team": "Workplace Support"
+    },
+    {
+      "name": "Software installation and applications",
+      "default_team": "Workplace Apps"
+    },
+    {
+      "name": "Enterprise business applications",
+      "default_team": "Business Applications"
+    },
+    {
+      "name": "Printers and peripheral devices",
+      "default_team": "Workplace Support"
+    },
+    {
+      "name": "Retail and warehouse technology",
+      "default_team": "Store Systems"
+    },
+    {
+      "name": "Email and collaboration tools",
+      "default_team": "Workplace Support"
+    },
+    {
+      "name": "Security and policy requests",
+      "default_team": "Security Operations"
+    }
+  ],
+  "knowledge_categories": [
+    "Identity and access",
+    "MFA",
+    "Remote access",
+    "Network",
+    "Endpoint support",
+    "Software",
+    "Applications",
+    "Printing",
+    "Email",
+    "Security",
+    "Service desk",
+    "Operations"
   ]
 }

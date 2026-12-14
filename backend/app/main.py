@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
+from app.core.storage import create_object_store
 from app.db.session import create_engine, create_session_factory
 from app.modules.identity.tokens import RemoteSigningKeys, TokenVerifier
 
@@ -43,6 +44,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.http_client = httpx2.AsyncClient(
         timeout=settings.oidc_http_timeout_seconds, follow_redirects=False
     )
+    # Uploaded documents. None when S3_BUCKET is unset (storage switched off).
+    app.state.object_store = create_object_store(settings)
     app.state.token_verifier = TokenVerifier(
         settings,
         RemoteSigningKeys(

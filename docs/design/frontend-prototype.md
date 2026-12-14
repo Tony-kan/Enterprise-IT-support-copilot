@@ -381,6 +381,25 @@ unit-tested function.
 
 ### 5.5 Knowledge sources (`/knowledge`)
 
+**Replaced in roadmap step 3 by the live Knowledge library**, for IT
+administrators. What follows was the prototype and is kept for reference:
+sources, sync and ingestion stages come back with real data in step 4.
+
+The library uses two panes:
+
+- **List:** an In use / Archived filter. Each row shows the title, a "Review
+  due" pill when overdue, "category · version · owner" and "Read by: …".
+- **Detail:**
+  - category, status and review pills, the title and the summary;
+  - notices when a document is archived or due a review;
+  - Who can read it / Owner / Last reviewed / Next review;
+  - **Download** the current file;
+  - **Edit details and access** (one form with the audience as Everyone, or
+    departments and roles to tick), **Upload a new version** and
+    Archive / Restore;
+  - the Versions list, with downloads.
+- **Add a document** uses the same form plus the file.
+
 - Header: "Knowledge sources", subtitle "What Copilot may answer from. Every
   answer cites one of these.", primary **Add a source** (visual only).
 - KPI row (auto-fit, min 170px): Sources connected · Items indexed · **Need

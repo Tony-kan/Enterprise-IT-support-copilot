@@ -55,6 +55,20 @@ class Settings(BaseSettings):
     # Seconds to wait for the identity provider when fetching its keys.
     oidc_http_timeout_seconds: float = 5.0
 
+    # --- Document storage: any S3-compatible service (docs/adr/0013) ---
+    # Locally SeaweedFS from docker-compose. When S3_BUCKET is unset, document
+    # storage is off and the knowledge routes answer 503 storage_unavailable.
+    s3_endpoint_url: str | None = None  # unset means AWS S3 itself
+    s3_region: str = "us-east-1"
+    s3_bucket: str | None = None
+    s3_access_key_id: SecretStr | None = None
+    s3_secret_access_key: SecretStr | None = None
+    # Create the bucket on first use. For local development only; a
+    # deployment provisions its bucket and keeps this off.
+    s3_create_bucket: bool = False
+    # Largest document accepted for upload, in bytes.
+    upload_max_bytes: int = 25 * 1024 * 1024
+
     @field_validator("database_url")
     @classmethod
     def require_psycopg_driver(cls, value: SecretStr) -> SecretStr:

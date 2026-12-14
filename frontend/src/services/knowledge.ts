@@ -1,11 +1,14 @@
-import { KNOWLEDGE_SOURCES, KNOWLEDGE_SUMMARY } from "@/mocks/knowledge";
-import type { KnowledgeSource, KnowledgeSummary } from "@/types";
+import { api } from "@/lib/api";
+import * as knowledge from "@/lib/api/knowledge";
 
-/** Knowledge sources Copilot may answer from. Sample data. */
-export async function getKnowledgeSources(): Promise<KnowledgeSource[]> {
-  return KNOWLEDGE_SOURCES;
-}
+/* The knowledge library, from the backend (roadmap step 3). */
 
-export async function getKnowledgeSummary(): Promise<KnowledgeSummary> {
-  return KNOWLEDGE_SUMMARY;
-}
+export const listDocuments = (status?: knowledge.DocumentStatus) => knowledge.listDocuments(api, status);
+export const getDocument = (id: string) => knowledge.getDocument(api, id);
+export const uploadDocument = (document: knowledge.NewDocument) => knowledge.uploadDocument(api, document);
+export const updateDocument = (id: string, changes: knowledge.DocumentChanges) =>
+  knowledge.updateDocument(api, id, changes);
+export const uploadVersion = (id: string, file: File, note?: string) => knowledge.uploadVersion(api, id, file, note);
+export const setDocumentStatus = (id: string, action: "archive" | "restore") =>
+  knowledge.setDocumentStatus(api, id, action);
+export const getLibraryOptions = () => knowledge.getLibraryOptions(api);

@@ -27,15 +27,19 @@ Every other capability in the specification is planned, not built.
   areas not yet built are marked planned. A typed API client and a backend
   readiness card. Real sign-in through the organization's identity provider
   (Keycloak locally), with navigation and pages shown by role. My tickets
-  and the IT ticket queue run on the backend.
+  and the IT ticket queue run on the backend, and so does the knowledge
+  library.
 - Backend: OIDC access-token validation, people, departments and roles kept
   in step with the identity provider, role checks and an append-only audit
   log, and `GET /api/v1/identity/me`. Tickets: raising, the IT queue,
   triage, replies and internal notes, resolution, and a full history per
-  ticket. The other functional areas have routers mounted but no routes yet. PostgreSQL access through SQLAlchemy and
+  ticket. Knowledge library: uploads checked by content, who may read each
+  document, versions and archiving, with files in S3-compatible storage. The
+  other functional areas have routers mounted but no routes yet. PostgreSQL access through SQLAlchemy and
   Alembic; a standard error format; liveness and readiness checks.
-- Infrastructure: Docker Compose for PostgreSQL with pgvector, Redis and
-  Keycloak (local identity provider with fictional CRDG demo users).
+- Infrastructure: Docker Compose for PostgreSQL with pgvector, Redis,
+  Keycloak (local identity provider with fictional CRDG demo users) and
+  SeaweedFS (S3-compatible document storage).
 
 ## Repository layout
 

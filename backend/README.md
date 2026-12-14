@@ -13,14 +13,19 @@ enforces product roles and audits changes and refusals. It serves
 Tickets are implemented too (roadmap step 2,
 [ADR 0012](../docs/adr/0012-ticket-visibility-and-organisation-data.md)):
 raising, the IT queue, triage, replies and internal notes, resolving and
-closing, with every change kept in the ticket's history. The other modules
-have their routers mounted but no routes yet.
+closing, with every change kept in the ticket's history.
+
+The knowledge library is implemented (roadmap step 3,
+[ADR 0013](../docs/adr/0013-document-storage-through-the-s3-api.md)):
+uploads checked by content, metadata, audiences, versions, archiving and
+permission-checked downloads, with files in S3-compatible storage. The other
+modules have their routers mounted but no routes yet.
 
 ## Stack
 
 Python 3.11+, FastAPI, Pydantic Settings, Uvicorn, SQLAlchemy 2 (async) with
-psycopg 3, Alembic, PyJWT (token validation) and httpx2 (fetching the identity
-provider's keys). Tooling: pytest, Ruff, mypy (strict).
+psycopg 3, Alembic, PyJWT (token validation), httpx2 (fetching the identity
+provider's keys), boto3 (document storage) and python-multipart (uploads). Tooling: pytest, Ruff, mypy (strict).
 
 LangChain/LangGraph, Celery, pgvector's Python package and the provider SDKs
 listed in the overview are not installed yet. Each is added with the first
@@ -82,6 +87,7 @@ app/
 ├── main.py            # create_app(): settings, database engine, CORS, errors, routers
 ├── core/
 │   ├── audit.py       # Append-only audit log: model and record_audit_event()
+│   ├── storage.py     # ObjectStore interface and the S3 implementation (ADR 0013)
 │   ├── config.py      # Settings, read from the environment / .env
 │   └── errors.py      # RFC 9457 problem responses (ADR 0009)
 ├── db/
@@ -100,6 +106,10 @@ app/
     │   ├── dependencies.py  # CurrentUserDep, require_any_role()
     │   └── router.py        # GET /identity/me
     ├── knowledge/     # §7.2  documents, metadata, permissions
+    │   ├── files.py         # upload checks: type by content, macros, encryption, zip bombs
+    │   ├── permissions.py   # who may read a document, as one SQL condition
+    │   ├── service.py       # library rules, versions, audit
+    │   └── router.py        # /knowledge routes
     ├── ingestion/     # §7.3  async document pipeline
     ├── retrieval/     # §7.4, §18  permission-aware search, web search
     ├── agent/         # §7.5, §7.6  LangGraph agent and tools

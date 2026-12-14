@@ -2,12 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { ANALYTICS } from "./analytics";
 import { DEFAULT_INCIDENT_ID, INCIDENTS, QUEUE } from "./incident";
-import { DEFAULT_SOURCE_ID, INGESTION_STAGES, KNOWLEDGE_SOURCES, KNOWLEDGE_SUMMARY } from "./knowledge";
 import { DEFAULT_SCENARIO_ID, SCENARIOS } from "./scenarios";
 
 /** Sample figures were adapted by hand; these keep them consistent with each other. */
-
-const count = (text: string) => Number(text.split(" ")[0].replaceAll(",", ""));
 
 describe("scenarios", () => {
   it("cannot step past the last step", () => {
@@ -43,25 +40,6 @@ describe("incident workspace", () => {
       const others = incident.affected.map((site) => site.ticket).filter((id) => id !== incident.id);
       expect(others.toSorted()).toEqual(incident.linked.toSorted());
     }
-  });
-});
-
-describe("knowledge sources", () => {
-  it("adds up to the summary", () => {
-    const total = KNOWLEDGE_SOURCES.reduce((sum, source) => sum + count(source.items), 0);
-    expect(total.toLocaleString("en-US")).toBe(KNOWLEDGE_SUMMARY.itemsIndexed);
-    expect(KNOWLEDGE_SUMMARY.connected).toBe(KNOWLEDGE_SOURCES.length);
-  });
-
-  it("has a state and a note for every ingestion stage", () => {
-    for (const source of KNOWLEDGE_SOURCES) {
-      expect(source.stages).toHaveLength(INGESTION_STAGES.length);
-      expect(source.stageNotes).toHaveLength(INGESTION_STAGES.length);
-    }
-  });
-
-  it("opens on a source that exists", () => {
-    expect(KNOWLEDGE_SOURCES.some((source) => source.id === DEFAULT_SOURCE_ID)).toBe(true);
   });
 });
 

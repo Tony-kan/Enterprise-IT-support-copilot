@@ -21,3 +21,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0010](0010-database-access-with-sqlalchemy-and-alembic.md) | Database access with async SQLAlchemy, psycopg 3 and Alembic | Accepted |
 | [0011](0011-oidc-sign-in-with-a-backend-for-frontend.md) | OIDC sign-in through a backend-for-frontend; the API validates access tokens | Accepted |
 | [0012](0012-ticket-visibility-and-organisation-data.md) | Ticket visibility, and support teams and categories as organisation data | Accepted |
+| [0013](0013-document-storage-through-the-s3-api.md) | Document storage through the S3 API, SeaweedFS locally | Accepted |

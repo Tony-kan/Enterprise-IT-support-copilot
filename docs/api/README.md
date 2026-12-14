@@ -47,9 +47,18 @@ Production disables both.
 | `POST` | `/api/v1/tickets/{ref}/close` | Requester | The requester closes their own ticket ("It's fixed"). | Implemented |
 | `PATCH` | `/api/v1/tickets/{ref}` | IT | Triage and progress: `status`, `priority`, `assignee_id`, `team_id`, `category_id`, `affected_service`, `resolution`. Send only what changes; `null` clears. | Implemented |
 
-"IT" means `it_technician` or `it_administrator`. Module routers are also
-mounted under `/api/v1/knowledge`, `/ingestion`, `/retrieval`, `/agent` and
-`/admin`, with no routes yet.
+| `GET` | `/api/v1/knowledge/documents` | IT admin | The library. `status=active` (default) or `archived`. | Implemented |
+| `POST` | `/api/v1/knowledge/documents` | IT admin | Multipart: `file` plus `title`, `summary`, `category_id`, `owner_id` (defaults to the uploader), `visibility` (`everyone`\|`restricted`), repeated `department_ids` and `roles`, `last_reviewed_on`, `next_review_on`, `note`. 201 with the document. | Implemented |
+| `GET` | `/api/v1/knowledge/documents/{id}` | IT admin | One document with every version. | Implemented |
+| `PATCH` | `/api/v1/knowledge/documents/{id}` | IT admin | Metadata and audience; send only what changes. `department_ids` and `roles` replace the whole list. | Implemented |
+| `POST` | `/api/v1/knowledge/documents/{id}/versions` | IT admin | Multipart `file` and optional `note`: a new current version. | Implemented |
+| `POST` | `/api/v1/knowledge/documents/{id}/archive`, `/restore` | IT admin | Withdraw a document, or bring it back. | Implemented |
+| `GET` | `/api/v1/knowledge/documents/{id}/file` | Readers | The current file for anyone allowed to read the document; `?version=n` for IT admins only. | Implemented |
+| `GET` | `/api/v1/knowledge/options` | IT admin | Categories, departments, possible owners and roles for the library forms. | Implemented |
+
+"IT" means `it_technician` or `it_administrator`; "IT admin" means
+`it_administrator`. Module routers are also mounted under
+`/api/v1/ingestion`, `/retrieval`, `/agent` and `/admin`, with no routes yet.
 
 ### Tickets
 
@@ -95,6 +104,36 @@ Visibility and the rules below are decided by the backend
 
 `department` is null when the token names none. `roles` lists only product
 roles and may be empty: the person is signed in but may use nothing.
+
+### Knowledge library
+
+Files go to S3-compatible storage
+([ADR 0013](../adr/0013-document-storage-through-the-s3-api.md)).
+
+- **Who may download a document**
+  ([`permissions.py`](../../backend/app/modules/knowledge/permissions.py),
+  the rule retrieval will reuse):
+  - the document must be active;
+  - the caller must hold at least one product role;
+  - then either the document is for `everyone`, or the caller's department
+    or one of their roles is listed.
+
+  Everyone else gets 404 `document_not_found`, exactly like a missing
+  document. IT administrators can open every document and every version.
+- **Uploads** must be PDF, DOCX, TXT or MD, checked by content.
+  - A refused upload answers 422 with `unsupported_file_type`,
+    `file_content_mismatch`, `unsafe_file` (encrypted, macros, zip bomb) or
+    `upload_rejected` (empty).
+  - Too large is 413 `file_too_large`; the limit is `UPLOAD_MAX_BYTES`,
+    25 MB by default.
+  - A document's owner must hold an IT role (422 `invalid_document`
+    otherwise).
+- **Storage** that is switched off or unreachable answers 503
+  `storage_unavailable`, and nothing is stored.
+- **`review_due`** is true once `next_review_on` has passed. Answers from
+  such a document will warn that it may be out of date (§18.7).
+- **Audit.** Creating, updating, adding versions, archiving and restoring
+  are audited. Audience changes record the audience before and after.
 
 ## Authentication errors
 
