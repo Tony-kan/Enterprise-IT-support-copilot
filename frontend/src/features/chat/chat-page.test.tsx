@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Conversation, Message, Source, StepInfo } from "@/lib/api/agent";
@@ -21,6 +21,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace }
 const { ChatPage } = await import("./chat-page");
 
 const ID = "7d2f8a1e-3b4c-4d5e-8f60-718293a4b5c6";
+const OTHER_ID = "0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9";
 const DOC = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const QUESTION = "The card reader on till 3 is not found";
 const AT = "2026-12-15T09:00:00+00:00";
@@ -88,6 +89,11 @@ function renderChat() {
   );
 }
 
+// Every screen shows the person's conversations; tests that care set their own.
+beforeEach(() => {
+  services.listConversations.mockResolvedValue([]);
+});
+
 function ask(text: string) {
   fireEvent.change(screen.getByLabelText("Your question"), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Ask" }));
@@ -146,20 +152,49 @@ describe("ChatPage, a new conversation", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("lists earlier conversations", async () => {
-    services.listConversations.mockResolvedValue([{ id: ID, title: "VPN drops at home", updatedAt: AT }]);
+  it("lists the person's conversations under day headings", async () => {
+    services.listConversations.mockResolvedValue([
+      { id: ID, title: "VPN drops at home", updatedAt: new Date().toISOString() },
+      { id: OTHER_ID, title: "Printer jams", updatedAt: "2020-01-01T09:00:00Z" },
+    ]);
     renderChat();
 
-    const link = await screen.findByRole("link", { name: /VPN drops at home/ });
-    expect(link.getAttribute("href")).toBe(`/chat?c=${ID}`);
+    const list = await screen.findByRole("navigation", { name: "Your conversations" });
+    const today = within(list).getByRole("region", { name: "Today" });
+    expect(within(today).getByRole("link", { name: "VPN drops at home" }).getAttribute("href")).toBe(`/chat?c=${ID}`);
+    expect(within(list).getByRole("region", { name: "Older" }).textContent).toContain("Printer jams");
   });
 
-  it("reports earlier conversations that failed to load, not as having none", async () => {
+  it("says when there are no conversations yet", async () => {
+    renderChat();
+
+    expect(await screen.findByText("Your conversations will appear here.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("reports conversations that failed to load, not as having none, and loads them again on request", async () => {
     services.listConversations.mockRejectedValue(new ApiError({ kind: "http", status: 500, message: "Down" }));
     renderChat();
 
-    expect((await screen.findByRole("alert")).textContent).toContain("could not be loaded");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("could not be loaded");
+    expect(screen.queryByText("Your conversations will appear here.")).toBeNull();
     expect(screen.getByLabelText("Your question")).toBeTruthy();
+
+    services.listConversations.mockResolvedValue([{ id: ID, title: "VPN drops at home", updatedAt: AT }]);
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "VPN drops at home" })).toBeTruthy();
+  });
+
+  it("opens the conversations in a drawer, which closes once one is chosen", async () => {
+    services.listConversations.mockResolvedValue([{ id: ID, title: "VPN drops at home", updatedAt: AT }]);
+    renderChat();
+
+    fireEvent.click(screen.getByRole("button", { name: "Conversations" }));
+    const drawer = await screen.findByRole("dialog", { name: "Your conversations" });
+    fireEvent.click(await within(drawer).findByRole("link", { name: "VPN drops at home" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
 
@@ -169,6 +204,19 @@ describe("ChatPage, an open conversation", () => {
     search = new URLSearchParams({ c: ID });
   });
   afterEach(cleanup);
+
+  it("marks the open conversation in the list beside it", async () => {
+    services.getConversation.mockResolvedValue(conversation());
+    services.listConversations.mockResolvedValue([
+      { id: OTHER_ID, title: "Printer jams", updatedAt: AT },
+      { id: ID, title: "VPN drops at home", updatedAt: AT },
+    ]);
+    renderChat();
+
+    const list = await screen.findByRole("navigation", { name: "Your conversations" });
+    expect(within(list).getByRole("link", { name: "VPN drops at home" }).getAttribute("aria-current")).toBe("page");
+    expect(within(list).getByRole("link", { name: "Printer jams" }).getAttribute("aria-current")).toBeNull();
+  });
 
   it("shows the answer with its citations linked to the sources", async () => {
     services.getConversation.mockResolvedValue(conversation());

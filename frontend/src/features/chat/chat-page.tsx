@@ -7,14 +7,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ChatBubble } from "@/components/common/chat-bubble";
 import { PageHeader } from "@/components/common/page-header";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
-import { buttonVariants } from "@/components/ui/button";
-import { relativeTime } from "@/features/tickets/ticket-text";
 import { type Conversation, STEP_RESULT_LABEL, type StepResult } from "@/lib/api/agent";
 import { ApiError } from "@/lib/api/errors";
 
 import { Composer } from "./composer";
+import { ConversationHistory, ConversationHistorySheet, NewConversationLink } from "./conversation-history";
 import { Reply } from "./reply";
-import { useAsk, useConversation, useConversations } from "./use-conversation";
+import { useAsk, useConversation } from "./use-conversation";
 
 const TITLE = "Chat with Copilot";
 
@@ -22,11 +21,37 @@ const TITLE = "Chat with Copilot";
  * Chat with Copilot: questions answered only from the approved IT documents
  * the person may read, with the sources each answer cites
  * (PROJECT_OVERVIEW.md §7.4, §18.7). The open conversation lives in ?c=.
+ *
+ * The person's conversations sit in a rail beside the open one when there is
+ * room (sized by the container, so the navigation's state does not matter),
+ * and in a drawer behind a "Conversations" button when there is not.
  */
 export function ChatPage() {
   const id = useSearchParams().get("c");
-  // A fresh screen per conversation: drafts and errors do not carry across.
-  return <ChatSession key={id ?? "new"} id={id} />;
+  return (
+    <div className="@container flex-1">
+      <div className="flex gap-8">
+        <aside className="sticky top-8 hidden max-h-[calc(100svh-4rem)] w-64 shrink-0 flex-col gap-4 self-start overflow-y-auto border-r border-line pr-5 @[1040px]:flex">
+          <NewConversationLink className="justify-start" />
+          <ConversationHistory currentId={id} />
+        </aside>
+        <div className="min-w-0 flex-1">
+          {/* A fresh screen per conversation: drafts and errors do not carry across. */}
+          <ChatSession key={id ?? "new"} id={id} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** What the rail offers, for when it is hidden: the list in a drawer, and a new conversation. */
+function NarrowActions({ id }: { id: string | null }) {
+  return (
+    <div className="flex flex-wrap gap-2 @[1040px]:hidden">
+      <ConversationHistorySheet currentId={id} />
+      {id && <NewConversationLink />}
+    </div>
+  );
 }
 
 function ChatSession({ id }: { id: string | null }) {
@@ -80,11 +105,11 @@ function ChatSession({ id }: { id: string | null }) {
         <PageHeader
           title={TITLE}
           subtitle="Ask about an IT problem in your own words. Answers come only from the approved IT documents you’re allowed to read, with their sources."
+          actions={<NarrowActions id={id} />}
         />
         {pending && <Exchange sent={pending} searching />}
         {sendError}
         {composer}
-        {!pending && <RecentConversations />}
       </Column>
     );
   }
@@ -92,7 +117,7 @@ function ChatSession({ id }: { id: string | null }) {
   if (conversation.isPending) {
     return (
       <Column>
-        <PageHeader title={TITLE} />
+        <PageHeader title={TITLE} actions={<NarrowActions id={id} />} />
         <LoadingBlock label="Loading the conversation" />
       </Column>
     );
@@ -101,7 +126,7 @@ function ChatSession({ id }: { id: string | null }) {
     const missing = conversation.error instanceof ApiError && conversation.error.status === 404;
     return (
       <Column>
-        <PageHeader title={TITLE} actions={<NewConversation />} />
+        <PageHeader title={TITLE} actions={<NarrowActions id={id} />} />
         {missing ? (
           <p role="alert" className="text-base text-ink-2">
             This conversation doesn’t exist, or it isn’t yours.{" "}
@@ -121,7 +146,7 @@ function ChatSession({ id }: { id: string | null }) {
 
   return (
     <Column>
-      <PageHeader title={TITLE} subtitle={conversation.data.title} actions={<NewConversation />} />
+      <PageHeader title={TITLE} subtitle={conversation.data.title} actions={<NarrowActions id={id} />} />
       <Messages
         conversation={conversation.data}
         pending={pending}
@@ -138,14 +163,6 @@ function ChatSession({ id }: { id: string | null }) {
 
 function Column({ children }: { children: ReactNode }) {
   return <div className="mx-auto flex w-full max-w-[720px] flex-col gap-6">{children}</div>;
-}
-
-function NewConversation() {
-  return (
-    <Link href="/chat" className={buttonVariants({ variant: "secondaryOutline", size: "touch" })}>
-      New conversation
-    </Link>
-  );
 }
 
 /** What the person sent, on its way, and Copilot working on the reply. */
@@ -218,40 +235,6 @@ function Messages({
           <Exchange sent={pending} searching={searching} />
         </div>
       )}
-    </section>
-  );
-}
-
-/** The person's earlier conversations. A failed read says so; it is never shown as having none. */
-function RecentConversations() {
-  const conversations = useConversations();
-  if (conversations.isPending) return null;
-  if (conversations.isError) {
-    return (
-      <LoadError onRetry={() => void conversations.refetch()} retrying={conversations.isFetching}>
-        Your earlier conversations could not be loaded. You can still ask a new question.
-      </LoadError>
-    );
-  }
-  if (conversations.data.length === 0) return null;
-  return (
-    <section aria-labelledby="recent-heading" className="flex flex-col gap-2">
-      <h2 id="recent-heading" className="text-sm font-semibold text-ink-3">
-        Earlier conversations
-      </h2>
-      <ul className="flex flex-col divide-y divide-line-soft rounded-xl border border-line bg-surface">
-        {conversations.data.map((c) => (
-          <li key={c.id}>
-            <Link
-              href={`/chat?c=${c.id}`}
-              className="flex min-h-11 items-center justify-between gap-4 px-4 py-2.5 hover:bg-surface-2"
-            >
-              <span className="min-w-0 truncate text-[15px] text-ink">{c.title}</span>
-              <span className="shrink-0 text-sm text-muted-foreground">{relativeTime(c.updatedAt)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

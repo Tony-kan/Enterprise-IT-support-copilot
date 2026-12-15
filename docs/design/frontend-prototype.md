@@ -195,11 +195,16 @@ What remains below is the original scenario design, kept as a reference for
 the handover to IT in step 8. The built screen:
 
 - One centred column of at most 720px. The header is "Chat with Copilot",
-  with the conversation's title and a "New conversation" link once one is
-  open.
-- A new conversation shows the composer and the person's earlier
-  conversations. If that list fails to load, the screen says so and offers
-  a retry; it does not show the person as having none.
+  with the conversation's title once one is open.
+- The person's conversations sit in a 256px rail to the left of the column
+  when the content area is at least 1040px wide (a container query, so the
+  navigation's state does not matter): "New conversation" at the top, then
+  titles under Today, Yesterday, Previous 7 days and Older, the open one
+  marked (`aria-current="page"`). The rail is sticky and scrolls on its own.
+  Narrower, the header offers "Conversations", which opens the same list in
+  a drawer from the left, and "New conversation" once one is open. A list
+  that fails to load says so and offers a retry; it does not show the person
+  as having none.
 - Composer: a textarea of 2-2000 characters. Enter sends and Shift+Enter
   starts a new line. The hint says never to type a password. A question that
   fails to send goes back in the box, with an alert.
