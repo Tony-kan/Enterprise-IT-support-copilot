@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { ApiClient } from "./client";
 
-/* Keyword search over the documents the caller may read (docs/api/README.md). */
+/* Search over the documents the caller may read, by keyword and by meaning (docs/api/README.md). */
 
 /** Wraps each match in a snippet (backend/app/modules/retrieval/service.py). */
 export const HIGHLIGHT_START = "\u0002";
@@ -16,7 +16,7 @@ const resultSchema = z
     heading: z.string().nullable(),
     page: z.number().int().nullable(),
     snippet: z.string(),
-    rank: z.number(),
+    score: z.number(),
     review_due: z.boolean(),
   })
   .transform((r) => ({
@@ -26,12 +26,23 @@ const resultSchema = z
     heading: r.heading,
     page: r.page,
     snippet: r.snippet,
-    rank: r.rank,
+    score: r.score,
     reviewDue: r.review_due,
   }));
 export type SearchResult = z.infer<typeof resultSchema>;
 
-export const searchResponseSchema = z.object({ query: z.string(), results: z.array(resultSchema) });
+/**
+ * Whether search by meaning took part. `not_configured`: the server has no
+ * embedding model, so search is by keyword. `unavailable`: the model could not
+ * be reached just now, so these results match words only.
+ */
+export const semanticSchema = z.enum(["used", "not_configured", "unavailable"]);
+
+export const searchResponseSchema = z.object({
+  query: z.string(),
+  semantic: semanticSchema,
+  results: z.array(resultSchema),
+});
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
 
 export function searchKnowledge(client: ApiClient, query: string) {
@@ -47,7 +58,10 @@ export function snippetParts(snippet: string): { text: string; match: boolean }[
       continue;
     }
     const [match, ...rest] = piece.split(HIGHLIGHT_END);
-    if (match) parts.push({ text: match, match: true });
+    const last = parts.at(-1);
+    // Adjacent matches ("E" then "-42") read as one.
+    if (match && last?.match) last.text += match;
+    else if (match) parts.push({ text: match, match: true });
     const after = rest.join("");
     if (after) parts.push({ text: after, match: false });
   }

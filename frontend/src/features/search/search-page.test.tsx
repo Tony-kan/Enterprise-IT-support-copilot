@@ -21,7 +21,7 @@ const RESULT = {
   heading: "Connecting",
   page: null,
   snippet: `Open ${S}GlobalConnect${E} and sign in with your work account.`,
-  rank: 0.4,
+  score: 0.032,
   reviewDue: false,
 };
 
@@ -53,7 +53,7 @@ describe("SearchPage", () => {
 
   it("shows each passage with its matches highlighted and a link to the document", async () => {
     search = new URLSearchParams("q=GlobalConnect");
-    services.searchKnowledge.mockResolvedValue({ query: "GlobalConnect", results: [RESULT] });
+    services.searchKnowledge.mockResolvedValue({ semantic: "used", query: "GlobalConnect", results: [RESULT] });
     renderSearch();
 
     const mark = await screen.findByText("GlobalConnect", { selector: "mark" });
@@ -64,6 +64,7 @@ describe("SearchPage", () => {
   it("highlights matches in the heading too", async () => {
     search = new URLSearchParams("q=reporting share");
     services.searchKnowledge.mockResolvedValue({
+      semantic: "used",
       query: "reporting share",
       results: [{ ...RESULT, heading: `Connecting to the ${S}reporting${E} ${S}share${E}`, page: 3 }],
     });
@@ -80,6 +81,7 @@ describe("SearchPage", () => {
   it("never interprets document text as markup", async () => {
     search = new URLSearchParams("q=img");
     services.searchKnowledge.mockResolvedValue({
+      semantic: "used",
       query: "img",
       results: [{ ...RESULT, snippet: `Paste <${S}img${E} src=x onerror=alert(1)> here` }],
     });
@@ -92,7 +94,7 @@ describe("SearchPage", () => {
 
   it("warns that a passage may be out of date", async () => {
     search = new URLSearchParams("q=vpn");
-    services.searchKnowledge.mockResolvedValue({ query: "vpn", results: [{ ...RESULT, reviewDue: true }] });
+    services.searchKnowledge.mockResolvedValue({ semantic: "used", query: "vpn", results: [{ ...RESULT, reviewDue: true }] });
     renderSearch();
 
     expect(await screen.findByText("May be out of date")).toBeTruthy();
@@ -100,7 +102,7 @@ describe("SearchPage", () => {
 
   it("says nothing matched, in words that do not reveal hidden documents", async () => {
     search = new URLSearchParams("q=reporting share");
-    services.searchKnowledge.mockResolvedValue({ query: "reporting share", results: [] });
+    services.searchKnowledge.mockResolvedValue({ semantic: "used", query: "reporting share", results: [] });
     renderSearch();
 
     const message = await screen.findByText(/^No approved document you can read matches/);
@@ -108,6 +110,33 @@ describe("SearchPage", () => {
       "No approved document you can read matches “reporting share”. Try other words, or ask IT in a ticket.",
     );
     expect(message.getAttribute("role")).toBe("status");
+  });
+
+  it("says when results match words only because meaning is unavailable", async () => {
+    search = new URLSearchParams("q=vpn");
+    services.searchKnowledge.mockResolvedValue({ semantic: "unavailable", query: "vpn", results: [RESULT] });
+    renderSearch();
+
+    expect(await screen.findByText(/^Matching by meaning is unavailable right now/)).toBeTruthy();
+    expect(screen.getByText("GlobalConnect", { selector: "mark" })).toBeTruthy();
+  });
+
+  it("says so when nothing matched while meaning was unavailable", async () => {
+    search = new URLSearchParams("q=vpn");
+    services.searchKnowledge.mockResolvedValue({ semantic: "unavailable", query: "vpn", results: [] });
+    renderSearch();
+
+    expect(await screen.findByText(/^Matching by meaning is unavailable right now/)).toBeTruthy();
+    expect(screen.getByText(/^No approved document you can read matches/)).toBeTruthy();
+  });
+
+  it.each(["used", "not_configured"])("adds no notice when meaning is %s", async (semantic) => {
+    search = new URLSearchParams("q=vpn");
+    services.searchKnowledge.mockResolvedValue({ semantic, query: "vpn", results: [RESULT] });
+    renderSearch();
+
+    await screen.findByText("GlobalConnect", { selector: "mark" });
+    expect(screen.queryByText(/Matching by meaning is unavailable/)).toBeNull();
   });
 
   it("tells a failed search apart from finding nothing", async () => {

@@ -24,6 +24,11 @@ dependencies = [
     # Text extraction from uploaded documents: PDF, and DOCX's XML parsed safely.
     "pypdf>=7.4.0,<8",
     "defusedxml>=0.7.1,<0.8",
+    # Embeddings through any OpenAI-compatible endpoint, Gemini's included (ADR 0015).
+    "langchain-core>=1.9.5,<2",
+    "langchain-openai>=1.8.10,<2",
+    # The vector column type for SQLAlchemy (pgvector itself is already enabled).
+    "pgvector>=0.5.1,<0.6",
 ]
 
 [project.optional-dependencies]
@@ -69,3 +74,8 @@ plugins = ["pydantic.mypy"]
 script_location = "%(here)s/migrations"
 prepend_sys_path = ["."]
 file_template = "%%(year)d%%(month).2d%%(day).2d_%%(rev)s_%%(slug)s"
+
+# pgvector ships no type information.
+[[tool.mypy.overrides]]
+module = ["pgvector.*"]
+ignore_missing_imports = true

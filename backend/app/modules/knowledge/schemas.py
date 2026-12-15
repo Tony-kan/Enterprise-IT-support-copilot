@@ -31,6 +31,10 @@ class VersionOut(BaseModel):
     processing_error: str | None
     processed_at: datetime | None
     chunk_count: int | None
+    # Search by meaning (docs/adr/0015): the model its passages were embedded
+    # with, or null and `embedding_error` saying why it is found by keyword only.
+    embedding_model: str | None
+    embedding_error: str | None
 
     @classmethod
     def of(cls, version: VersionView) -> "VersionOut":
@@ -47,6 +51,8 @@ class VersionOut(BaseModel):
             processing_error=version.processing_error,
             processed_at=version.processed_at,
             chunk_count=version.chunk_count,
+            embedding_model=version.embedding_model,
+            embedding_error=version.embedding_error,
         )
 
 

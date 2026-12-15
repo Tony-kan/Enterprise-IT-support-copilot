@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Signature algorithms an identity provider may use for access tokens.
@@ -75,6 +75,31 @@ class Settings(BaseSettings):
     # stored but cannot be processed; they show as failed with a reason.
     celery_broker_url: SecretStr | None = None
 
+    # --- Models (docs/adr/0015) ---
+    # Any OpenAI-compatible endpoint: Gemini's own
+    # (https://generativelanguage.googleapis.com/v1beta/openai/), OpenAI, or a
+    # local server. Embeddings use these too unless EMBEDDING_* overrides them.
+    llm_base_url: str | None = None
+    llm_api_key: SecretStr | None = None
+
+    # Embeddings for search by meaning. When EMBEDDING_MODEL is unset, search
+    # is keyword-only and says so.
+    embedding_model: str | None = None
+    embedding_base_url: str | None = None
+    embedding_api_key: SecretStr | None = None
+    # Ask the model for shorter vectors. Unset means the model's own size.
+    embedding_dimensions: int | None = Field(default=None, ge=64, le=4096)
+    # Put before every search query, for models that embed queries and
+    # passages differently (gemini-embedding-2: "task: search result | query: ").
+    embedding_query_prefix: str = ""
+    # Passages less similar than this (cosine, -1 to 1) to a query are not
+    # found by meaning; keywords may still find them. Model-specific: measure
+    # it with the retrieval evaluation (docs/evaluation.md). Unset: no floor.
+    embedding_min_similarity: float | None = Field(default=None, ge=-1, le=1)
+    # Seconds a search waits for its query to be embedded before falling back
+    # to keyword search.
+    embedding_query_timeout_seconds: float = 8.0
+
     @field_validator("database_url")
     @classmethod
     def require_psycopg_driver(cls, value: SecretStr) -> SecretStr:
@@ -96,11 +121,50 @@ class Settings(BaseSettings):
             )
         return value
 
+    @field_validator(
+        "llm_base_url",
+        "llm_api_key",
+        "embedding_model",
+        "embedding_base_url",
+        "embedding_api_key",
+        mode="before",
+    )
+    @classmethod
+    def blank_is_unset(cls, value: object) -> object:
+        # `EMBEDDING_MODEL=` in a .env file switches the feature off, not on.
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def effective_embedding_base_url(self) -> str | None:
+        return self.embedding_base_url or self.llm_base_url
+
+    @property
+    def effective_embedding_api_key(self) -> SecretStr | None:
+        return self.embedding_api_key or self.llm_api_key
+
+    @property
+    def embedding_model_id(self) -> str | None:
+        """The model named with its vector size, stored with every vector.
+
+        Vectors from different models, or of different sizes, cannot be
+        compared; search only compares those made with this id.
+        """
+        if self.embedding_model is None:
+            return None
+        if self.embedding_dimensions is None:
+            return self.embedding_model
+        return f"{self.embedding_model}@{self.embedding_dimensions}"
+
     @model_validator(mode="after")
     def require_https_identity_provider(self) -> Self:
-        # Keys fetched over plain HTTP could be swapped in transit. Local
-        # development talks to Keycloak on localhost, which is allowed.
-        for name, url in (("OIDC_ISSUER", self.oidc_issuer), ("OIDC_JWKS_URL", self.oidc_jwks_url)):
+        # Keys fetched over plain HTTP could be swapped in transit, and model
+        # API keys read. Local servers on localhost are allowed plain http.
+        for name, url in (
+            ("OIDC_ISSUER", self.oidc_issuer),
+            ("OIDC_JWKS_URL", self.oidc_jwks_url),
+            ("LLM_BASE_URL", self.llm_base_url),
+            ("EMBEDDING_BASE_URL", self.embedding_base_url),
+        ):
             if url is None:
                 continue
             parts = urlsplit(url)

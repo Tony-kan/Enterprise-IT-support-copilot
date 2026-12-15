@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
+from app.core.embeddings import create_embedder
 from app.core.errors import register_exception_handlers
 from app.core.storage import create_object_store
 from app.db.session import create_engine, create_session_factory
@@ -49,6 +50,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.object_store = create_object_store(settings)
     # Background processing of uploads. None when CELERY_BROKER_URL is unset.
     app.state.processing_queue = create_queue(settings)
+    # Embeds search queries. None when EMBEDDING_MODEL is unset: keyword only.
+    app.state.embedder = create_embedder(settings)
     app.state.token_verifier = TokenVerifier(
         settings,
         RemoteSigningKeys(

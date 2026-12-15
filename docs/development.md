@@ -66,6 +66,23 @@ routes answer 503 `identity_provider_unavailable`.
 
 Full command list: [backend/README.md](../backend/README.md).
 
+### Search by meaning
+
+Search works by keyword with no model at all. To add search by meaning
+([ADR 0015](adr/0015-hybrid-retrieval-with-gemini-embeddings.md)), put a
+Gemini API key in `backend/.env` as `LLM_API_KEY`, uncomment
+`EMBEDDING_MODEL=gemini-embedding-2`, restart the API and the worker, then
+embed the documents processed before:
+
+```bash
+python -m app.embed_missing   # queues them; the worker must be running
+```
+
+New uploads are embedded as they are processed. If the provider cannot be
+reached, documents stay searchable by keyword, and the library says why.
+
+To measure retrieval, see [evaluation.md](evaluation.md).
+
 ## Running from the repository root
 
 After each application has been set up once (above), the root `package.json`
@@ -119,7 +136,7 @@ These are the same checks CI runs.
 | App | Commands |
 |---|---|
 | Frontend | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` |
-| Backend | `ruff check .`, `ruff format --check .`, `mypy app tests`, `pytest` |
+| Backend | `ruff check .`, `ruff format --check .`, `mypy app tests evaluation`, `pytest` |
 
 Backend tests marked `db` run only when `TEST_DATABASE_URL` points at a
 PostgreSQL database with pgvector. They migrate it up and down, so use a

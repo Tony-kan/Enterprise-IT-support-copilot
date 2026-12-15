@@ -4,10 +4,15 @@ A chunk belongs to one version of one document. Who may read it is not copied
 here: search joins each chunk to its document and applies the document's
 audience at query time (knowledge/permissions.py), so a permission change
 takes effect at once, without reprocessing (docs/adr/0014).
+
+Each passage may also carry a vector for search by meaning (docs/adr/0015),
+with the id of the model that made it: vectors are compared only with others
+from the same model.
 """
 
 import uuid
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import Computed, ForeignKey, Index, Integer, Text
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
@@ -44,3 +49,9 @@ class DocumentChunk(Base):
             persisted=True,
         ),
     )
+    # The passage's meaning as a vector, and the model (and size) that made it.
+    # NULL when the version could not be embedded: it is then found by keyword
+    # only. No fixed size, so the model can change without a migration; search
+    # scans exactly rather than through an index (docs/adr/0015).
+    embedding: Mapped[list[float] | None] = mapped_column(Vector())
+    embedding_model: Mapped[str | None] = mapped_column(Text)

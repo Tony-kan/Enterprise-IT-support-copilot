@@ -116,6 +116,11 @@ class DocumentVersion(Base):
     processing_error: Mapped[str | None] = mapped_column(Text)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     chunk_count: Mapped[int | None] = mapped_column(Integer)
+    # Search by meaning (docs/adr/0015): the model the passages were embedded
+    # with, or why they were not. A ready version without embeddings is still
+    # found by keyword.
+    embedding_model: Mapped[str | None] = mapped_column(Text)
+    embedding_error: Mapped[str | None] = mapped_column(Text)
 
 
 class DocumentDepartment(Base):

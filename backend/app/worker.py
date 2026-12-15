@@ -1,8 +1,9 @@
 """The background worker: `celery -A app.worker worker --loglevel=INFO`.
 
-It processes uploaded document versions for search (docs/adr/0014). It uses
-the same settings as the API (backend/.env), and needs the database, document
-storage and the broker.
+It processes uploaded document versions for search (docs/adr/0014) and
+embeds their passages for search by meaning (docs/adr/0015). It uses the same
+settings as the API (backend/.env), and needs the database, document storage,
+the broker and, for embeddings, the model provider.
 """
 
 import asyncio
@@ -11,6 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.config import get_settings
+from app.core.embeddings import create_embedder
 from app.core.storage import StorageUnavailableError, create_object_store
 from app.db.session import create_engine, create_session_factory
 from app.modules.ingestion.queue import TASK_NAME, celery_app
@@ -45,9 +47,13 @@ def process_version_task(self: Any, version_id: str) -> str | None:
             )
         )
         return "failed"
+    # Made per task, like the engine: its HTTP client belongs to one event loop.
+    embedder = create_embedder(settings)
     try:
         status = asyncio.run(
-            _with_session(lambda s: process_version(s, store, target, now=datetime.now(UTC)))
+            _with_session(
+                lambda s: process_version(s, store, embedder, target, now=datetime.now(UTC))
+            )
         )
     except StorageUnavailableError as exc:
         if self.request.retries >= self.max_retries:

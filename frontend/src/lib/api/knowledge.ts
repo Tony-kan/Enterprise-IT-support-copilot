@@ -28,6 +28,9 @@ const versionSchema = z
     processing_error: z.string().nullable(),
     processed_at: timestamp.nullable(),
     chunk_count: z.number().int().nullable(),
+    // Null when the passages have no vectors: found by keyword only, and why.
+    embedding_model: z.string().nullable(),
+    embedding_error: z.string().nullable(),
   })
   .transform((v) => ({
     number: v.number,
@@ -42,6 +45,8 @@ const versionSchema = z
     processingError: v.processing_error,
     processedAt: v.processed_at,
     chunkCount: v.chunk_count,
+    embeddingModel: v.embedding_model,
+    embeddingError: v.embedding_error,
   }));
 export type DocumentVersion = z.infer<typeof versionSchema>;
 

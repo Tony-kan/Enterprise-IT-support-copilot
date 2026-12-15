@@ -10,6 +10,7 @@ is built.
 | [development.md](development.md) | Local setup, running both applications, checks, CI |
 | [architecture/overview.md](architecture/overview.md) | What exists today, the target architecture and the retrieval-routing diagram |
 | [api/README.md](api/README.md) | HTTP API conventions and the current endpoint list |
+| [evaluation.md](evaluation.md) | How quality is measured: the retrieval evaluation and its latest results |
 | [design/frontend-prototype.md](design/frontend-prototype.md) | ITSC's design tokens, screens and the clickable prototype's build plan |
 | [adr/](adr/README.md) | Architecture decision records |
 

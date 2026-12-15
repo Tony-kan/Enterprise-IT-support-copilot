@@ -39,3 +39,6 @@ build/
 
 # Local data volumes
 infrastructure/data/
+
+# Retrieval evaluation embedding cache
+backend/evaluation/retrieval/.cache/

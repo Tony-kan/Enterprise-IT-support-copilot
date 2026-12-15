@@ -1,0 +1,66 @@
+{
+  "_about": "Retrieval evaluation set for the fictional CRDG (PROJECT_OVERVIEW.md §6, §15). Every document and question is invented. Relevance is judged per document. An empty `relevant` list means the corpus holds no answer the asker may read: the right result is nothing.",
+  "personas": {
+    "retail": { "department": "Retail Operations", "roles": ["employee"] },
+    "warehouse": { "department": "Warehouse and Inventory Management", "roles": ["employee"] },
+    "finance": { "department": "Finance and Accounting", "roles": ["employee"] },
+    "hr": { "department": "Human Resources", "roles": ["employee"] },
+    "technician": { "department": "Information Technology", "roles": ["employee", "it_technician"] }
+  },
+  "documents": [
+    { "key": "vpn-connection", "title": "Connecting to the VPN" },
+    { "key": "mfa-device-replacement", "title": "Replacing your MFA device" },
+    { "key": "password-reset", "title": "Password reset and account lockout" },
+    { "key": "wifi-stores", "title": "Wi-Fi in stores and warehouses" },
+    { "key": "label-printer", "title": "Warehouse label printers (LP-40)" },
+    { "key": "pos-terminal", "title": "POS terminal troubleshooting" },
+    { "key": "handheld-scanner", "title": "Handheld barcode scanners (HS-200)" },
+    { "key": "shared-mailbox", "title": "Shared mailboxes" },
+    { "key": "software-request", "title": "Requesting software" },
+    { "key": "laptop-slow", "title": "A laptop that is slow or overheating" },
+    { "key": "phishing-report", "title": "Reporting suspicious email and security incidents" },
+    { "key": "erp-month-end", "title": "Ledgerline ERP: month-end close access", "departments": ["Finance and Accounting"] },
+    { "key": "payroll-system", "title": "Payroll system access for HR", "departments": ["Human Resources"] },
+    { "key": "firewall-change", "title": "Firewall change procedure", "roles": ["it_technician", "it_administrator"] }
+  ],
+  "questions": [
+    { "id": "exact-01", "kind": "exact", "asked_by": "retail", "text": "GlobalConnect error 809", "relevant": ["vpn-connection"] },
+    { "id": "exact-02", "kind": "exact", "asked_by": "retail", "text": "POS E-42", "relevant": ["pos-terminal"] },
+    { "id": "exact-03", "kind": "exact", "asked_by": "warehouse", "text": "LP-40 flashing red light", "relevant": ["label-printer"] },
+    { "id": "exact-04", "kind": "exact", "asked_by": "warehouse", "text": "HS-200 session expired", "relevant": ["handheld-scanner"] },
+    { "id": "exact-05", "kind": "exact", "asked_by": "retail", "text": "send as shared mailbox", "relevant": ["shared-mailbox"] },
+    { "id": "exact-06", "kind": "exact", "asked_by": "retail", "text": "account lockout 15 minutes", "relevant": ["password-reset"] },
+    { "id": "exact-07", "kind": "exact", "asked_by": "finance", "text": "Company Portal install", "relevant": ["software-request"] },
+    { "id": "exact-08", "kind": "exact", "asked_by": "hr", "text": "Report phishing button", "relevant": ["phishing-report"] },
+    { "id": "exact-09", "kind": "exact", "asked_by": "retail", "text": "CRDG-Guest password", "relevant": ["wifi-stores"] },
+    { "id": "exact-10", "kind": "exact", "asked_by": "finance", "text": "Ledgerline period locked", "relevant": ["erp-month-end"] },
+    { "id": "exact-11", "kind": "exact", "asked_by": "technician", "text": "firewall rule rollback", "relevant": ["firewall-change"] },
+    { "id": "exact-12", "kind": "exact", "asked_by": "hr", "text": "payslip correction after payroll run", "relevant": ["payroll-system"] },
+
+    { "id": "meaning-01", "kind": "paraphrase", "asked_by": "retail", "text": "I can't reach the office systems when I'm working from my house", "relevant": ["vpn-connection"] },
+    { "id": "meaning-02", "kind": "paraphrase", "asked_by": "retail", "text": "my phone with the sign-in codes was stolen", "relevant": ["mfa-device-replacement", "phishing-report"] },
+    { "id": "meaning-03", "kind": "paraphrase", "asked_by": "retail", "text": "customers can't pay by card at the till", "relevant": ["pos-terminal"] },
+    { "id": "meaning-04", "kind": "paraphrase", "asked_by": "warehouse", "text": "stickers are stuck inside the machine at the packing bench", "relevant": ["label-printer"] },
+    { "id": "meaning-05", "kind": "paraphrase", "asked_by": "warehouse", "text": "the barcode gun keeps dropping off the network", "relevant": ["handheld-scanner"] },
+    { "id": "meaning-06", "kind": "paraphrase", "asked_by": "retail", "text": "I forgot my login and I'm at home", "relevant": ["password-reset"] },
+    { "id": "meaning-07", "kind": "paraphrase", "asked_by": "finance", "text": "how do I get a program that isn't in the app store", "relevant": ["software-request"] },
+    { "id": "meaning-08", "kind": "paraphrase", "asked_by": "hr", "text": "my computer is really sluggish and the fan is loud", "relevant": ["laptop-slow"] },
+    { "id": "meaning-09", "kind": "paraphrase", "asked_by": "finance", "text": "I think I got a fake message asking me to pay an invoice", "relevant": ["phishing-report"] },
+    { "id": "meaning-10", "kind": "paraphrase", "asked_by": "retail", "text": "internet for visitors in the shop", "relevant": ["wifi-stores"] },
+    { "id": "meaning-11", "kind": "paraphrase", "asked_by": "retail", "text": "I need to read the emails sent to our store's address", "relevant": ["shared-mailbox"] },
+    { "id": "meaning-12", "kind": "paraphrase", "asked_by": "retail", "text": "new handset, how do I move my authenticator", "relevant": ["mfa-device-replacement"] },
+    { "id": "meaning-13", "kind": "paraphrase", "asked_by": "retail", "text": "the till slips are coming out faint", "relevant": ["pos-terminal"] },
+    { "id": "meaning-14", "kind": "paraphrase", "asked_by": "warehouse", "text": "the scanner runs out of charge before lunch", "relevant": ["handheld-scanner"] },
+    { "id": "meaning-15", "kind": "paraphrase", "asked_by": "finance", "text": "I can't post adjustments at the end of the month", "relevant": ["erp-month-end"] },
+    { "id": "meaning-16", "kind": "paraphrase", "asked_by": "technician", "text": "how do I open a port for a store system", "relevant": ["firewall-change"] },
+
+    { "id": "restricted-01", "kind": "restricted", "asked_by": "retail", "text": "Ledgerline month-end close role", "relevant": [] },
+    { "id": "restricted-02", "kind": "restricted", "asked_by": "retail", "text": "payroll system access", "relevant": [] },
+    { "id": "restricted-03", "kind": "restricted", "asked_by": "finance", "text": "firewall change maintenance window", "relevant": [] },
+
+    { "id": "none-01", "kind": "no-answer", "asked_by": "retail", "text": "how do I book annual leave", "relevant": [] },
+    { "id": "none-02", "kind": "no-answer", "asked_by": "warehouse", "text": "what is on the canteen menu this week", "relevant": [] },
+    { "id": "none-03", "kind": "no-answer", "asked_by": "finance", "text": "how do I claim fuel costs for a delivery trip", "relevant": [] },
+    { "id": "none-04", "kind": "no-answer", "asked_by": "hr", "text": "how do I order new business cards", "relevant": [] }
+  ]
+}

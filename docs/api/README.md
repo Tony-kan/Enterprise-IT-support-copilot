@@ -56,7 +56,7 @@ Production disables both.
 | `GET` | `/api/v1/knowledge/documents/{id}/file` | Readers | The current file for anyone allowed to read the document; `?version=n` for IT admins only. | Implemented |
 | `GET` | `/api/v1/knowledge/options` | IT admin | Categories, departments, possible owners and roles for the library forms. | Implemented |
 | `POST` | `/api/v1/knowledge/documents/{id}/reprocess` | IT admin | Process the current version again. | Implemented |
-| `GET` | `/api/v1/retrieval/search` | Any role | Keyword search over the documents the caller may read. `q` (2-200 characters), `limit` (1-50, default 10). | Implemented |
+| `GET` | `/api/v1/retrieval/search` | Any role | Search the documents the caller may read, by keyword and by meaning. `q` (2-200 characters), `limit` (1-50, default 10). | Implemented |
 
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
 `it_administrator`. Module routers are also mounted under
@@ -137,6 +137,12 @@ Files go to S3-compatible storage
   and `chunk_count` ([ADR 0014](../adr/0014-background-processing-and-keyword-search.md)).
   A failed version says why: no text found (scans need OCR, which is not
   available), unreadable file, or processing not started.
+- **Search by meaning.** `embedding_model` names the model a ready version's
+  passages were embedded with. When it is null the version is found by
+  keyword only, and `embedding_error` says why: no model configured, or the
+  provider refused or could not be reached
+  ([ADR 0015](../adr/0015-hybrid-retrieval-with-gemini-embeddings.md)).
+  Reprocess tries again.
 - **`review_due`** is true once `next_review_on` has passed. Answers from
   such a document will warn that it may be out of date (§18.7).
 - **Audit.** Creating, updating, adding versions, archiving and restoring
@@ -144,20 +150,33 @@ Files go to S3-compatible storage
 
 ### Search
 
-`GET /api/v1/retrieval/search?q=…` returns `{query, results}`. Each result has
-`document_id`, `title`, `version`, `heading`, `page`, `snippet`, `rank` and
-`review_due`.
+`GET /api/v1/retrieval/search?q=…` returns `{query, semantic, results}`. Each
+result has `document_id`, `title`, `version`, `heading`, `page`, `snippet`,
+`score` and `review_due`.
+
+- **Ranking** ([ADR 0015](../adr/0015-hybrid-retrieval-with-gemini-embeddings.md)).
+  Passages are ranked by keyword (at least half of the query's words) and by
+  meaning (embedding similarity above a floor), and the two rankings are
+  fused. `score` is the fused score: higher is better, and it is comparable
+  only within one response.
+- **`semantic`** says whether search by meaning took part: `used`;
+  `not_configured` when the server has no embedding model; `unavailable`
+  when the model could not embed the query just now. In the last two cases
+  the results come from keywords only. `unavailable` is degraded, not
+  failed: say so, because passages worded differently may be missing.
 
 - **Which passages.** Only the current, processed version of active
   documents the caller may read is searched, through the same rule as
   downloads. There is no administrator exception.
 - **Hidden documents.** A document outside the caller's audience never
   appears, so "restricted" reads exactly like "no match" (§18.7).
-- **Highlights.** `heading` and `snippet` wrap each match in `\u0002` … `\u0003`.
-  Render them as text, highlighting between the markers; they are never
-  HTML.
+- **Highlights.** `heading` and `snippet` wrap each matching word in
+  `\u0002` … `\u0003`. Render them as text, highlighting between the
+  markers; they are never HTML. A passage found by meaning alone may have no
+  highlight.
 - **Limits.** At most two passages per document; an empty list when nothing
-  matches. A query of only common words ("the and of") matches nothing.
+  matches. A query of only common words ("the and of") matches nothing by
+  keyword.
 
 ## Authentication errors
 

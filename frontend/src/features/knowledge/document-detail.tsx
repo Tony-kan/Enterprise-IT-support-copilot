@@ -83,6 +83,11 @@ export function DocumentDetail({
         {current.processingStatus === "failed" && current.processingError && (
           <p className="text-[15px] text-danger-ink">{current.processingError}</p>
         )}
+        {current.processingStatus === "ready" && !current.embeddingModel && (
+          <p className="text-[15px] text-warn-ink">
+            Found by its words only, not by meaning.{current.embeddingError ? ` ${current.embeddingError}` : ""}
+          </p>
+        )}
         {(current.processingStatus === "queued" || current.processingStatus === "processing") && (
           <p className="text-sm text-muted-foreground">This updates by itself. It usually takes a few seconds.</p>
         )}

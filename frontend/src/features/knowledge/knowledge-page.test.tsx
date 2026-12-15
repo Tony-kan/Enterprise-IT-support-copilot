@@ -205,6 +205,33 @@ describe("KnowledgePage", () => {
     expect(search.textContent).toContain("Searchable · 12 passages");
   });
 
+  it("says when a searchable document is found by its words only, and why", async () => {
+    services.getDocument.mockResolvedValue(
+      documentDetail({
+        currentVersion: {
+          ...DOC.currentVersion,
+          embeddingModel: null,
+          embeddingError: "The embedding provider could not be reached.",
+        },
+      }),
+    );
+    renderLibrary();
+
+    const search = await screen.findByRole("region", { name: "Search" });
+    expect(search.textContent).toContain("Searchable · 12 passages");
+    expect(search.textContent).toContain(
+      "Found by its words only, not by meaning. The embedding provider could not be reached.",
+    );
+    expect(within(search).getByRole("button", { name: "Reprocess" })).toBeTruthy();
+  });
+
+  it("says nothing about meaning when the document was embedded", async () => {
+    renderLibrary();
+
+    const search = await screen.findByRole("region", { name: "Search" });
+    expect(search.textContent).not.toContain("words only");
+  });
+
   it("shows why processing failed and lets the administrator try again", async () => {
     const failed = documentDetail({
       currentVersion: {

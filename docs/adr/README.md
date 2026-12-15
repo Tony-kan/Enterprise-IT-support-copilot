@@ -23,3 +23,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0012](0012-ticket-visibility-and-organisation-data.md) | Ticket visibility, and support teams and categories as organisation data | Accepted |
 | [0013](0013-document-storage-through-the-s3-api.md) | Document storage through the S3 API, SeaweedFS locally | Accepted |
 | [0014](0014-background-processing-and-keyword-search.md) | Background document processing with Celery, keyword search in PostgreSQL | Accepted |
+| [0015](0015-hybrid-retrieval-with-gemini-embeddings.md) | Hybrid retrieval: Gemini embeddings in pgvector, fused with keyword search | Accepted |

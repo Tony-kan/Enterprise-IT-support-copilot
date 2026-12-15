@@ -82,9 +82,11 @@ Run from `backend/` with the virtual environment active.
 | `celery -A app.worker worker --loglevel=INFO --pool=solo` | Worker that processes uploaded documents |
 | `pytest`                                 | Tests (`db` tests need `TEST_DATABASE_URL`; no identity provider needed) |
 | `ruff check .` / `ruff format .`         | Lint / format                         |
-| `mypy app tests`                         | Type check                            |
+| `mypy app tests evaluation`              | Type check                            |
 | `alembic upgrade head`                   | Apply migrations                      |
 | `python -m app.seed seed/crdg.json`      | Load support teams and ticket categories (idempotent) |
+| `python -m app.embed_missing`            | Queue documents not yet embedded with the configured model |
+| `python -m evaluation.retrieval`         | Retrieval evaluation; needs `EVAL_DATABASE_URL` (docs/evaluation.md) |
 | `alembic revision --autogenerate -m "…"` | New migration from model changes      |
 
 Interactive API docs are at http://localhost:8000/docs outside production.
@@ -97,6 +99,7 @@ app/
 ├── core/
 │   ├── audit.py       # Append-only audit log: model and record_audit_event()
 │   ├── storage.py     # ObjectStore interface and the S3 implementation (ADR 0013)
+│   ├── embeddings.py  # Embedder: any OpenAI-compatible /embeddings, safe errors (ADR 0015)
 │   ├── config.py      # Settings, read from the environment / .env
 │   └── errors.py      # RFC 9457 problem responses (ADR 0009)
 ├── db/
@@ -122,10 +125,10 @@ app/
     ├── ingestion/     # §7.3  async document pipeline
     │   ├── extract.py       # text and headings from PDF, DOCX, TXT, MD
     │   ├── chunking.py      # passages for search
-    │   ├── service.py       # queued -> processing -> ready | failed
+    │   ├── service.py       # queued -> processing -> ready | failed; embeds passages
     │   └── queue.py         # publishing to Celery; app/worker.py runs the tasks
     ├── retrieval/     # §7.4, §18  permission-aware search, web search
-    │   └── service.py       # keyword search (PostgreSQL full-text), same rule as downloads
+    │   └── service.py       # hybrid search: keyword + meaning, fused; same rule as downloads
     ├── agent/         # §7.5, §7.6  LangGraph agent and tools
     ├── tickets/       # §7.7, §7.8  tickets and handover
     │   ├── models.py        # tickets, ticket_events, support_teams, ticket_categories
@@ -133,6 +136,8 @@ app/
     │   └── router.py        # /tickets routes
     └── admin/         # §7.9  analytics and configuration
 migrations/            # Alembic environment and versions
+evaluation/retrieval/  # Fictional corpus, questions and the retrieval evaluation
+app/embed_missing.py   # Queue documents for embedding after a model change
 seed/crdg.json         # Organisation data for the fictional CRDG (app/seed.py loads it)
 tests/                 # Unit tests; tests/integration needs a database
                        # tests/identity_support.py signs test tokens with a throwaway key

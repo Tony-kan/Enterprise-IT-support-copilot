@@ -73,6 +73,8 @@ class VersionView:
     processing_error: str | None
     processed_at: datetime | None
     chunk_count: int | None
+    embedding_model: str | None
+    embedding_error: str | None
 
 
 @dataclass(frozen=True)
@@ -141,6 +143,8 @@ async def _versions(
                 processing_error=version.processing_error,
                 processed_at=version.processed_at,
                 chunk_count=version.chunk_count,
+                embedding_model=version.embedding_model,
+                embedding_error=version.embedding_error,
             )
         )
     return versions

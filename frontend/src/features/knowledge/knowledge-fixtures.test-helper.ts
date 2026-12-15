@@ -26,6 +26,8 @@ const VERSION_1 = {
   processingError: null,
   processedAt: "2026-12-01T09:00:05Z",
   chunkCount: 12,
+  embeddingModel: "gemini-embedding-2",
+  embeddingError: null,
 };
 
 export function documentDetail(overrides: Partial<KnowledgeDocumentDetail> = {}): KnowledgeDocumentDetail {

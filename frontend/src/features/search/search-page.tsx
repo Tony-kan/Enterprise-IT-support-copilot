@@ -10,15 +10,18 @@ import { LoadError, LoadingBlock } from "@/components/common/query-state";
 import { DIVIDER_LIST } from "@/components/common/surfaces";
 import { Button } from "@/components/ui/button";
 import { fileHref } from "@/lib/api/knowledge";
-import { type SearchResult, snippetParts } from "@/lib/api/retrieval";
+import { type SearchResponse, type SearchResult, snippetParts } from "@/lib/api/retrieval";
 import { searchKnowledge } from "@/services/retrieval";
 
 const MIN_LENGTH = 2;
 
+type SearchSemantic = SearchResponse["semantic"];
+
 /**
- * Keyword search over the approved documents the person may read. Nothing
- * else is searched, and a document they may not read never appears: to them
- * it does not exist (PROJECT_OVERVIEW.md §18.7). The query lives in ?q=.
+ * Search over the approved documents the person may read, by their words and
+ * by meaning. Nothing else is searched, and a document they may not read never
+ * appears: to them it does not exist (PROJECT_OVERVIEW.md §18.7). The query
+ * lives in ?q=.
  */
 export function SearchPage() {
   const router = useRouter();
@@ -41,7 +44,7 @@ export function SearchPage() {
     <div className="flex max-w-[760px] flex-col gap-6">
       <PageHeader
         title="Search knowledge"
-        subtitle="Approved IT documents you’re allowed to read. Matches are highlighted."
+        subtitle="Approved IT documents you’re allowed to read. Words that match are highlighted."
       />
       <form role="search" onSubmit={submit} className="flex flex-wrap gap-2">
         <label htmlFor="search-text" className="sr-only">
@@ -70,11 +73,15 @@ export function SearchPage() {
           The search could not be completed. This is not the same as finding nothing; try again.
         </LoadError>
       ) : results.data.results.length === 0 ? (
-        <p role="status" className="text-[15px] text-ink-2">
-          No approved document you can read matches “{query}”. Try other words, or ask IT in a ticket.
-        </p>
+        <>
+          <MeaningUnavailable semantic={results.data.semantic} />
+          <p role="status" className="text-[15px] text-ink-2">
+            No approved document you can read matches “{query}”. Try other words, or ask IT in a ticket.
+          </p>
+        </>
       ) : (
         <section aria-label="Results" className="flex flex-col gap-2">
+          <MeaningUnavailable semantic={results.data.semantic} />
           <p role="status" className="text-sm text-muted-foreground">
             {results.data.results.length} {results.data.results.length === 1 ? "passage" : "passages"} for “{query}”
           </p>
@@ -86,6 +93,20 @@ export function SearchPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Search still worked, by words only: say so, because a passage that says the
+ * same thing in other words may be missing (degraded, not failed).
+ */
+function MeaningUnavailable({ semantic }: { semantic: SearchSemantic }) {
+  if (semantic !== "unavailable") return null;
+  return (
+    <p className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn-ink">
+      Matching by meaning is unavailable right now, so these results match your words only. Passages that say the same
+      thing in other words may be missing; try again later.
+    </p>
   );
 }
 

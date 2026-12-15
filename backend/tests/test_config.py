@@ -41,3 +41,32 @@ def test_local_keycloak_over_http_is_allowed() -> None:
     settings = make_settings(oidc_issuer="http://localhost:8180/realms/crdg")
 
     assert settings.oidc_issuer == "http://localhost:8180/realms/crdg"
+
+
+def test_embeddings_use_the_llm_endpoint_unless_given_their_own() -> None:
+    shared = make_settings(llm_base_url="https://models.example/v1", llm_api_key="k1")
+    own = make_settings(
+        llm_base_url="https://models.example/v1",
+        llm_api_key="k1",
+        embedding_base_url="https://embed.example/v1",
+        embedding_api_key="k2",
+    )
+
+    assert shared.effective_embedding_base_url == "https://models.example/v1"
+    assert shared.effective_embedding_api_key is not None
+    assert shared.effective_embedding_api_key.get_secret_value() == "k1"
+    assert own.effective_embedding_base_url == "https://embed.example/v1"
+    assert own.effective_embedding_api_key is not None
+    assert own.effective_embedding_api_key.get_secret_value() == "k2"
+    assert "k1" not in repr(shared)
+
+
+def test_a_blank_embedding_model_switches_embeddings_off() -> None:
+    assert make_settings(embedding_model="").embedding_model_id is None
+
+
+@pytest.mark.parametrize("name", ["llm_base_url", "embedding_base_url"])
+def test_model_endpoints_must_use_https_except_on_localhost(name: str) -> None:
+    with pytest.raises(ValidationError, match="must use https"):
+        make_settings(**{name: "http://models.example/v1"})
+    make_settings(**{name: "http://localhost:11434/v1"})

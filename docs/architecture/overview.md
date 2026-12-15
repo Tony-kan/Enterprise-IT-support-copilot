@@ -5,7 +5,7 @@
 | Component | State |
 |---|---|
 | Frontend (`frontend/`) | ITSC design system and app shell, and a clickable prototype of the screens built step by step from [docs/design/frontend-prototype.md](../design/frontend-prototype.md). Prototype screens run on sample data through a service layer and call no backend. Typed API client (Zod-validated responses, one `ApiError` type) and a backend readiness card on Administration. **Sign-in is real:** the Next.js server is a backend-for-frontend that runs OIDC sign-in, keeps tokens in Redis and forwards API calls with the access token; pages and navigation are gated by role (UX only). **My tickets, the IT ticket queue, the knowledge library and search run on the backend.** |
-| Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. **Identity is implemented:** OIDC access-token validation, users, departments and role grants kept in step with tokens, `require_any_role`, an append-only audit log and `GET /identity/me`. **Tickets are implemented:** raising, queue, triage, replies and internal notes, resolution and per-ticket history, with visibility enforced in queries. **The knowledge library is implemented:** uploads checked by content, audiences per document as one SQL rule, versions, archiving and S3 storage. **Processing and keyword search are implemented:** a Celery worker extracts and chunks uploads; search uses PostgreSQL full-text search with the same permission rule. Other modules have their routers mounted but no routes. No RAG or agent code. |
+| Backend (`backend/`) | FastAPI app factory with CORS, RFC 9457 error responses, async SQLAlchemy sessions, Alembic migrations (pgvector enabled), and liveness and readiness checks. **Identity is implemented:** OIDC access-token validation, users, departments and role grants kept in step with tokens, `require_any_role`, an append-only audit log and `GET /identity/me`. **Tickets are implemented:** raising, queue, triage, replies and internal notes, resolution and per-ticket history, with visibility enforced in queries. **The knowledge library is implemented:** uploads checked by content, audiences per document as one SQL rule, versions, archiving and S3 storage. **Processing and hybrid search are implemented:** a Celery worker extracts, chunks and embeds uploads (Gemini embeddings in pgvector); search fuses PostgreSQL full-text and vector rankings, both inside the same permission rule, and is measured by a retrieval evaluation. Other modules have their routers mounted but no routes. No answer generation or agent code. |
 | CI | GitHub Actions running lint, typecheck and tests for each app; backend database tests run against a pgvector service container. |
 | Data services | Docker Compose runs PostgreSQL 18 with pgvector, Redis 8 and Keycloak 26 locally. The backend uses PostgreSQL and SeaweedFS (S3 API) for uploaded documents, and Redis as the Celery broker; the frontend's server keeps sessions in Redis; Keycloak is the local identity provider. |
 
@@ -13,8 +13,10 @@ Of the MVP in [PROJECT_OVERVIEW.md](../../PROJECT_OVERVIEW.md) §16,
 authentication and organizational users (item 1, apart from user
 administration screens), knowledge document upload and management (item 2),
 asynchronous document ingestion (item 3, without OCR) and IT ticket creation
-and management (item 8) are implemented. Retrieval is keyword-only and
-permission-aware; semantic search and answers (items 4-7) are not built. Everything below this section is the **target**,
+and management (item 8) are implemented. Permission-aware hybrid retrieval
+(item 4: keyword and Gemini embeddings, fused) is implemented and evaluated
+([docs/evaluation.md](../evaluation.md)); answers, the agent and handover
+(items 5-7) are not built. Everything below this section is the **target**,
 not the current system.
 
 ## Target architecture (planned)

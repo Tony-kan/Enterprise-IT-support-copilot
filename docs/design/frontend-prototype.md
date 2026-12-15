@@ -404,6 +404,9 @@ The library uses two panes:
   (waiting, processing, "Searchable · N passages", or "Not processed" with
   the reason) and offers Reprocess. List rows carry a pill while a document
   is not searchable, and the screen refreshes itself while processing runs.
+- **Since step 5:** a searchable document that could not be embedded says
+  "Found by its words only, not by meaning." with the reason; Reprocess
+  tries again.
 
 **Search knowledge (`/search`, every role):** one search field and a Search
 button, with the query kept in `?q=`. Each result shows the title, "May be
@@ -415,6 +418,10 @@ messages differ by case:
   documents are never hinted at.
 - **Failed search:** says plainly that this is not the same as finding
   nothing, and offers a retry.
+- **Meaning unavailable** (since step 5): results still show, above them a
+  warning that they match the person's words only and that passages worded
+  differently may be missing. A passage found by meaning alone may have no
+  highlight; the subtitle says only words that match are highlighted.
 
 - Header: "Knowledge sources", subtitle "What Copilot may answer from. Every
   answer cites one of these.", primary **Add a source** (visual only).

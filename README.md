@@ -35,7 +35,9 @@ Every other capability in the specification is planned, not built.
   triage, replies and internal notes, resolution, and a full history per
   ticket. Knowledge library: uploads checked by content, who may read each
   document, versions and archiving, with files in S3-compatible storage.
-  Background processing (Celery) and permission-aware keyword search. The
+  Background processing (Celery) and permission-aware hybrid search: by
+  keyword and by meaning (Gemini embeddings), measured by a retrieval
+  evaluation (`pnpm eval:retrieval`). The
   other functional areas have routers mounted but no routes yet. PostgreSQL access through SQLAlchemy and
   Alembic; a standard error format; liveness and readiness checks.
 - Infrastructure: Docker Compose for PostgreSQL with pgvector, Redis,

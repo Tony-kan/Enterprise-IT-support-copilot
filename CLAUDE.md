@@ -35,9 +35,18 @@ overview §7.3, §7.4;
 Celery worker extracts text from uploads (PDF, DOCX, TXT, MD; no OCR) and
 splits it into passages; each version shows queued, processing, ready or
 failed with a reason. `/search` finds passages in the documents the caller may
-read, with PostgreSQL full-text search and the same permission rule. No model
-is involved yet. Every other capability in the overview is *planned*, not
-built.
+read, with PostgreSQL full-text search and the same permission rule.
+
+**Implemented:** hybrid retrieval and its evaluation (roadmap step 5,
+overview §7.4, §15;
+[ADR 0015](docs/adr/0015-hybrid-retrieval-with-gemini-embeddings.md)).
+Processing embeds each passage with Gemini (`gemini-embedding-2`, through its
+OpenAI-compatible endpoint) into pgvector; search fuses keyword and meaning
+rankings, both inside the permission rule, and falls back to keywords (and
+says so) when the model is unreachable. `pnpm eval:retrieval` measures it on
+a fictional question set ([docs/evaluation.md](docs/evaluation.md)). No
+answers are generated yet. Every other capability in the overview is
+*planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -64,9 +73,10 @@ built.
   documents, versions and audiences, upload checks (`files.py`), the access
   rule (`permissions.py`) and S3 storage (`app/core/storage.py`). `ingestion`
   (extraction, chunking, the Celery queue; worker in `app/worker.py`) and
-  `retrieval` (permission-filtered keyword search) are built. Other modules
-  have no routes yet. LangGraph and the provider SDKs are not installed. See
-  `backend/README.md` for layout and commands.
+  `retrieval` (permission-filtered hybrid search) are built; embeddings go
+  through `app/core/embeddings.py`. Other modules have no routes yet.
+  LangGraph is not installed. See `backend/README.md` for layout and
+  commands, and `backend/evaluation/` for the retrieval evaluation.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
   Redis 8 (frontend sessions, Celery broker), Keycloak 26 (local identity provider, realm
   with fictional CRDG users, login theme in the app's design) and SeaweedFS
@@ -222,7 +232,11 @@ MinIO
 ([ADR 0013](docs/adr/0013-document-storage-through-the-s3-api.md));
 Celery with Redis for background processing, pypdf and defusedxml for text
 extraction, PostgreSQL full-text search for keyword search
-([ADR 0014](docs/adr/0014-background-processing-and-keyword-search.md)).
+([ADR 0014](docs/adr/0014-background-processing-and-keyword-search.md));
+embeddings through any OpenAI-compatible endpoint with `langchain-openai`
+(Gemini for now), vectors in pgvector, hybrid search by reciprocal rank
+fusion
+([ADR 0015](docs/adr/0015-hybrid-retrieval-with-gemini-embeddings.md)).
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation
