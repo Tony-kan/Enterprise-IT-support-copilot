@@ -37,15 +37,28 @@ export function groupByDay(
   return groups;
 }
 
-export function NewConversationLink({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
+/** Icon-only, named for screen readers and on hover: for a narrow header. */
+const COMPACT = "w-11 px-0";
+
+export function NewConversationLink({
+  className,
+  onNavigate,
+  compact = false,
+}: {
+  className?: string;
+  onNavigate?: () => void;
+  compact?: boolean;
+}) {
   return (
     <Link
       href="/chat"
       onClick={onNavigate}
-      className={cn(buttonVariants({ variant: "secondaryOutline", size: "touch" }), className)}
+      aria-label={compact ? "New conversation" : undefined}
+      title={compact ? "New conversation" : undefined}
+      className={cn(buttonVariants({ variant: "secondaryOutline", size: "touch" }), compact && COMPACT, className)}
     >
       <SquarePen aria-hidden />
-      New conversation
+      {!compact && "New conversation"}
     </Link>
   );
 }
@@ -118,14 +131,26 @@ export function ConversationHistory({ currentId, onNavigate }: { currentId: stri
 }
 
 /** The same list in a drawer, for screens too narrow to show it beside the conversation. */
-export function ConversationHistorySheet({ currentId, className }: { currentId: string | null; className?: string }) {
+export function ConversationHistorySheet({
+  currentId,
+  className,
+  compact = false,
+}: {
+  currentId: string | null;
+  className?: string;
+  compact?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger className={cn(buttonVariants({ variant: "secondaryOutline", size: "touch" }), className)}>
+      <SheetTrigger
+        aria-label={compact ? "Conversations" : undefined}
+        title={compact ? "Conversations" : undefined}
+        className={cn(buttonVariants({ variant: "secondaryOutline", size: "touch" }), compact && COMPACT, className)}
+      >
         <History aria-hidden />
-        Conversations
+        {!compact && "Conversations"}
       </SheetTrigger>
       <SheetContent side="left" className="w-[min(320px,85vw)] gap-4 overflow-y-auto bg-background p-4 pt-5">
         <SheetTitle className="px-3 text-lg font-bold text-ink">Your conversations</SheetTitle>

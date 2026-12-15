@@ -1,15 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   answerBlocks,
   answerParts,
   conversationListSchema,
   conversationSchema,
-  type Message,
-  type StepInfo,
-  ticketDetails,
-  withoutCitations,
+  handoverDraftSchema,
+  sendHandover,
 } from "./agent";
+import type { ApiClient } from "./client";
 
 const DOC = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 
@@ -29,6 +28,7 @@ const raw = {
       created_at: "2026-12-15T09:00:00+00:00",
       sources: [],
       step: null,
+      ticket: null,
     },
     {
       id: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
@@ -53,6 +53,7 @@ const raw = {
         },
       ],
       step: null,
+      ticket: null,
     },
   ],
 };
@@ -122,62 +123,65 @@ describe("answerBlocks", () => {
   });
 });
 
-describe("ticketDetails", () => {
-  const PROCEDURE = "c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f";
-  const step = (number: number, total = 2): StepInfo => ({
-    procedureId: PROCEDURE,
-    number,
-    total,
-    intro: null,
-    awaiting: false,
-  });
-  const message = (
-    id: string,
-    speaker: Message["speaker"],
-    kind: Message["kind"],
-    text: string | null,
-    info: StepInfo | null,
-  ): Message => ({
-    id,
-    speaker,
-    kind,
-    text,
-    step: info,
-    evidence: null,
-    semantic: null,
-    createdAt: "2026-12-15T09:00:00+00:00",
-    sources: [],
+describe("handing over", () => {
+  it("reads the ticket a handover raised", () => {
+    const changed = structuredClone(raw);
+    Object.assign(changed.messages[1]!, {
+      kind: "handed_over",
+      text: null,
+      evidence: null,
+      sources: [],
+      ticket: { ref: "INC-1042", title: "Till 3", status: "logged", team: null },
+    });
+
+    expect(conversationSchema.parse(changed).messages[1]?.ticket).toEqual({
+      ref: "INC-1042",
+      title: "Till 3",
+      status: "logged",
+      team: null,
+    });
   });
 
-  it("says what the person asked and which steps did not fix it", () => {
-    const messages = [
-      message("1", "user", "question", "Till 3 won't take cards", null),
-      message("2", "assistant", "step", "Check the cable [1]", step(1)),
-      message("3", "user", "step_result", "Still not working", step(1)),
-      message("4", "assistant", "step", "Unplug the reader [1][2].", step(2)),
-      message("5", "user", "step_result", "Still not working", step(2)),
-      message("6", "assistant", "unresolved", null, step(2)),
-    ];
+  const draft = {
+    id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+    update: null,
+    title: "Till 3 cannot take cards",
+    impact: "customers",
+    affected_service: null,
+    category: null,
+    team: null,
+    classified: false,
+    said: ["Till 3 won't take cards"],
+    steps: [{ text: "Reseat the cable", result: null }],
+    next_step: "Check the reader.",
+    sources: [{ document_id: DOC, title: "POS terminal guide", heading: null }],
+  };
 
-    expect(ticketDetails(messages, PROCEDURE)).toBe(
-      "Till 3 won't take cards\n\nTried in chat, without fixing it:\n1. Check the cable\n2. Unplug the reader.",
-    );
+  it("reads a draft into camelCase", () => {
+    expect(handoverDraftSchema.parse(draft)).toMatchObject({
+      affectedService: null,
+      nextStep: "Check the reader.",
+      sources: [{ documentId: DOC, title: "POS terminal guide", heading: null }],
+    });
   });
 
-  it("leaves out a step that was shown but never tried", () => {
-    const messages = [
-      message("1", "user", "question", "VPN down", null),
-      message("2", "assistant", "step", "Check Wi-Fi [1]", step(1)),
-      message("3", "assistant", "unresolved", null, step(1)),
-    ];
-
-    expect(ticketDetails(messages, PROCEDURE)).toBe("VPN down");
-    expect(ticketDetails(messages, "another")).toBeNull();
+  it("rejects an impact it does not know", () => {
+    expect(handoverDraftSchema.safeParse({ ...draft, impact: "everyone" }).success).toBe(false);
   });
-});
 
-describe("withoutCitations", () => {
-  it("drops [n] and the space before it", () => {
-    expect(withoutCitations("Check the cable [1][2].")).toBe("Check the cable.");
+  it("sends blank fields as left out, so Copilot's suggestion stands", async () => {
+    const request = vi.fn().mockResolvedValue(raw);
+    const client: ApiClient = { request };
+
+    await sendHandover(client, raw.id, draft.id, { title: "  ", impact: "team", affectedService: "", details: " Since 9am " });
+
+    const [path, , init] = request.mock.calls[0] as [string, unknown, RequestInit];
+    expect(path).toBe(`/agent/conversations/${raw.id}/handovers/${draft.id}/send`);
+    expect(JSON.parse(String(init.body))).toEqual({
+      title: null,
+      impact: "team",
+      affected_service: null,
+      details: "Since 9am",
+    });
   });
 });

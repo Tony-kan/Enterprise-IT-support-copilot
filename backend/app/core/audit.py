@@ -30,6 +30,10 @@ class AuditAction:
     DOCUMENT_VERSION_ADDED = "knowledge.document.version_added"
     DOCUMENT_ARCHIVED = "knowledge.document.archived"
     DOCUMENT_RESTORED = "knowledge.document.restored"
+    # A level-2 action (PROJECT_OVERVIEW.md §9): Copilot wrote to a ticket on
+    # the employee's confirmation.
+    TICKET_RAISED_FROM_CONVERSATION = "agent.ticket.raised"
+    TICKET_UPDATED_FROM_CONVERSATION = "agent.ticket.updated"
 
 
 class AuditEvent(Base):

@@ -7,7 +7,8 @@ import { Segmented } from "@/components/common/segmented";
 import { StepperBar } from "@/components/common/stepper-bar";
 import { DIVIDER_LIST } from "@/components/common/surfaces";
 import { Button } from "@/components/ui/button";
-import type { TicketDetail as Ticket } from "@/lib/api/tickets";
+import { fileHref } from "@/lib/api/knowledge";
+import type { TicketDetail as Ticket, TicketEvent } from "@/lib/api/tickets";
 import { cn } from "@/lib/utils";
 
 import {
@@ -21,6 +22,7 @@ import {
   eventText,
   eventTime,
   flowIndex,
+  handoverSources,
   headline,
 } from "./ticket-text";
 import { useAddComment, useCloseTicket } from "./use-tickets";
@@ -113,6 +115,7 @@ export function TicketDetail({
                 {event.internal && <Pill tone="warn">Internal note</Pill>}
               </span>
               <span className="text-[15px] whitespace-pre-line text-ink">{eventText(event, perspective)}</span>
+              <HandoverSources event={event} />
             </li>
           ))}
         </ol>
@@ -122,6 +125,27 @@ export function TicketDetail({
           confirmation of the last action stays on screen and is announced. */}
       <TicketActions key={ticket.ref} ticket={ticket} perspective={perspective} />
     </article>
+  );
+}
+
+/** The documents a handover from Copilot names: only those this viewer may read. */
+function HandoverSources({ event }: { event: TicketEvent }) {
+  const sources = handoverSources(event);
+  if (sources.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-0.5 text-sm text-ink-3">
+      <span className="font-semibold">Documents Copilot used</span>
+      <ul aria-label="Documents Copilot used" className="flex flex-col gap-0.5">
+        {sources.map((source) => (
+          <li key={`${source.documentId}-${source.heading ?? ""}`}>
+            <a href={fileHref(source.documentId)} className="text-terra-text underline underline-offset-[3px]">
+              {source.title}
+            </a>
+            {source.heading ? ` · ${source.heading}` : ""}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

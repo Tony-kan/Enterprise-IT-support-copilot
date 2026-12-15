@@ -19,6 +19,13 @@ export const STATUS_TONE: Record<TicketStatus, Tone> = {
   closed: "ok",
 };
 
+/** "Who is affected?" as the person raising a ticket answers it. */
+export const IMPACT_OPTIONS: { value: Impact; label: string }[] = [
+  { value: "me", label: "Just me" },
+  { value: "team", label: "My team" },
+  { value: "customers", label: "Customers are waiting" },
+];
+
 export const IMPACT_LABEL: Record<Impact, string> = {
   me: "One person",
   team: "A team",
@@ -94,8 +101,13 @@ function named(value: unknown): string | null {
 export function eventText(event: TicketEvent, perspective: Perspective): string {
   const { data } = event;
   switch (event.kind) {
-    case "created":
-      return "Ticket raised.";
+    case "created": {
+      if (data.via !== "copilot") return "Ticket raised.";
+      const team = named(data.team);
+      return `Raised from a conversation with Copilot${team ? ` and sent to ${team}` : ""}.`;
+    }
+    case "handover":
+      return event.body ?? "Passed on from a conversation with Copilot.";
     case "comment":
     case "note":
       return event.body ?? "";
@@ -132,4 +144,20 @@ export function eventText(event: TicketEvent, perspective: Perspective): string 
 /** Who did it, as the requester or IT should read it. */
 export function eventAuthor(event: TicketEvent): string {
   return event.author?.name ?? "IT Support Copilot";
+}
+
+export type HandoverSource = { documentId: string; title: string; heading: string | null };
+
+/**
+ * The documents a handover names. The API leaves out any the viewer may not
+ * read, so this lists only what they could open themselves.
+ */
+export function handoverSources(event: TicketEvent): HandoverSource[] {
+  if (event.kind !== "handover" || !Array.isArray(event.data.sources)) return [];
+  return event.data.sources.flatMap((raw: unknown) => {
+    if (typeof raw !== "object" || raw === null) return [];
+    const { document_id: documentId, title, heading } = raw as Record<string, unknown>;
+    if (typeof documentId !== "string" || typeof title !== "string") return [];
+    return [{ documentId, title, heading: typeof heading === "string" ? heading : null }];
+  });
 }

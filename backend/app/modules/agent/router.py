@@ -12,6 +12,8 @@ from app.modules.agent.schemas import (
     ConversationDetail,
     ConversationList,
     ConversationSummary,
+    HandoverConfirmation,
+    HandoverDraft,
     Question,
     StepReport,
 )
@@ -36,6 +38,20 @@ CONVERSATION_ERRORS: dict[int | str, dict[str, Any]] = {
 STEP_ERRORS: dict[int | str, dict[str, Any]] = {
     **CONVERSATION_ERRORS,
     409: {"model": Problem, "description": "That step is not waiting for a result"},
+}
+
+
+DRAFT_ERRORS: dict[int | str, dict[str, Any]] = {
+    **CONVERSATION_ERRORS,
+    409: {"model": Problem, "description": "Nothing new since the conversation was last sent"},
+}
+SEND_ERRORS: dict[int | str, dict[str, Any]] = {
+    **ERRORS,
+    404: {"model": Problem, "description": "No such conversation or handover"},
+    409: {
+        "model": Problem,
+        "description": "Already sent, out of date, or the ticket to add to has closed",
+    },
 }
 
 
@@ -123,4 +139,32 @@ async def report_step(
 ) -> ConversationDetail:
     """Say whether the waiting troubleshooting step fixed the problem. No model is called."""
     await service.report_step(session, user, conversation_id, body.step, body.outcome, now=_now())
+    return await _detail(session, user, conversation_id)
+
+
+@router.post(
+    "/conversations/{conversation_id}/handovers",
+    status_code=status.HTTP_201_CREATED,
+    responses=DRAFT_ERRORS,
+)
+async def draft_handover(
+    conversation_id: uuid.UUID, user: Asker, session: SessionDep, chat: ChatDep
+) -> HandoverDraft:
+    """Prepare what would be sent to IT, for the caller to check. Writes no ticket."""
+    view = await service.draft_handover(session, user, conversation_id, chat=chat, now=_now())
+    return HandoverDraft.of(view)
+
+
+@router.post("/conversations/{conversation_id}/handovers/{handover_id}/send", responses=SEND_ERRORS)
+async def send_handover(
+    conversation_id: uuid.UUID,
+    handover_id: uuid.UUID,
+    body: HandoverConfirmation,
+    user: Asker,
+    session: SessionDep,
+) -> ConversationDetail:
+    """Send a prepared handover: raise the ticket, or add to the open one."""
+    await service.send_handover(
+        session, user, conversation_id, handover_id, body.choices(), now=_now()
+    )
     return await _detail(session, user, conversation_id)

@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from app.core.llm import ChatError, Completion, Speaker
+from app.modules.agent.handover import CLASSIFY_PROMPT
 from app.modules.agent.understanding import UNDERSTAND_PROMPT
 
 Turns = list[tuple[Speaker, str]]
@@ -19,20 +20,31 @@ def as_problem(message: str) -> str:
     return f"KIND: fix\nSEARCH: {message.removeprefix('Message: ')}"
 
 
+UNCLASSIFIED = "TITLE: NONE\nCATEGORY: NONE\nIMPACT: NONE\nSERVICE: NONE"
+
+
 class ScriptedChat:
     """Replies with a script given the last user turn.
 
     `understand` answers the understanding call (understanding.py), recorded
-    in `understand_calls`; `reply` answers everything else (answers and
-    troubleshooting plans), recorded in `calls`.
+    in `understand_calls`; `classify` answers a handover's classification
+    (handover.py), recorded in `classify_calls`; `reply` answers everything
+    else (answers and troubleshooting plans), recorded in `calls`.
     """
 
-    def __init__(self, reply: Script = "Do this [1].", understand: Script = as_question) -> None:
+    def __init__(
+        self,
+        reply: Script = "Do this [1].",
+        understand: Script = as_question,
+        classify: Script = UNCLASSIFIED,
+    ) -> None:
         self.model_id = "test-chat"
         self._reply = reply
         self._understand = understand
+        self._classify = classify
         self.calls: list[tuple[str, Turns]] = []
         self.understand_calls: list[tuple[str, Turns]] = []
+        self.classify_calls: list[tuple[str, Turns]] = []
 
     @property
     def prompts(self) -> list[str]:
@@ -40,9 +52,13 @@ class ScriptedChat:
         return ["\n".join(text for _, text in turns) for _, turns in self.calls]
 
     async def complete(self, system: str, turns: Turns) -> Completion:
-        understanding = system == UNDERSTAND_PROMPT
-        (self.understand_calls if understanding else self.calls).append((system, list(turns)))
-        script = self._understand if understanding else self._reply
+        if system == UNDERSTAND_PROMPT:
+            record, script = self.understand_calls, self._understand
+        elif system == CLASSIFY_PROMPT:
+            record, script = self.classify_calls, self._classify
+        else:
+            record, script = self.calls, self._reply
+        record.append((system, list(turns)))
         last = turns[-1][1]
         text = script(last) if callable(script) else script
         return Completion(

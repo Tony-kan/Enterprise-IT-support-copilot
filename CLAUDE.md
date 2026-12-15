@@ -62,10 +62,20 @@ Each chat turn is a LangGraph workflow: understand the message (fix, info
 or clarify, plus a standalone search), ask one clarifying question, or
 retrieve and then answer or write cited steps. The application walks the
 steps one at a time ("That fixed it" / "Still not working") with no further
-model calls, re-checks permissions before each step, and offers a prefilled
-ticket when the steps do not fix it. Workflow state lives in `procedures`
-and `procedure_steps`, not a checkpointer. Every other capability in the
-overview is *planned*, not built.
+model calls and re-checks permissions before each step. Workflow state
+lives in `procedures` and `procedure_steps`, not a checkpointer.
+
+**Implemented:** tickets, escalation and handover from chat (roadmap step 8,
+agent level 2, overview §7.5, §7.8;
+[ADR 0018](docs/adr/0018-handover-to-it-drafted-then-confirmed.md)). The
+employee asks to hand a conversation to IT; the backend drafts what IT
+would see (their words, the steps tried and how each went, the documents
+used, a suggested next step decided by rule) and one model call suggests
+the title, impact, service and one of the organization's categories, which
+routes it to that category's team. Nothing is written until the employee
+confirms; then the ticket is raised, or the conversation's open ticket gets
+a handover note. Sources on a ticket are filtered for each reader. Every
+other capability in the overview is *planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -94,9 +104,10 @@ overview is *planned*, not built.
   (extraction, chunking, the Celery queue; worker in `app/worker.py`) and
   `retrieval` (permission-filtered hybrid search) are built; embeddings go
   through `app/core/embeddings.py`. `agent` holds conversations, grounded
-  answers and guided troubleshooting: the LangGraph workflow
+  answers, guided troubleshooting and handover to IT: the LangGraph workflow
   (`workflow.py`), its prompts and checks (`understanding.py`,
-  `answering.py`, `troubleshooting.py`) and storage (`service.py`); the chat
+  `answering.py`, `troubleshooting.py`, `handover.py`) and storage
+  (`service.py`); the chat
   model goes through `app/core/llm.py`. Other modules have no routes yet. See `backend/README.md` for layout and
   commands, and `backend/evaluation/` for the retrieval evaluation.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,

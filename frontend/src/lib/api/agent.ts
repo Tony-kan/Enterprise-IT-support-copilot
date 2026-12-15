@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { ApiClient } from "./client";
 import { semanticSchema } from "./retrieval";
+import { IMPACTS, TICKET_STATUSES, type Impact } from "./tickets";
 
 /* Conversations with Copilot: questions answered from approved documents (docs/api/README.md). */
 
@@ -55,6 +56,8 @@ export type Source = z.infer<typeof sourceSchema>;
  * `step_result` saying whether a step worked. From Copilot: an `answer`
  * (worded from its evidence), a `clarify`ing question, a troubleshooting
  * `step`, or how the steps ended: `resolved`, or `unresolved` (it needs IT).
+ * After a handover (ADR 0018): `handed_over` (a ticket was raised) or
+ * `ticket_updated` (added to the open one).
  */
 export const messageKindSchema = z.enum([
   "question",
@@ -64,6 +67,8 @@ export const messageKindSchema = z.enum([
   "step",
   "resolved",
   "unresolved",
+  "handed_over",
+  "ticket_updated",
 ]);
 export type MessageKind = z.infer<typeof messageKindSchema>;
 
@@ -89,6 +94,15 @@ export type StepInfo = z.infer<typeof stepSchema>;
 
 export type StepResult = "fixed" | "not_fixed";
 
+/** The ticket a handover raised or updated, as it stands now. */
+const ticketLinkSchema = z.object({
+  ref: z.string(),
+  title: z.string(),
+  status: z.enum(TICKET_STATUSES),
+  team: z.string().nullable(),
+});
+export type TicketLink = z.infer<typeof ticketLinkSchema>;
+
 const messageSchema = z
   .object({
     id: z.uuid(),
@@ -100,6 +114,7 @@ const messageSchema = z
     created_at: timestamp,
     sources: z.array(sourceSchema),
     step: stepSchema.nullable(),
+    ticket: ticketLinkSchema.nullable(),
   })
   .transform((m) => ({
     id: m.id,
@@ -112,6 +127,7 @@ const messageSchema = z
     createdAt: m.created_at,
     sources: m.sources,
     step: m.step,
+    ticket: m.ticket,
   }));
 export type Message = z.infer<typeof messageSchema>;
 
@@ -179,33 +195,86 @@ export const STEP_RESULT_LABEL: Record<StepResult, string> = {
   not_fixed: "Still not working",
 };
 
-/** Text without its [n] citations, for a ticket. */
-export function withoutCitations(text: string): string {
-  return text.replace(/\s*\[\d{1,3}\]/g, "").trim();
+/**
+ * Exactly what a handover would send to IT (ADR 0018). Preparing one writes
+ * nothing; the ticket is raised, or the open one added to, only when the
+ * person sends it.
+ */
+export const handoverDraftSchema = z
+  .object({
+    id: z.uuid(),
+    update: ticketLinkSchema.nullable(),
+    title: z.string(),
+    impact: z.enum(IMPACTS),
+    affected_service: z.string().nullable(),
+    category: z.string().nullable(),
+    team: z.string().nullable(),
+    classified: z.boolean(),
+    said: z.array(z.string()),
+    steps: z.array(z.object({ text: z.string(), result: z.enum(["fixed", "not_fixed"]).nullable() })),
+    next_step: z.string(),
+    sources: z.array(z.object({ document_id: z.uuid(), title: z.string(), heading: z.string().nullable() })),
+  })
+  .transform((d) => ({
+    id: d.id,
+    /** The open ticket this adds to; null when it raises a new one. */
+    update: d.update,
+    title: d.title,
+    impact: d.impact,
+    affectedService: d.affected_service,
+    category: d.category,
+    team: d.team,
+    /** False when Copilot could not suggest a title, category or who is affected. */
+    classified: d.classified,
+    said: d.said,
+    /** A null result is a step of the guide that was not tried. */
+    steps: d.steps,
+    nextStep: d.next_step,
+    sources: d.sources.map((s) => ({ documentId: s.document_id, title: s.title, heading: s.heading })),
+  }));
+export type HandoverDraft = z.infer<typeof handoverDraftSchema>;
+
+/** What the person settled on. Only `details` applies when adding to an open ticket. */
+export type HandoverChoices = {
+  title: string;
+  impact: Impact;
+  affectedService: string;
+  details: string;
+};
+
+/** Longest title, affected service and added details the backend accepts. */
+export const HANDOVER_TITLE_MAX = 120;
+export const HANDOVER_SERVICE_MAX = 200;
+export const HANDOVER_DETAILS_MAX = 2000;
+
+/** Prepare a handover for the person to check. Nothing new to send is refused (409). */
+export function draftHandover(client: ApiClient, id: string) {
+  return client.request(`/agent/conversations/${encodeURIComponent(id)}/handovers`, handoverDraftSchema, {
+    method: "POST",
+  });
 }
 
 /**
- * What a ticket raised after troubleshooting should say: the problem as the
- * person put it, and the steps that did not fix it. Only for steps that ended
- * unresolved. Roadmap step 8 replaces this with a handover the backend writes.
+ * Send a prepared handover. Refused (409) when already sent, when the
+ * conversation has moved on since it was prepared, or when the ticket it adds
+ * to has closed meanwhile.
  */
-export function ticketDetails(messages: Message[], procedureId: string): string | null {
-  const first = messages.findIndex((m) => m.kind === "step" && m.step?.procedureId === procedureId);
-  if (first < 0) return null;
-  const issue = messages[first - 1]?.speaker === "user" ? messages[first - 1]?.text : null;
-  const tried = messages
-    .filter((m) => m.kind === "step" && m.step?.procedureId === procedureId)
-    .filter((step) =>
-      messages.some(
-        // Steps end at the first that fixes it, so in steps that need IT every
-        // reported step is one that did not.
-        (m) => m.kind === "step_result" && m.step?.procedureId === procedureId && m.step.number === step.step?.number,
-      ),
-    )
-    .map((step) => `${step.step?.number}. ${withoutCitations(step.text ?? "")}`);
-  const lines = [issue ?? "Troubleshooting in chat did not fix the problem."];
-  if (tried.length > 0) lines.push("", "Tried in chat, without fixing it:", ...tried);
-  return lines.join("\n");
+export function sendHandover(client: ApiClient, id: string, handoverId: string, choices: HandoverChoices) {
+  const optional = (value: string) => value.trim() || null;
+  return client.request(
+    `/agent/conversations/${encodeURIComponent(id)}/handovers/${encodeURIComponent(handoverId)}/send`,
+    conversationSchema,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: optional(choices.title),
+        impact: choices.impact,
+        affected_service: optional(choices.affectedService),
+        details: optional(choices.details),
+      }),
+    },
+  );
 }
 
 export type AnswerPart = { text: string } | { cite: number };

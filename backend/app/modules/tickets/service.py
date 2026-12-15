@@ -7,6 +7,9 @@ Visibility is decided here, in the query, never by the caller:
 - IT technicians and IT administrators see every ticket, notes included.
 - A ticket someone may not see is reported as not found, exactly like one
   that does not exist, so its existence is not disclosed.
+- A handover from Copilot lists the documents used; each viewer sees only
+  those they may read themselves, so a ticket never discloses a document's
+  title to someone it is restricted from.
 """
 
 import re
@@ -23,6 +26,8 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError, Unproc
 from app.modules.identity.models import Department, User, UserRole
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser
+from app.modules.knowledge.models import Document
+from app.modules.knowledge.permissions import readable_by
 from app.modules.tickets.models import (
     OPEN_STATUSES,
     EventKind,
@@ -217,7 +222,8 @@ async def get_ticket(session: AsyncSession, viewer: CurrentUser, ref: str) -> Ti
     events = events.where(TicketEvent.ticket_id == view.ticket.id)
     if not is_it(viewer):
         events = events.where(TicketEvent.internal.is_(False))
-    rows = await session.execute(events.order_by(TicketEvent.seq))
+    rows = list(await session.execute(events.order_by(TicketEvent.seq)))
+    readable = await _readable_sources(session, viewer, [event for event, _, _ in rows])
     view.events.extend(
         EventView(
             id=event.id,
@@ -226,11 +232,43 @@ async def get_ticket(session: AsyncSession, viewer: CurrentUser, ref: str) -> Ti
             author=_named(author_id, author_name),
             internal=event.internal,
             body=event.body,
-            data=event.data,
+            data=_shown_data(event, readable),
         )
         for event, author_id, author_name in rows
     )
     return view
+
+
+def _handover_sources(event: TicketEvent) -> list[dict[str, Any]]:
+    sources = event.data.get("sources") if event.kind == EventKind.HANDOVER else None
+    return [s for s in sources if isinstance(s, dict)] if isinstance(sources, list) else []
+
+
+async def _readable_sources(
+    session: AsyncSession, viewer: CurrentUser, events: list[TicketEvent]
+) -> set[str]:
+    """Ids of the documents named in handovers that the viewer may read now."""
+    ids: set[uuid.UUID] = set()
+    for event in events:
+        for source in _handover_sources(event):
+            try:
+                ids.add(uuid.UUID(str(source.get("document_id"))))
+            except ValueError:
+                continue
+    if not ids:
+        return set()
+    readable = await session.scalars(
+        select(Document.id).where(Document.id.in_(ids), readable_by(viewer))
+    )
+    return {str(id_) for id_ in readable}
+
+
+def _shown_data(event: TicketEvent, readable: set[str]) -> dict[str, Any]:
+    if event.kind != EventKind.HANDOVER:
+        return event.data
+    # A document the viewer may not read is left out, exactly as if it had not been used.
+    shown = [s for s in _handover_sources(event) if str(s.get("document_id")) in readable]
+    return {**event.data, "sources": shown}
 
 
 StateFilter = Literal["open", "closed", "all"]
@@ -318,6 +356,98 @@ def _record(
     ticket.updated_at = now
 
 
+@dataclass(frozen=True)
+class HandoverSource:
+    document_id: uuid.UUID
+    title: str
+    heading: str | None
+
+
+@dataclass(frozen=True)
+class Handover:
+    """What Copilot passes on from a conversation (PROJECT_OVERVIEW.md §7.8; ADR 0018).
+
+    `body` is plain text written by the application: what was tried, how it
+    went and the suggested next step. Sources are stored with the title they
+    had and filtered for each viewer when the ticket is read.
+    """
+
+    conversation_id: uuid.UUID
+    body: str
+    sources: list[HandoverSource]
+
+    def data(self) -> dict[str, Any]:
+        return {
+            "conversation_id": str(self.conversation_id),
+            "sources": [
+                {"document_id": str(s.document_id), "title": s.title, "heading": s.heading}
+                for s in self.sources
+            ],
+        }
+
+
+def _record_handover(
+    session: AsyncSession, ticket: Ticket, handover: Handover, *, now: datetime
+) -> None:
+    # No author: Copilot wrote it, on the requester's confirmation.
+    _record(
+        session,
+        ticket,
+        kind=EventKind.HANDOVER,
+        author=None,
+        now=now,
+        body=handover.body,
+        data=handover.data(),
+    )
+
+
+async def raise_ticket(
+    session: AsyncSession,
+    requester: CurrentUser,
+    *,
+    description: str,
+    impact: Impact,
+    title: str | None,
+    now: datetime,
+    category: TicketCategory | None = None,
+    affected_service: str | None = None,
+    handover: Handover | None = None,
+) -> Ticket:
+    """Add a new ticket to the session, without committing.
+
+    A category sends the ticket to that category's default team. The ticket
+    still starts as logged: routing it is not assigning it to anyone.
+    """
+    ticket = Ticket(
+        title=(title or "").strip() or title_from(description),
+        description=description.strip(),
+        status=TicketStatus.LOGGED.value,
+        impact=impact.value,
+        priority=STARTING_PRIORITY[impact].value,
+        requester_id=requester.id,
+        requester_department_id=requester.department.id if requester.department else None,
+        category_id=category.id if category else None,
+        team_id=category.default_team_id if category else None,
+        affected_service=(affected_service or "").strip() or None,
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(ticket)
+    await session.flush()  # assigns the id and number
+    data: dict[str, Any] = {"impact": impact.value, "priority": ticket.priority}
+    if handover is not None:
+        data["via"] = "copilot"
+    if category is not None:
+        data["category"] = category.name
+        if category.default_team_id is not None:
+            team = await session.get(SupportTeam, category.default_team_id)
+            data["team"] = team.name if team else None
+    _record(session, ticket, kind=EventKind.CREATED, author=requester, now=now, data=data)
+    if handover is not None:
+        _record_handover(session, ticket, handover, now=now)
+    return ticket
+
+
 async def create_ticket(
     session: AsyncSession,
     requester: CurrentUser,
@@ -328,29 +458,25 @@ async def create_ticket(
     now: datetime,
 ) -> str:
     """Raise a ticket. Returns its reference, e.g. INC-1001."""
-    ticket = Ticket(
-        title=(title or "").strip() or title_from(description),
-        description=description.strip(),
-        status=TicketStatus.LOGGED.value,
-        impact=impact.value,
-        priority=STARTING_PRIORITY[impact].value,
-        requester_id=requester.id,
-        requester_department_id=requester.department.id if requester.department else None,
-        created_at=now,
-        updated_at=now,
-    )
-    session.add(ticket)
-    await session.flush()  # assigns the id and number
-    _record(
-        session,
-        ticket,
-        kind=EventKind.CREATED,
-        author=requester,
-        now=now,
-        data={"impact": impact.value, "priority": ticket.priority},
+    ticket = await raise_ticket(
+        session, requester, description=description, impact=impact, title=title, now=now
     )
     await session.commit()
     return reference(ticket.number)
+
+
+async def add_handover(
+    session: AsyncSession, requester: CurrentUser, ref: str, handover: Handover, *, now: datetime
+) -> Ticket:
+    """Add what was tried since to the requester's own open ticket, without committing."""
+    view = await _load(session, requester, ref, lock=True)
+    ticket = view.ticket
+    if ticket.requester_id != requester.id:
+        raise TicketNotFoundError()
+    if ticket.status not in OPEN_STATUSES:
+        raise TicketClosedError()
+    _record_handover(session, ticket, handover, now=now)
+    return ticket
 
 
 async def add_comment(

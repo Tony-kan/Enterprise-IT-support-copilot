@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Conversation, Message, Source, StepInfo } from "@/lib/api/agent";
+import type { Conversation, HandoverDraft, Message, Source, StepInfo } from "@/lib/api/agent";
 import { ApiError } from "@/lib/api/errors";
 
 const services = vi.hoisted(() => ({
@@ -11,6 +11,8 @@ const services = vi.hoisted(() => ({
   startConversation: vi.fn(),
   askFollowUp: vi.fn(),
   reportStep: vi.fn(),
+  draftHandover: vi.fn(),
+  sendHandover: vi.fn(),
 }));
 const replace = vi.fn();
 let search = new URLSearchParams();
@@ -53,6 +55,7 @@ function reply(changes: Partial<Message> = {}): Message {
     createdAt: AT,
     sources: [source()],
     step: null,
+    ticket: null,
     ...changes,
   };
 }
@@ -74,6 +77,7 @@ function conversation(assistant: Message = reply()): Conversation {
         createdAt: AT,
         sources: [],
         step: null,
+        ticket: null,
       },
       assistant,
     ],
@@ -258,16 +262,14 @@ describe("ChatPage, an open conversation", () => {
     expect(screen.queryByRole("link", { name: "Open the document" })).toBeNull();
   });
 
-  it("says nothing was found, without guessing, and offers a ticket with the question", async () => {
+  it("says nothing was found, without guessing, and offers to hand it to IT", async () => {
     services.getConversation.mockResolvedValue(
       conversation(reply({ evidence: "not_found", text: null, sources: [] })),
     );
     renderChat();
 
     expect(await screen.findByText(/couldn’t find this in the approved IT documents/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Raise a ticket" }).getAttribute("href")).toBe(
-      `/tickets/new?details=${encodeURIComponent(QUESTION)}`,
-    );
+    expect(screen.getByRole("button", { name: "Hand this to IT" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ask again" })).toBeNull();
   });
 
@@ -372,6 +374,7 @@ function userSaid(text: string, number: number): Message {
     createdAt: AT,
     sources: [],
     step: stepInfo({ number, awaiting: false }),
+    ticket: null,
   };
 }
 
@@ -468,10 +471,8 @@ describe("ChatPage, guided troubleshooting", () => {
     renderChat();
 
     expect(await screen.findByText(/That was the last step in the approved guide/)).toBeTruthy();
-    const href = screen.getByRole("link", { name: "Raise a ticket" }).getAttribute("href") ?? "";
-    expect(decodeURIComponent(href.split("details=")[1] ?? "")).toBe(
-      `${QUESTION}\n\nTried in chat, without fixing it:\n1. Reseat the reader cable`,
-    );
+    expect(screen.getByText(/they’ll see what you tried/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hand this to IT" })).toBeTruthy();
   });
 
   it("says when the steps could not go on because the guide changed", async () => {
@@ -486,5 +487,195 @@ describe("ChatPage, guided troubleshooting", () => {
     renderChat();
 
     expect(await screen.findByText(/guide they come from has changed/)).toBeTruthy();
+  });
+});
+
+const HANDOVER = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const TICKET = "INC-1042";
+
+function handoverDraft(changes: Partial<HandoverDraft> = {}): HandoverDraft {
+  return {
+    id: HANDOVER,
+    update: null,
+    title: "Card reader not found on till 3",
+    impact: "customers",
+    affectedService: "Till 3 card reader",
+    category: "Retail and warehouse technology",
+    team: "Store Systems",
+    classified: true,
+    said: [QUESTION],
+    steps: [
+      { text: "Reseat the reader cable", result: "not_fixed" },
+      { text: "Restart the till", result: null },
+    ],
+    nextStep: "They stopped with 1 of the guide’s steps not yet tried.",
+    sources: [{ documentId: DOC, title: "POS terminal guide", heading: "Card reader not found" }],
+    ...changes,
+  };
+}
+
+function handedOver(kind: "handed_over" | "ticket_updated" = "handed_over"): Conversation {
+  return withMessages(
+    reply({ evidence: "not_found", text: null, sources: [] }),
+    reply({
+      id: "f6a7b8c9-d0e1-4f2a-8b3c-5d6e7f8a9b0c",
+      kind,
+      evidence: null,
+      text: null,
+      sources: [],
+      ticket: { ref: TICKET, title: "Card reader not found on till 3", status: "logged", team: "Store Systems" },
+    }),
+  );
+}
+
+async function prepare() {
+  fireEvent.click(await screen.findByRole("button", { name: "Hand this to IT" }));
+  return screen.findByRole("region", { name: "What IT will see" });
+}
+
+describe("ChatPage, handing over to IT", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    search = new URLSearchParams({ c: ID });
+    services.getConversation.mockResolvedValue(conversation(reply({ evidence: "not_found", text: null, sources: [] })));
+  });
+  afterEach(cleanup);
+
+  it("shows exactly what IT will see, and sends nothing until the person does", async () => {
+    services.draftHandover.mockResolvedValue(handoverDraft());
+    renderChat();
+
+    const sees = await prepare();
+
+    expect(services.draftHandover).toHaveBeenCalledWith(ID);
+    expect(sees.textContent).toContain("Goes to: Store Systems (Retail and warehouse technology)");
+    expect(within(sees).getByText(QUESTION)).toBeTruthy();
+    expect(sees.textContent).toContain("Reseat the reader cable (didn’t fix it)");
+    expect(sees.textContent).toContain("1 more step in the guide was not tried.");
+    // A step that was never tried is not listed as tried.
+    expect(sees.textContent).not.toContain("Restart the till");
+    expect(sees.textContent).toContain("POS terminal guide · Card reader not found");
+    expect(sees.textContent).toContain("Suggested next step: They stopped");
+    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("Card reader not found on till 3");
+    expect(screen.getByRole("button", { name: "Customers are waiting" }).getAttribute("aria-pressed")).toBe("true");
+    expect(services.sendHandover).not.toHaveBeenCalled();
+
+    // The question box is put away meanwhile, and comes back with what was typed.
+    expect(screen.queryByLabelText("Your question")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("region", { name: "What IT will see" })).toBeNull();
+    expect(screen.getByLabelText("Your question")).toBeTruthy();
+    expect(services.sendHandover).not.toHaveBeenCalled();
+  });
+
+  it("sends the person's choices and shows where it went", async () => {
+    services.draftHandover.mockResolvedValue(handoverDraft());
+    services.sendHandover.mockResolvedValue(handedOver());
+    renderChat();
+    await prepare();
+
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Till 3 cannot take cards" } });
+    fireEvent.click(screen.getByRole("button", { name: "My team" }));
+    fireEvent.change(screen.getByLabelText(/Anything else IT should know/), { target: { value: "Since 9am." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to IT" }));
+
+    await vi.waitFor(() =>
+      expect(services.sendHandover).toHaveBeenCalledWith(ID, HANDOVER, {
+        title: "Till 3 cannot take cards",
+        impact: "team",
+        affectedService: "Till 3 card reader",
+        details: "Since 9am.",
+      }),
+    );
+    expect(await screen.findByText(/Sent to Store Systems as/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: TICKET }).getAttribute("href")).toBe(`/tickets?ticket=${TICKET}`);
+    expect(screen.queryByRole("region", { name: "What IT will see" })).toBeNull();
+  });
+
+  it("adds to the open ticket instead of raising another", async () => {
+    services.draftHandover.mockResolvedValue(
+      handoverDraft({
+        update: { ref: TICKET, title: "Card reader not found on till 3", status: "assigned", team: "Store Systems" },
+      }),
+    );
+    services.sendHandover.mockResolvedValue(handedOver("ticket_updated"));
+    renderChat();
+    await prepare();
+
+    expect(screen.getByRole("heading", { name: `Add this to ${TICKET}` })).toBeTruthy();
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Who is affected?" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: `Add to ${TICKET}` }));
+
+    expect(await screen.findByText(/so Store Systems can see what happened since/)).toBeTruthy();
+  });
+
+  it("asks to prepare it again when the conversation moved on, and sends nothing", async () => {
+    services.draftHandover.mockResolvedValue(handoverDraft());
+    services.sendHandover.mockRejectedValue(
+      new ApiError({ kind: "http", status: 409, code: "handover_out_of_date", message: "Moved on." }),
+    );
+    renderChat();
+    await prepare();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send to IT" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("moved on since this was prepared");
+    expect(screen.queryByRole("button", { name: "Send to IT" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Prepare it again" }));
+    await vi.waitFor(() => expect(services.draftHandover).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps what was typed and lets the person retry when sending failed", async () => {
+    services.draftHandover.mockResolvedValue(handoverDraft());
+    services.sendHandover.mockRejectedValue(new ApiError({ kind: "network", message: "The server could not be reached." }));
+    renderChat();
+    await prepare();
+    fireEvent.change(screen.getByLabelText(/Anything else IT should know/), { target: { value: "Since 9am." } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Send to IT" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("It was not sent: The server could not be reached.");
+    expect((screen.getByLabelText(/Anything else IT should know/) as HTMLTextAreaElement).value).toBe("Since 9am.");
+    expect(screen.getByRole("button", { name: "Send to IT" })).toBeTruthy();
+  });
+
+  it("says when there is nothing new to send", async () => {
+    services.draftHandover.mockRejectedValue(
+      new ApiError({ kind: "http", status: 409, code: "nothing_to_hand_over", message: "Nothing new." }),
+    );
+    renderChat();
+    fireEvent.click(await screen.findByRole("button", { name: "Hand this to IT" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Nothing has happened here since you last sent");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("says when Copilot could not suggest where it goes", async () => {
+    services.draftHandover.mockResolvedValue(handoverDraft({ classified: false, category: null, team: null }));
+    renderChat();
+
+    const sees = await prepare();
+
+    expect(sees.textContent).toContain("Goes to: IT, who will pick the right team.");
+    expect(sees.textContent).toContain("Copilot couldn’t suggest where it goes");
+  });
+
+  it("can hand over from an answered conversation too", async () => {
+    services.getConversation.mockResolvedValue(conversation());
+    services.draftHandover.mockResolvedValue(handoverDraft());
+    renderChat();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Hand to IT" }));
+
+    expect(await screen.findByRole("region", { name: "What IT will see" })).toBeTruthy();
+  });
+
+  it("offers a handover only on the latest reply", async () => {
+    services.getConversation.mockResolvedValue(handedOver());
+    renderChat();
+
+    await screen.findByText(/Sent to Store Systems as/);
+    expect(screen.queryByRole("button", { name: "Hand this to IT" })).toBeNull();
   });
 });

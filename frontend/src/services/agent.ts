@@ -9,3 +9,6 @@ export const startConversation = (question: string) => agent.startConversation(a
 export const askFollowUp = (id: string, question: string) => agent.askFollowUp(api, id, question);
 export const reportStep = (id: string, step: number, result: agent.StepResult) =>
   agent.reportStep(api, id, step, result);
+export const draftHandover = (id: string) => agent.draftHandover(api, id);
+export const sendHandover = (id: string, handoverId: string, choices: agent.HandoverChoices) =>
+  agent.sendHandover(api, id, handoverId, choices);

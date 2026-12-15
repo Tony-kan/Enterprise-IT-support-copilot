@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api/errors";
 
-import { detail, list, summary } from "./ticket-fixtures.test-helper";
+import { detail, event, list, summary } from "./ticket-fixtures.test-helper";
 
 const services = vi.hoisted(() => ({
   getMyTickets: vi.fn(),
@@ -65,6 +65,28 @@ describe("TicketsPage", () => {
     expect(screen.getByRole("button", { name: /Card reader not found/ }).getAttribute("aria-pressed")).toBe("true");
     // IT's view adds who raised it; the requester's does not.
     expect(screen.queryByText("Raised by")).toBeNull();
+  });
+
+  it("shows what Copilot handed over, with the documents it used", async () => {
+    const DOC = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+    services.getTicket.mockResolvedValue(
+      detail({
+        events: [
+          event({
+            kind: "handover",
+            author: null,
+            body: "From a conversation with IT Support Copilot.\n\nSuggested next step: Check the reader.",
+            data: { sources: [{ document_id: DOC, title: "POS terminal guide", heading: "Card reader" }] },
+          }),
+        ],
+      }),
+    );
+    renderTickets("detail");
+
+    expect(await screen.findByText(/Suggested next step: Check the reader./)).toBeTruthy();
+    const used = screen.getByRole("list", { name: "Documents Copilot used" });
+    expect(within(used).getByRole("link", { name: "POS terminal guide" }).getAttribute("href")).toContain(DOC);
+    expect(used.textContent).toContain("· Card reader");
   });
 
   it("groups tickets into Open and Closed", async () => {
@@ -216,15 +238,6 @@ describe("New ticket", () => {
     expect(screen.getByText(/P3 · Medium \(a team\)/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open the ticket" }));
     expect(push).toHaveBeenCalledWith("/tickets?ticket=INC-1042");
-  });
-
-  it("starts from the question chat could not answer", async () => {
-    search = new URLSearchParams({ details: "How do I reset the label printer?" });
-    renderTickets("new");
-
-    const details = (await screen.findByLabelText("What’s happening?")) as HTMLTextAreaElement;
-    expect(details.value).toBe("How do I reset the label printer?");
-    expect(screen.getByText(/Your question from chat is filled in/)).toBeTruthy();
   });
 
   it("keeps the text and explains when the ticket was not logged", async () => {

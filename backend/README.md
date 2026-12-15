@@ -131,13 +131,14 @@ app/
     │   └── queue.py         # publishing to Celery; app/worker.py runs the tasks
     ├── retrieval/     # §7.4, §18  permission-aware search, web search
     │   └── service.py       # hybrid search: keyword + meaning, fused; same rule as downloads
-    ├── agent/         # §7.4-§7.6  conversations, answers, guided troubleshooting
+    ├── agent/         # §7.4-§7.6, §7.8  conversations, answers, troubleshooting, handover
     │   ├── workflow.py      # one turn as a LangGraph graph; limits (ADR 0017)
     │   ├── understanding.py # fix / info / clarify, and the search to run
     │   ├── answering.py     # prompt, quoted sources, checking citations in a reply
     │   ├── troubleshooting.py # cited steps from passages, checked
-    │   ├── models.py        # conversations, messages, sources, procedures, steps
-    │   ├── service.py       # context, storing replies, step results; owner-only
+    │   ├── handover.py      # classifying for a ticket, the handover note (ADR 0018)
+    │   ├── models.py        # conversations, messages, sources, procedures, steps, handovers
+    │   ├── service.py       # context, storing replies, step results, handovers; owner-only
     │   └── router.py        # /agent/conversations routes
     ├── tickets/       # §7.7, §7.8  tickets and handover
     │   ├── models.py        # tickets, ticket_events, support_teams, ticket_categories

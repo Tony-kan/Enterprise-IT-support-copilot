@@ -11,6 +11,11 @@ rather than in a LangGraph checkpointer: a `procedure` is the steps written
 for one problem, and each step records whether it fixed things. One
 procedure at most is active in a conversation.
 
+A handover (§7.8, §9 level 2; ADR 0018) passes a conversation to IT as a
+ticket, or as an update to the ticket it already has. Copilot drafts it and
+the employee confirms it; the row keeps both what Copilot proposed and what
+was sent.
+
 Sources keep the title and section they had when the answer was written, so
 an old answer still reads as it did. Whether a source may be opened is
 decided again on every read.
@@ -67,6 +72,9 @@ class MessageKind(StrEnum):
     STEP = "step"
     RESOLVED = "resolved"
     UNRESOLVED = "unresolved"
+    # The conversation was passed to IT: a new ticket, or an update to its open one.
+    HANDED_OVER = "handed_over"
+    TICKET_UPDATED = "ticket_updated"
 
 
 class StepResult(StrEnum):
@@ -108,7 +116,7 @@ class ConversationMessage(Base):
         ),
         CheckConstraint(
             "kind IN ('question', 'step_result', 'answer', 'clarify', 'step',"
-            " 'resolved', 'unresolved')",
+            " 'resolved', 'unresolved', 'handed_over', 'ticket_updated')",
             name="known_kind",
         ),
     )
@@ -126,6 +134,8 @@ class ConversationMessage(Base):
         ForeignKey("procedures.id", ondelete="CASCADE"), index=True
     )
     step_number: Mapped[int | None] = mapped_column(Integer)
+    # The ticket a handover raised or updated.
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tickets.id"), index=True)
     # The question, or the answer. Null for an assistant message without an
     # answer: the client words those from `evidence`.
     text: Mapped[str | None] = mapped_column(Text)
@@ -211,3 +221,42 @@ class ProcedureStep(Base):
     cites: Mapped[list[int]] = mapped_column(ARRAY(Integer))
     # Null until the employee says how it went.
     result: Mapped[str | None] = mapped_column(Text)
+
+
+class Handover(Base):
+    """A conversation passed to IT: drafted by Copilot, sent on the employee's say-so."""
+
+    __tablename__ = "handovers"
+    __table_args__ = (
+        CheckConstraint("suggested_impact IN ('me', 'team', 'customers')", name="known_impact"),
+        CheckConstraint(
+            "sent_impact IS NULL OR sent_impact IN ('me', 'team', 'customers')",
+            name="known_sent_impact",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The last message the draft covers. If the conversation has moved on by
+    # the time it is confirmed, the employee has not seen what would be sent.
+    through_seq: Mapped[int] = mapped_column(BigInteger)
+    # The open ticket the draft would update; null for a new ticket.
+    update_ticket_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tickets.id"))
+    # What Copilot proposed. The category is one of the organization's own.
+    suggested_title: Mapped[str] = mapped_column(Text)
+    suggested_impact: Mapped[str] = mapped_column(Text)
+    suggested_service: Mapped[str | None] = mapped_column(Text)
+    category_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ticket_categories.id"))
+    # Why Copilot could not suggest anything, for administrators.
+    failure: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    # What the employee sent, once they confirm.
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_impact: Mapped[str | None] = mapped_column(Text)
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tickets.id"))

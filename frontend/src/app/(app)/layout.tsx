@@ -9,7 +9,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <SidebarProvider style={{ "--sidebar-width": "15rem" } as CSSProperties}>
       <AppSidebar />
-      <SidebarInset className="min-w-0">
+      {/* The header stays put and the content scrolls under it, so a page such as
+          chat can fill the window and scroll its parts on their own. */}
+      <SidebarInset className="h-svh min-w-0">
         <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2">
           <SidebarTrigger className="-ml-1 size-11" aria-label="Show or hide the navigation" />
           <Separator orientation="vertical" className="max-sm:hidden data-vertical:h-4 data-vertical:self-auto" />
@@ -21,7 +23,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </p>
         </header>
         {/* Always renders the page; each page applies its own role gate (AreaGate). */}
-        <div className="flex min-w-0 flex-1 flex-col px-[clamp(16px,4vw,56px)] py-8">{children}</div>
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-[clamp(16px,4vw,56px)] py-8">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

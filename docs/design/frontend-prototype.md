@@ -191,18 +191,24 @@ scenarios, step cards, outcome cards, the state machine and `/m/chat`. Chat
 now answers from the approved documents the person may read and, since
 roadmap step 7, guides a problem one step at a time
 ([ADR 0017](../adr/0017-guided-troubleshooting-as-a-langgraph-workflow.md)).
-What remains below is the original scenario design, kept as a reference for
-the handover to IT in step 8. The built screen:
+and, since step 8, hands it to IT with what was said and tried
+([ADR 0018](../adr/0018-handover-to-it-drafted-then-confirmed.md)).
+What remains below is the original scenario design, kept for reference.
+The built screen:
 
+- The page fills the window and never scrolls as a whole. The conversation
+  scrolls inside its own area, with the composer fixed below it.
 - One centred column of at most 720px. The header is "Chat with Copilot",
-  with the conversation's title once one is open.
+  with the conversation's title (one line) once one is open, and "Hand to IT"
+  once there is something to hand over.
 - The person's conversations sit in a 256px rail to the left of the column
   when the content area is at least 1040px wide (a container query, so the
   navigation's state does not matter): "New conversation" at the top, then
   titles under Today, Yesterday, Previous 7 days and Older, the open one
-  marked (`aria-current="page"`). The rail is sticky and scrolls on its own.
-  Narrower, the header offers "Conversations", which opens the same list in
-  a drawer from the left, and "New conversation" once one is open. A list
+  marked (`aria-current="page"`). The rail's list scrolls on its own.
+  Narrower, the header offers two icon buttons, "Your conversations", which
+  opens the same list in a drawer from the left, and "New conversation"
+  once one is open. A list
   that fails to load says so and offers a retry; it does not show the person
   as having none.
 - Composer: a textarea of 2-2000 characters. Enter sends and Shift+Enter
@@ -216,12 +222,9 @@ the handover to IT in step 8. The built screen:
   that it is no longer available. A warning appears when a cited document is
   past its review date. A note appears when matching by meaning was
   unavailable.
-- `not_found` offers "Raise a ticket", which opens `/tickets/new` with the
-  question filled in (`?details=`). `search_unavailable` and
-  `answer_unavailable` offer "Ask again" on the latest reply.
+- `not_found` offers "Hand this to IT" on the latest reply.
+  `search_unavailable` and `answer_unavailable` offer "Ask again".
   `answer_unavailable` lists the documents found.
-- The composer stays at the bottom of the viewport (`sticky`) at every
-  width.
 - Guided troubleshooting (step 7):
   - A problem gets one step at a time. What the problem most likely is
     (cited) comes first. Then a card shows "Step N of M" with progress
@@ -236,8 +239,28 @@ the handover to IT in step 8. The built screen:
     question box is left alone.
   - A vague message gets one clarifying question, shown as plain text.
   - When a step fixes it: "Good, that sorted it." When every step fails,
-    or the guide changed part-way, the reply says which and offers "Raise
-    a ticket", with the problem and the steps tried filled in.
+    or the guide changed part-way, the reply says which and offers "Hand
+    this to IT".
+- Handing over to IT (step 8):
+  - "Hand to IT" (header) or "Hand this to IT" (latest reply) opens a panel
+    in place of the composer: "Hand this to IT", or "Add this to INC-n"
+    when the conversation's earlier ticket is still open. While Copilot
+    prepares it: "Preparing what IT will see…".
+  - For a new ticket the person checks the title, "Who is affected?" (Just
+    me, My team, Customers are waiting), the affected system or device, and
+    can add anything else. An update shows only the last of these.
+  - "What IT will see" lists where it goes (team and category), what they
+    said, what they tried and how each step went, steps not tried, the
+    documents Copilot used and the suggested next step. A note says when
+    Copilot could not suggest the title, impact or team.
+  - "Send to IT" (or "Add to INC-n") and Cancel. Nothing is sent before
+    that. If the conversation moved on meanwhile, the panel offers "Prepare
+    it again"; if it was already sent, Close.
+  - The conversation then shows "Sent to {team} as INC-n, with what you
+    said and tried. They'll reply on the ticket." (or "Added to INC-n…"),
+    with the ticket's title and current status, linking to it.
+  - On the ticket, the handover note lists the documents Copilot used that
+    the reader may open.
 
 Two columns that wrap: conversation (`flex: 999 1 520px`) and the "What Copilot
 is doing" rail (`flex: 1 1 300px`, `bg-surface-2`, left border).

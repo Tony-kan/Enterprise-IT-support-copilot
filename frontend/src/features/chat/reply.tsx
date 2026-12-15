@@ -5,8 +5,9 @@ import { Fragment } from "react";
 
 import { Pill } from "@/components/common/pill";
 import { ProgressDots } from "@/components/common/progress-dots";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { dayLabel } from "@/features/knowledge/knowledge-text";
+import { STATUS_LABEL } from "@/features/tickets/ticket-text";
 import {
   answerBlocks,
   answerParts,
@@ -14,15 +15,9 @@ import {
   type Source,
   STEP_RESULT_LABEL,
   type StepResult,
-  ticketDetails,
 } from "@/lib/api/agent";
 import { fileHref } from "@/lib/api/knowledge";
 import { cn } from "@/lib/utils";
-
-/** Where "Raise a ticket" goes, with what to say already in the form. */
-export function ticketHref(details: string | null): string {
-  return details ? `/tickets/new?details=${encodeURIComponent(details)}` : "/tickets/new";
-}
 
 const sourceId = (messageId: string, n: number) => `source-${messageId}-${n}`;
 
@@ -34,19 +29,16 @@ const sourceId = (messageId: string, n: number) => `source-${messageId}-${n}`;
  */
 export function Reply({
   message,
-  messages,
-  question,
   onAskAgain,
+  onHandOver,
   onStepResult,
   asking,
 }: {
   message: Message;
-  /** The whole conversation, for what a ticket should say. */
-  messages: Message[];
-  /** The question it replies to, for "Raise a ticket". */
-  question: string | null;
   /** Ask the same question again; only offered on the latest reply. */
   onAskAgain?: () => void;
+  /** Prepare a handover to IT; only offered on the latest reply. */
+  onHandOver?: () => void;
   /** Say whether the waiting step worked. */
   onStepResult?: (step: number, result: StepResult) => void;
   asking: boolean;
@@ -60,17 +52,52 @@ export function Reply({
     case "resolved":
       return <p>Good, that sorted it. If it happens again, ask here.</p>;
     case "unresolved":
-      return <Unresolved message={message} messages={messages} />;
+      return <Unresolved message={message} onHandOver={onHandOver} asking={asking} />;
+    case "handed_over":
+    case "ticket_updated":
+      return <HandedOver message={message} />;
     default:
-      return <AnswerReply message={message} question={question} onAskAgain={onAskAgain} asking={asking} />;
+      return <AnswerReply message={message} onAskAgain={onAskAgain} onHandOver={onHandOver} asking={asking} />;
   }
 }
 
-function TicketLink({ details }: { details: string | null }) {
+function HandOverButton({ onHandOver, asking }: { onHandOver?: () => void; asking: boolean }) {
+  if (!onHandOver) return null;
   return (
-    <Link href={ticketHref(details)} className={buttonVariants({ variant: "secondaryOutline", size: "touch" })}>
-      Raise a ticket
+    <Button variant="secondaryOutline" size="touch" onClick={onHandOver} disabled={asking}>
+      Hand this to IT
+    </Button>
+  );
+}
+
+/** Where the conversation went: the ticket, as it stands now. */
+function HandedOver({ message }: { message: Message }) {
+  const ticket = message.ticket;
+  if (!ticket) return <p>This was passed to IT.</p>;
+  const link = (
+    <Link
+      href={`/tickets?ticket=${encodeURIComponent(ticket.ref)}`}
+      className="font-semibold text-terra-text underline underline-offset-[3px]"
+    >
+      {ticket.ref}
     </Link>
+  );
+  const who = ticket.team ?? "IT";
+  return (
+    <div className="flex flex-col gap-1">
+      {message.kind === "handed_over" ? (
+        <p>
+          Sent to {who} as {link}, with what you said and tried. They’ll reply on the ticket.
+        </p>
+      ) : (
+        <p>
+          Added to {link}, so {who} can see what happened since.
+        </p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {ticket.title} · {STATUS_LABEL[ticket.status]}
+      </p>
+    </div>
   );
 }
 
@@ -78,20 +105,20 @@ function ReviewDue({ sources, what }: { sources: Source[]; what: string }) {
   if (!sources.some((source) => source.reviewDue)) return null;
   return (
     <p className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn-ink">
-      A document {what} uses is past its review date, so it may be out of date. If it does not work, raise a ticket.
+      A document {what} uses is past its review date, so it may be out of date. If it does not work, hand it to IT.
     </p>
   );
 }
 
 function AnswerReply({
   message,
-  question,
   onAskAgain,
+  onHandOver,
   asking,
 }: {
   message: Message;
-  question: string | null;
   onAskAgain?: () => void;
+  onHandOver?: () => void;
   asking: boolean;
 }) {
   const askAgain = onAskAgain && (
@@ -116,12 +143,12 @@ function AnswerReply({
       return (
         <div className="flex flex-col gap-3">
           <p>
-            I couldn’t find this in the approved IT documents you can read, so I won’t guess. IT can help with it in a
-            ticket.
+            I couldn’t find this in the approved IT documents you can read, so I won’t guess. IT can help: hand it to
+            them and they’ll see what you asked.
           </p>
           <WordsOnly semantic={message.semantic} />
           <div className="flex flex-wrap gap-2">
-            <TicketLink details={question} />
+            <HandOverButton onHandOver={onHandOver} asking={asking} />
           </div>
         </div>
       );
@@ -130,11 +157,11 @@ function AnswerReply({
         <div className="flex flex-col gap-3">
           <p>
             I couldn’t search the IT documents just now, so I can’t tell whether they cover this. Ask again in a
-            moment, or raise a ticket.
+            moment, or hand it to IT.
           </p>
           <div className="flex flex-wrap gap-2">
             {askAgain}
-            <TicketLink details={question} />
+            <HandOverButton onHandOver={onHandOver} asking={asking} />
           </div>
         </div>
       );
@@ -149,7 +176,7 @@ function AnswerReply({
           <SourceList messageId={message.id} heading="Documents that may help" sources={message.sources} />
           <div className="flex flex-wrap gap-2">
             {askAgain}
-            <TicketLink details={question} />
+            <HandOverButton onHandOver={onHandOver} asking={asking} />
           </div>
         </div>
       );
@@ -250,7 +277,7 @@ function StepSources({ messageId, sources }: { messageId: string; sources: Sourc
 }
 
 /** The steps did not fix it, or could not go on: it needs IT. */
-function Unresolved({ message, messages }: { message: Message; messages: Message[] }) {
+function Unresolved({ message, onHandOver, asking }: { message: Message; onHandOver?: () => void; asking: boolean }) {
   const step = message.step;
   // Ended before the last step: the guide behind the next one changed or was withdrawn.
   const cutShort = step !== null && step.number < step.total;
@@ -260,10 +287,10 @@ function Unresolved({ message, messages }: { message: Message; messages: Message
         {cutShort
           ? "I can’t go on with these steps: the guide they come from has changed or is no longer available to you."
           : "That was the last step in the approved guide, and it didn’t fix the problem, so this needs someone from IT."}{" "}
-        Raise a ticket; what you tried is filled in.
+        Hand it to IT and they’ll see what you tried.
       </p>
       <div className="flex flex-wrap gap-2">
-        <TicketLink details={step ? ticketDetails(messages, step.procedureId) : null} />
+        <HandOverButton onHandOver={onHandOver} asking={asking} />
       </div>
     </div>
   );

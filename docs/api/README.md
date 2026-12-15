@@ -63,6 +63,8 @@ Production disables both.
 | `GET` | `/api/v1/agent/conversations/{id}` | Owner | One conversation with its messages and sources. | Implemented |
 | `POST` | `/api/v1/agent/conversations/{id}/messages` | Owner | Send a message: `{question}`. 200 with the whole conversation. Stops any troubleshooting steps in progress. | Implemented |
 | `POST` | `/api/v1/agent/conversations/{id}/step-results` | Owner | Say whether the waiting step worked: `{step, result}`, `result` being `fixed` or `not_fixed`. 200 with the whole conversation; 409 `step_not_current` if that step is not waiting. No model is called. | Implemented |
+| `POST` | `/api/v1/agent/conversations/{id}/handovers` | Owner | Prepare what would be sent to IT. 201 with the draft (below). Writes no ticket; 409 `nothing_to_hand_over` when nothing happened since the last handover. | Implemented |
+| `POST` | `/api/v1/agent/conversations/{id}/handovers/{handover_id}/send` | Owner | Send it: `{title, impact, affected_service, details}`. Raises the ticket, or adds to the conversation's open one. 200 with the whole conversation; 404 `handover_not_found`; 409 `handover_already_sent`, `handover_out_of_date` or `ticket_closed`. | Implemented |
 
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
 `it_administrator`. Module routers are also mounted under
@@ -96,8 +98,17 @@ Visibility and the rules below are decided by the backend
   offer; the API enforces the same rules regardless.
 - **`events`** is the ticket's history. Each event has a `kind`
   (`created`, `comment`, `note`, `status`, `assignment`, `priority`, `team`,
-  `category`, `service`, `resolution`), an `author` (null for the system),
-  `internal`, a `body` and `data`. For example, `{from, to}` on changes.
+  `category`, `service`, `resolution`, `handover`), an `author` (null for the
+  system), `internal`, a `body` and `data`. For example, `{from, to}` on
+  changes.
+  - A ticket raised from chat has `via: "copilot"`, `category` and `team` in
+    its `created` event's `data`.
+  - A `handover` event (system, not internal) is the handover note from chat:
+    `body` lists what was tried and a suggested next step, and `data` has
+    `conversation_id` and `sources: [{document_id, title, heading}]`. Sources
+    are filtered for each reader: only documents the reader may open are
+    listed
+    ([ADR 0018](../adr/0018-handover-to-it-drafted-then-confirmed.md)).
 
 ### `GET /api/v1/identity/me`
 
@@ -200,8 +211,11 @@ or `assistant`), `kind`, `text`, `evidence`, `semantic`, `created_at`,
   - From Copilot: `answer`, worded from `evidence` (below); `clarify`, one
     question back to the person, in `text`; `step`, one troubleshooting
     step; `resolved`, a step fixed it; `unresolved`, the steps ended without
-    fixing it and IT is needed. `resolved` and `unresolved` have no `text`:
-    word them from `kind`.
+    fixing it and IT is needed; `handed_over`, a ticket was raised from the
+    conversation; `ticket_updated`, the conversation's open ticket got a
+    handover note. These last four have no `text`: word them from `kind`.
+- **`ticket`** is set on `handed_over` and `ticket_updated`: `{ref, title,
+  status, team}`, as the ticket stands now.
 - **`step`** is set on steps, step results and how the steps ended:
   `{procedure_id, number, total, intro, awaiting}`.
   - `intro` (first step only) says what the problem most likely is, with
@@ -239,6 +253,25 @@ Answers are written only from documents the caller may read
     archived or restricted since the answer.
 - **Text** is plain text: paragraphs, numbered steps ("1.") and `[n]`.
   Render it as text, never as HTML or Markdown.
+- **Handing over to IT**
+  ([ADR 0018](../adr/0018-handover-to-it-drafted-then-confirmed.md)).
+  The draft is `{id, update, title, impact, affected_service, category,
+  team, classified, said, steps, next_step, sources}`:
+  - `update` is the open ticket this adds to (`{ref, title, status, team}`),
+    or null for a new ticket. For an update, `title`, `impact` and
+    `affected_service` are the ticket's own, and only `details` is used when
+    sending.
+  - `title`, `impact`, `affected_service` and `category` are Copilot's
+    suggestions; `category` is always one of the organization's, and `team`
+    is where it goes. `classified` is false when Copilot could not suggest
+    them (the title is then the first thing the person said).
+  - `said` is what the person wrote, quoted as the description. `steps` are
+    `{text, result}`, `result` being `fixed`, `not_fixed` or null for a step
+    not tried. `next_step` is the suggested next step for IT. `sources` are
+    `{document_id, title, heading}`, documents the person may open.
+  - Show the draft, let the person change it, and send it only when they
+    confirm. If anything is said in the conversation in between, sending
+    answers 409 `handover_out_of_date`: prepare it again.
 - **Timing.** A question waits for the whole answer (a few seconds; at most
   `LLM_TIMEOUT_SECONDS` per attempt). The question is stored first, so after
   a failed request, read the conversation again.

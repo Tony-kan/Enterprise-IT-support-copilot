@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { KONDWANI, event, summary } from "./ticket-fixtures.test-helper";
-import { eventAuthor, eventText, flowIndex, headline, relativeTime } from "./ticket-text";
+import { eventAuthor, eventText, flowIndex, handoverSources, headline, relativeTime } from "./ticket-text";
 
 describe("headline", () => {
   it("says who has an open ticket", () => {
@@ -35,6 +35,22 @@ describe("eventText", () => {
     expect(eventText(closed, "it")).toBe("Closed by the requester.");
   });
 
+  it("says a ticket came from chat, and where it went", () => {
+    expect(eventText(event({ kind: "created", data: { via: "copilot", team: "Store Systems" } }), "it")).toBe(
+      "Raised from a conversation with Copilot and sent to Store Systems.",
+    );
+    expect(eventText(event({ kind: "created", data: { via: "copilot", team: null } }), "it")).toBe(
+      "Raised from a conversation with Copilot.",
+    );
+    expect(eventText(event({ kind: "created", data: {} }), "it")).toBe("Ticket raised.");
+  });
+
+  it("shows a handover as Copilot wrote it", () => {
+    expect(eventText(event({ kind: "handover", body: "Tried in chat:\n1. Restart" }), "it")).toBe(
+      "Tried in chat:\n1. Restart",
+    );
+  });
+
   it("falls back to the body for a kind it does not know", () => {
     expect(eventText(event({ kind: "linked", body: "Linked to INC-998" }), "it")).toBe("Linked to INC-998");
   });
@@ -62,5 +78,34 @@ describe("flowIndex", () => {
     expect(flowIndex("logged")).toBe(0);
     expect(flowIndex("resolved")).toBe(3);
     expect(flowIndex("closed")).toBe(4);
+  });
+});
+
+describe("handoverSources", () => {
+  const DOC = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+
+  it("lists the documents a handover names, skipping anything malformed", () => {
+    const sources = handoverSources(
+      event({
+        kind: "handover",
+        data: {
+          sources: [
+            { document_id: DOC, title: "POS terminal guide", heading: "Card reader" },
+            { document_id: DOC, title: "POS terminal guide" },
+            { title: "No id" },
+            "nonsense",
+          ],
+        },
+      }),
+    );
+
+    expect(sources).toEqual([
+      { documentId: DOC, title: "POS terminal guide", heading: "Card reader" },
+      { documentId: DOC, title: "POS terminal guide", heading: null },
+    ]);
+  });
+
+  it("is empty for anything but a handover", () => {
+    expect(handoverSources(event({ kind: "comment", data: { sources: [{ document_id: DOC, title: "x" }] } }))).toEqual([]);
   });
 });

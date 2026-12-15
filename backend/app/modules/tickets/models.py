@@ -69,6 +69,9 @@ class EventKind(StrEnum):
     CATEGORY = "category"
     SERVICE = "service"
     RESOLUTION = "resolution"
+    # What Copilot passed on from a conversation: what was tried, how it went
+    # and the documents used (PROJECT_OVERVIEW.md §7.8; ADR 0018).
+    HANDOVER = "handover"
 
 
 def _check(column: str, values: type[StrEnum]) -> str:

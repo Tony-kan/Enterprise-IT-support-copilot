@@ -2,8 +2,17 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { Conversation, StepResult } from "@/lib/api/agent";
-import { askFollowUp, getConversation, listConversations, reportStep, startConversation } from "@/services/agent";
+import type { Conversation, HandoverChoices, HandoverDraft, StepResult } from "@/lib/api/agent";
+import {
+  askFollowUp,
+  draftHandover,
+  getConversation,
+  listConversations,
+  reportStep,
+  sendHandover,
+  startConversation,
+} from "@/services/agent";
+import { TICKETS_KEY } from "@/features/tickets/use-tickets";
 
 const conversationKey = (id: string) => ["agent", "conversation", id] as const;
 const LIST_KEY = ["agent", "conversations"] as const;
@@ -49,5 +58,25 @@ export function useAsk() {
       if (conversationId) void client.invalidateQueries({ queryKey: conversationKey(conversationId) });
     },
     onSettled: () => void client.invalidateQueries({ queryKey: LIST_KEY }),
+  });
+}
+
+/** Prepare a handover to IT for the person to check. Writes nothing. */
+export function useDraftHandover(conversationId: string) {
+  return useMutation<HandoverDraft, Error, void>({ mutationFn: () => draftHandover(conversationId) });
+}
+
+/** Send the prepared handover: a new ticket, or an update to the open one. */
+export function useSendHandover(conversationId: string) {
+  const client = useQueryClient();
+  return useMutation<Conversation, Error, { handoverId: string; choices: HandoverChoices }>({
+    mutationFn: ({ handoverId, choices }) => sendHandover(conversationId, handoverId, choices),
+    onSuccess: (conversation) => client.setQueryData(conversationKey(conversation.id), conversation),
+    // A refusal may mean the conversation moved on or the ticket closed: show what the server holds.
+    onError: () => void client.invalidateQueries({ queryKey: conversationKey(conversationId) }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: LIST_KEY });
+      void client.invalidateQueries({ queryKey: TICKETS_KEY });
+    },
   });
 }

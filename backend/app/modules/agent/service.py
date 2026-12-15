@@ -21,23 +21,32 @@ message the employee sends:
 4. The reply is stored with every passage the model saw and which it cited,
    and new steps with their procedure.
 
+Handing over to IT (ADR 0018) is a level-2 action (§9), in two calls. Copilot
+drafts the handover, which writes no ticket; the employee reads exactly what
+would be sent and confirms it, and only then is the ticket raised or updated.
+
 A conversation is its owner's alone: anyone else is told it does not exist.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import AuditAction, record_audit_event
 from app.core.embeddings import Embedder
 from app.core.errors import ConflictError, NotFoundError
-from app.core.llm import ChatModel, Speaker
+from app.core.llm import ChatError, ChatModel, Completion, Speaker
+from app.modules.agent import handover as handing
 from app.modules.agent.answering import HISTORY_EXCHANGES
 from app.modules.agent.models import (
     Conversation,
     ConversationMessage,
+    Evidence,
+    Handover,
     MessageKind,
     MessageSource,
     Procedure,
@@ -49,6 +58,7 @@ from app.modules.agent.models import Speaker as MessageSpeaker
 from app.modules.agent.troubleshooting import uncited
 from app.modules.agent.workflow import (
     MAX_CLARIFICATIONS,
+    NO_CHAT_MODEL,
     ActiveStep,
     Deps,
     Outcome,
@@ -59,6 +69,16 @@ from app.modules.agent.workflow import (
 from app.modules.identity.service import CurrentUser
 from app.modules.knowledge.models import Document
 from app.modules.knowledge.permissions import readable_by
+from app.modules.tickets import service as tickets
+from app.modules.tickets.models import (
+    OPEN_STATUSES,
+    Impact,
+    SupportTeam,
+    Ticket,
+    TicketCategory,
+)
+
+logger = logging.getLogger(__name__)
 
 TITLE_LENGTH = 80
 # How a step result reads in the conversation; the client's buttons say the same.
@@ -79,6 +99,37 @@ class StepNotCurrentError(ConflictError):
         super().__init__(
             "That step is not waiting for a result any more. Load the conversation again."
         )
+
+
+class HandoverNotFoundError(NotFoundError):
+    code = "handover_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("There is no such handover in this conversation.")
+
+
+class HandoverAlreadySentError(ConflictError):
+    code = "handover_already_sent"
+
+    def __init__(self) -> None:
+        super().__init__("This was already sent to IT.")
+
+
+class HandoverOutOfDateError(ConflictError):
+    code = "handover_out_of_date"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The conversation has moved on since this was prepared. Prepare it again, so you "
+            "can see what would be sent."
+        )
+
+
+class NothingToHandOverError(ConflictError):
+    code = "nothing_to_hand_over"
+
+    def __init__(self) -> None:
+        super().__init__("Nothing has happened in this conversation since it was last sent to IT.")
 
 
 # ---- Reading --------------------------------------------------------------------------
@@ -111,6 +162,16 @@ class StepView:
 
 
 @dataclass(frozen=True)
+class TicketLinkView:
+    """The ticket a handover raised or updated, as it stands now."""
+
+    ref: str
+    title: str
+    status: str
+    team: str | None
+
+
+@dataclass(frozen=True)
 class MessageView:
     id: uuid.UUID
     speaker: str
@@ -121,6 +182,7 @@ class MessageView:
     created_at: datetime
     sources: list[SourceView]
     step: StepView | None
+    ticket: TicketLinkView | None = None
 
 
 @dataclass(frozen=True)
@@ -241,6 +303,23 @@ def _step_view(
     )
 
 
+async def _ticket_links(
+    session: AsyncSession, ticket_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, TicketLinkView]:
+    # The owner raised these tickets, so they may see them.
+    if not ticket_ids:
+        return {}
+    rows = await session.execute(
+        select(Ticket.id, Ticket.number, Ticket.title, Ticket.status, SupportTeam.name)
+        .outerjoin(SupportTeam, SupportTeam.id == Ticket.team_id)
+        .where(Ticket.id.in_(ticket_ids))
+    )
+    return {
+        id_: TicketLinkView(tickets.reference(number), title, status, team)
+        for id_, number, title, status, team in rows
+    }
+
+
 async def get_conversation(
     session: AsyncSession, user: CurrentUser, conversation_id: uuid.UUID
 ) -> ConversationView:
@@ -254,6 +333,7 @@ async def get_conversation(
     )
     sources = await _sources(session, user, [m.id for m in messages])
     procedures = await _procedures(session, conversation.id)
+    linked = await _ticket_links(session, {m.ticket_id for m in messages if m.ticket_id})
     return ConversationView(
         id=conversation.id,
         title=conversation.title,
@@ -270,6 +350,7 @@ async def get_conversation(
                 created_at=m.created_at,
                 sources=sources.get(m.id, []),
                 step=_step_view(m, procedures),
+                ticket=linked.get(m.ticket_id) if m.ticket_id else None,
             )
             for m in messages
         ],
@@ -300,6 +381,10 @@ def _as_turn(message: ConversationMessage) -> tuple[Speaker, str]:
             return "assistant", "(The step fixed it.)"
         case MessageKind.UNRESOLVED:
             return "assistant", "(The steps did not fix it; IT will need to help.)"
+        case MessageKind.HANDED_OVER:
+            return "assistant", "(Passed to IT as a ticket.)"
+        case MessageKind.TICKET_UPDATED:
+            return "assistant", "(Added to the ticket IT already has.)"
         case _:
             return "assistant", message.text or "(No answer was given.)"
 
@@ -645,3 +730,329 @@ async def report_step(
     # Moving on needs no model, so none is passed.
     outcome, _ = await run_turn(turn, Deps(session, user, None, None))
     await _store_advance(session, conversation_id, procedure, steps, outcome, now)
+
+
+# ---- Handing over to IT ---------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class HandoverDraftView:
+    id: uuid.UUID
+    # The open ticket this would add to; None for a new ticket.
+    update: TicketLinkView | None
+    title: str
+    impact: Impact
+    affected_service: str | None
+    category: str | None
+    team: str | None
+    # False when Copilot could not suggest a title, category or impact.
+    classified: bool
+    said: list[str]
+    steps: list[handing.TriedStep]
+    next_step: str
+    sources: list[tickets.HandoverSource]
+
+
+@dataclass(frozen=True)
+class _Scope:
+    """What a handover covers: everything since the last one."""
+
+    after_seq: int
+    # The open ticket the last handover raised, to add to; None to raise one.
+    update: Ticket | None
+
+
+async def _scope(session: AsyncSession, user: CurrentUser, conversation_id: uuid.UUID) -> _Scope:
+    last = (
+        await session.execute(
+            select(ConversationMessage.seq, Ticket)
+            .join(Ticket, Ticket.id == ConversationMessage.ticket_id)
+            .where(ConversationMessage.conversation_id == conversation_id)
+            .order_by(ConversationMessage.seq.desc())
+            .limit(1)
+        )
+    ).first()
+    if last is None:
+        return _Scope(0, None)
+    seq, ticket = last
+    still_open = ticket.status in OPEN_STATUSES and ticket.requester_id == user.id
+    return _Scope(seq, ticket if still_open else None)
+
+
+async def _facts(
+    session: AsyncSession, user: CurrentUser, conversation_id: uuid.UUID, after_seq: int
+) -> tuple[handing.Facts, list[tickets.HandoverSource]]:
+    messages = list(
+        await session.scalars(
+            select(ConversationMessage)
+            .where(
+                ConversationMessage.conversation_id == conversation_id,
+                ConversationMessage.seq > after_seq,
+            )
+            .order_by(ConversationMessage.seq)
+        )
+    )
+    said = [
+        m.text
+        for m in messages
+        if m.speaker == MessageSpeaker.USER and m.kind == MessageKind.QUESTION and m.text
+    ][-handing.SAID_MESSAGES :]
+
+    procedure_ids = [m.procedure_id for m in messages if m.procedure_id is not None]
+    steps_by_key = {
+        (s.procedure_id, s.number): s
+        for s in await session.scalars(
+            select(ProcedureStep).where(ProcedureStep.procedure_id.in_(set(procedure_ids)))
+        )
+    }
+    # In the order they were tried.
+    tried: list[handing.TriedStep] = []
+    for m in messages:
+        if m.kind != MessageKind.STEP_RESULT or m.procedure_id is None or m.step_number is None:
+            continue
+        step = steps_by_key.get((m.procedure_id, m.step_number))
+        if step is not None and step.result is not None:
+            tried.append(handing.TriedStep(uncited(step.text), StepResult(step.result)))
+    status: ProcedureStatus | None = None
+    untried: list[handing.TriedStep] = []
+    if procedure_ids:
+        latest = await session.get(Procedure, procedure_ids[-1])
+        if latest is not None:
+            status = ProcedureStatus(latest.status)
+            untried = [
+                handing.TriedStep(uncited(s.text), None)
+                for key, s in sorted(steps_by_key.items(), key=lambda item: item[0][1])
+                if key[0] == latest.id and s.result is None
+            ]
+    answers = [m for m in messages if m.kind == MessageKind.ANSWER and m.evidence]
+    evidence = Evidence(answers[-1].evidence) if answers and answers[-1].evidence else None
+
+    # The documents Copilot cited, if the employee may still read them.
+    cited = list(
+        await session.scalars(
+            select(MessageSource)
+            .where(
+                MessageSource.message_id.in_([m.id for m in messages]),
+                MessageSource.cited,
+            )
+            .join(Document, Document.id == MessageSource.document_id)
+            .where(readable_by(user))
+            .order_by(MessageSource.message_id, MessageSource.number)
+        )
+    )
+    sources: list[tickets.HandoverSource] = []
+    seen: set[tuple[uuid.UUID, str | None]] = set()
+    for source in cited:
+        if (source.document_id, source.heading) not in seen:
+            seen.add((source.document_id, source.heading))
+            sources.append(tickets.HandoverSource(source.document_id, source.title, source.heading))
+    facts = handing.Facts(
+        said=said, steps=tried + untried, procedure_status=status, evidence=evidence
+    )
+    return facts, sources
+
+
+async def _latest_seq(session: AsyncSession, conversation_id: uuid.UUID) -> int:
+    seq = await session.scalar(
+        select(func.max(ConversationMessage.seq)).where(
+            ConversationMessage.conversation_id == conversation_id
+        )
+    )
+    return seq or 0
+
+
+async def _classify(
+    chat: ChatModel | None, facts: handing.Facts, categories: list[str]
+) -> tuple[handing.Classification, Completion | None, str | None]:
+    if chat is None:
+        return handing.NOTHING, None, NO_CHAT_MODEL
+    try:
+        completion = await chat.complete(
+            handing.CLASSIFY_PROMPT, [("user", handing.classify_message(facts, categories))]
+        )
+    except ChatError as exc:
+        # Not fatal: the employee chooses, and IT sorts the ticket.
+        logger.warning("Handover not classified: %s", exc)
+        return handing.NOTHING, None, str(exc)
+    return handing.read_classification(completion.text, categories), completion, None
+
+
+async def _team_name(session: AsyncSession, category: TicketCategory | None) -> str | None:
+    if category is None or category.default_team_id is None:
+        return None
+    team = await session.get(SupportTeam, category.default_team_id)
+    return team.name if team else None
+
+
+async def draft_handover(
+    session: AsyncSession,
+    user: CurrentUser,
+    conversation_id: uuid.UUID,
+    *,
+    chat: ChatModel | None,
+    now: datetime,
+) -> HandoverDraftView:
+    """Prepare what would be sent to IT. Raises and updates no ticket."""
+    await _owned(session, user, conversation_id)
+    scope = await _scope(session, user, conversation_id)
+    facts, sources = await _facts(session, user, conversation_id, scope.after_seq)
+    if not facts.said and not any(step.result for step in facts.steps):
+        raise NothingToHandOverError()
+
+    category: TicketCategory | None = None
+    completion: Completion | None = None
+    failure: str | None = None
+    if scope.update is None:
+        categories = list(
+            await session.scalars(select(TicketCategory).order_by(TicketCategory.name))
+        )
+        found, completion, failure = await _classify(chat, facts, [c.name for c in categories])
+        category = next((c for c in categories if c.name == found.category), None)
+    else:
+        # The ticket is already sorted; IT decides any change to it.
+        found = handing.NOTHING
+    draft = Handover(
+        conversation_id=conversation_id,
+        created_at=now,
+        through_seq=await _latest_seq(session, conversation_id),
+        update_ticket_id=scope.update.id if scope.update else None,
+        suggested_title=found.title or handing.fallback_title(facts),
+        suggested_impact=(found.impact or Impact.ME).value,
+        suggested_service=found.service,
+        category_id=category.id if category else None,
+        failure=failure,
+        model=completion.model if completion else None,
+        input_tokens=completion.input_tokens if completion else None,
+        output_tokens=completion.output_tokens if completion else None,
+        latency_ms=completion.latency_ms if completion else None,
+    )
+    session.add(draft)
+    await session.commit()
+
+    update = None
+    if scope.update is not None:
+        update = (await _ticket_links(session, {scope.update.id}))[scope.update.id]
+    return HandoverDraftView(
+        id=draft.id,
+        update=update,
+        title=update.title if update else draft.suggested_title,
+        impact=Impact(scope.update.impact) if scope.update else Impact(draft.suggested_impact),
+        affected_service=(
+            scope.update.affected_service if scope.update else draft.suggested_service
+        ),
+        category=category.name if category else None,
+        team=update.team if update else await _team_name(session, category),
+        classified=completion is not None and found != handing.NOTHING,
+        said=facts.said,
+        steps=facts.steps,
+        next_step=handing.next_step(facts),
+        sources=sources,
+    )
+
+
+@dataclass(frozen=True)
+class HandoverChoices:
+    """What the employee settled on before sending. Ignored when adding to a ticket."""
+
+    title: str | None
+    impact: Impact
+    affected_service: str | None
+    details: str | None
+
+
+async def send_handover(
+    session: AsyncSession,
+    user: CurrentUser,
+    conversation_id: uuid.UUID,
+    handover_id: uuid.UUID,
+    choices: HandoverChoices,
+    *,
+    now: datetime,
+) -> None:
+    """Raise the ticket, or add to the open one, on the employee's confirmation.
+
+    The draft must still cover the whole conversation: if anything was said
+    since, the employee has not seen what would be sent, and must prepare it
+    again. The draft stays locked until the ticket is written, so it is sent
+    once at most.
+    """
+    conversation = await _owned(session, user, conversation_id)
+    draft = await session.scalar(
+        select(Handover)
+        .where(Handover.id == handover_id, Handover.conversation_id == conversation_id)
+        .with_for_update()
+    )
+    if draft is None:
+        raise HandoverNotFoundError()
+    if draft.sent_at is not None:
+        raise HandoverAlreadySentError()
+    if await _latest_seq(session, conversation_id) != draft.through_seq:
+        raise HandoverOutOfDateError()
+
+    scope = await _scope(session, user, conversation_id)
+    # Built again from what is stored now, so a document withdrawn meanwhile is not named.
+    facts, sources = await _facts(session, user, conversation_id, scope.after_seq)
+    details = (choices.details or "").strip() or None
+    body = handing.handover_body(facts)
+
+    if draft.update_ticket_id is not None:
+        if scope.update is None or scope.update.id != draft.update_ticket_id:
+            raise tickets.TicketClosedError()
+        if facts.said:
+            body = "\n".join(["Said in chat since:", *facts.said]) + "\n\n" + body
+        if details:
+            body += f"\n\nAdded when handing over: {details}"
+        note = tickets.Handover(conversation_id, body, sources)
+        ticket = await tickets.add_handover(
+            session, user, tickets.reference(scope.update.number), note, now=now
+        )
+        kind = MessageKind.TICKET_UPDATED
+        action = AuditAction.TICKET_UPDATED_FROM_CONVERSATION
+    else:
+        category = None
+        if draft.category_id is not None:
+            category = await session.get(TicketCategory, draft.category_id)
+        ticket = await tickets.raise_ticket(
+            session,
+            user,
+            description=handing.description(facts, details),
+            impact=choices.impact,
+            title=(choices.title or "").strip() or draft.suggested_title,
+            category=category,
+            affected_service=choices.affected_service,
+            handover=tickets.Handover(conversation_id, body, sources),
+            now=now,
+        )
+        kind = MessageKind.HANDED_OVER
+        action = AuditAction.TICKET_RAISED_FROM_CONVERSATION
+
+    session.add(
+        ConversationMessage(
+            conversation_id=conversation_id,
+            speaker=MessageSpeaker.ASSISTANT.value,
+            kind=kind.value,
+            ticket_id=ticket.id,
+            created_at=now,
+        )
+    )
+    conversation.updated_at = now
+    draft.sent_at = now
+    draft.sent_impact = choices.impact.value if draft.update_ticket_id is None else None
+    draft.ticket_id = ticket.id
+    record_audit_event(
+        session,
+        action=action,
+        actor_user_id=user.id,
+        occurred_at=now,
+        target_type="ticket",
+        target_id=tickets.reference(ticket.number),
+        details={
+            "conversation_id": str(conversation_id),
+            "handover_id": str(draft.id),
+            "category_id": str(ticket.category_id) if ticket.category_id else None,
+            "team_id": str(ticket.team_id) if ticket.team_id else None,
+            "impact": ticket.impact,
+            "suggested_impact": draft.suggested_impact,
+        },
+    )
+    await session.commit()

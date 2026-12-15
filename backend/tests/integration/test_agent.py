@@ -680,3 +680,360 @@ def test_a_next_step_from_a_withdrawn_guide_is_not_shown(
     end = reply(after)
     assert (end["kind"], end["text"], end["step"]["number"]) == ("unresolved", None, 1)
     assert "Open GlobalConnect and sign in again" not in str(after["messages"])
+
+
+# ---- Handing over to IT (ADR 0018) --------------------------------------------------
+
+TICKETS = "/api/v1/tickets"
+CLASSIFIED = (
+    "TITLE: VPN will not connect from home\n"
+    "CATEGORY: retail and warehouse technology\n"
+    "IMPACT: CUSTOMERS\n"
+    "SERVICE: GlobalConnect VPN"
+)
+
+
+@pytest.fixture
+def kondwani(client: TestClient, token_issuer: TokenIssuer) -> Person:
+    return person(
+        client,
+        token_issuer,
+        "kondwani.phiri",
+        "Information Technology",
+        ["employee", "it_technician"],
+    )
+
+
+@pytest.fixture
+def teams(engine: Engine) -> dict[str, str]:
+    with engine.begin() as connection:
+        team = connection.execute(
+            text(
+                "INSERT INTO support_teams (id, name) VALUES (gen_random_uuid(), 'Store Systems')"
+                " RETURNING id"
+            )
+        ).scalar_one()
+        category = (
+            connection.execute(
+                text(
+                    "INSERT INTO ticket_categories (id, name, default_team_id) VALUES"
+                    " (gen_random_uuid(), 'Retail and warehouse technology', :team),"
+                    " (gen_random_uuid(), 'Printers and peripheral devices', NULL)"
+                    " RETURNING id"
+                ),
+                {"team": team},
+            )
+            .scalars()
+            .first()
+        )
+    return {"Store Systems": str(team), "category": str(category)}
+
+
+def draft(asker: Person, conversation: str, status: int = 201) -> dict[str, Any]:
+    response = asker.post(f"{CONVERSATIONS}/{conversation}/handovers")
+    assert response.status_code == status, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def send(
+    asker: Person, conversation: str, handover: str, status: int = 200, **choices: Any
+) -> dict[str, Any]:
+    response = asker.post(
+        f"{CONVERSATIONS}/{conversation}/handovers/{handover}/send", {"impact": "me", **choices}
+    )
+    assert response.status_code == status, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def my_tickets(asker: Person) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = asker.get(f"{TICKETS}/mine?state=all").json()["items"]
+    return items
+
+
+def failed_steps(db_app: FastAPI, thoko: Person, chikondi: Person, **script: Any) -> str:
+    """A conversation where every step was tried and none fixed it."""
+    troubleshooting(db_app, **script)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode(), title="VPN guide")
+    conversation: str = ask(chikondi, "The VPN won't connect from home")["id"]
+    for number in (1, 2, 3):
+        report(chikondi, conversation, number, "not_fixed")
+    return conversation
+
+
+def test_a_handover_is_only_a_draft_until_the_employee_confirms_it(
+    db_app: FastAPI, thoko: Person, chikondi: Person, teams: dict[str, str]
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    chat = ScriptedChat(classify=CLASSIFIED)
+    db_app.state.chat_model = chat
+
+    prepared = draft(chikondi, conversation)
+
+    assert my_tickets(chikondi) == []
+    assert prepared["update"] is None
+    assert (prepared["title"], prepared["impact"], prepared["affected_service"]) == (
+        "VPN will not connect from home",
+        "customers",
+        "GlobalConnect VPN",
+    )
+    # Named exactly as the organization has it, and routed to its team.
+    assert (prepared["category"], prepared["team"]) == (
+        "Retail and warehouse technology",
+        "Store Systems",
+    )
+    assert prepared["classified"] is True
+    assert prepared["said"] == ["The VPN won't connect from home"]
+    assert prepared["steps"] == [
+        {"text": "Check that you are on Wi-Fi", "result": "not_fixed"},
+        {"text": "Open GlobalConnect and sign in again", "result": "not_fixed"},
+        {"text": "Restart the laptop", "result": "not_fixed"},
+    ]
+    assert "hands-on investigation" in prepared["next_step"]
+    assert [s["title"] for s in prepared["sources"]] == ["VPN guide"]
+    # The model classified against the organization's own categories.
+    ((_, turns),) = chat.classify_calls
+    assert "- Printers and peripheral devices" in turns[-1][1]
+    assert "The VPN won't connect from home" in turns[-1][1]
+
+
+def test_confirming_raises_the_ticket_with_the_handover(
+    db_app: FastAPI, thoko: Person, chikondi: Person, teams: dict[str, str], engine: Engine
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    db_app.state.chat_model = ScriptedChat(classify=CLASSIFIED)
+    prepared = draft(chikondi, conversation)
+
+    after = send(
+        chikondi,
+        conversation,
+        prepared["id"],
+        title="VPN down at home",
+        impact="team",
+        affected_service="VPN",
+        details="Since Monday.",
+    )
+
+    handed = reply(after)
+    assert handed["kind"] == "handed_over"
+    ref = handed["ticket"]["ref"]
+    assert handed["ticket"] == {
+        "ref": ref,
+        "title": "VPN down at home",
+        "status": "logged",
+        "team": "Store Systems",
+    }
+    ticket = chikondi.get(f"{TICKETS}/{ref}").json()
+    # The employee's choices win over Copilot's suggestions; priority follows impact.
+    assert (ticket["title"], ticket["impact"], ticket["priority"]) == (
+        "VPN down at home",
+        "team",
+        "P3",
+    )
+    assert ticket["category"]["name"] == "Retail and warehouse technology"
+    assert ticket["team"]["name"] == "Store Systems"
+    assert ticket["affected_service"] == "VPN"
+    assert ticket["requester_department"]["name"] == "Retail Operations"
+    assert ticket["description"] == (
+        "The VPN won't connect from home\n\nAdded when handing over: Since Monday."
+    )
+    created, handover = ticket["events"]
+    assert created["data"]["via"] == "copilot"
+    assert (handover["kind"], handover["author"], handover["internal"]) == ("handover", None, False)
+    assert "1. Check that you are on Wi-Fi (did not fix it)" in handover["body"]
+    assert "Suggested next step: Every step" in handover["body"]
+    assert [s["title"] for s in handover["data"]["sources"]] == ["VPN guide"]
+    with engine.connect() as connection:
+        audit = connection.execute(
+            text("SELECT target_id, details FROM audit_events WHERE action = 'agent.ticket.raised'")
+        ).one()
+    assert audit.target_id == ref
+    assert (audit.details["impact"], audit.details["suggested_impact"]) == ("team", "customers")
+
+
+def test_a_category_the_organization_does_not_have_is_never_used(
+    db_app: FastAPI, thoko: Person, chikondi: Person, teams: dict[str, str]
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    db_app.state.chat_model = ScriptedChat(
+        classify="TITLE: VPN\nCATEGORY: Remote access\nIMPACT: everyone, urgently\nSERVICE: NONE"
+    )
+
+    prepared = draft(chikondi, conversation)
+
+    assert (prepared["category"], prepared["team"], prepared["impact"]) == (None, None, "me")
+    assert prepared["affected_service"] is None
+
+
+@pytest.mark.parametrize("model", [None, DownChat()], ids=["no model", "model down"])
+def test_without_the_model_a_handover_can_still_be_sent(
+    db_app: FastAPI, thoko: Person, chikondi: Person, model: Any
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    db_app.state.chat_model = model
+
+    prepared = draft(chikondi, conversation)
+
+    assert prepared["classified"] is False
+    assert (prepared["title"], prepared["category"], prepared["impact"]) == (
+        "The VPN won't connect from home",
+        None,
+        "me",
+    )
+    assert reply(send(chikondi, conversation, prepared["id"]))["kind"] == "handed_over"
+
+
+def test_a_handover_is_sent_once(db_app: FastAPI, thoko: Person, chikondi: Person) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    prepared = draft(chikondi, conversation)
+    send(chikondi, conversation, prepared["id"])
+
+    problem = send(chikondi, conversation, prepared["id"], status=409)
+
+    assert problem["code"] == "handover_already_sent"
+    assert len(my_tickets(chikondi)) == 1
+
+
+def test_a_draft_cannot_be_sent_once_the_conversation_has_moved_on(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    prepared = draft(chikondi, conversation)
+    ask(chikondi, "Actually my password expired too", conversation)
+
+    problem = send(chikondi, conversation, prepared["id"], status=409)
+
+    assert problem["code"] == "handover_out_of_date"
+    assert my_tickets(chikondi) == []
+
+
+def test_a_later_handover_adds_to_the_open_ticket(
+    db_app: FastAPI, thoko: Person, chikondi: Person, teams: dict[str, str], engine: Engine
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    chat = ScriptedChat(classify=CLASSIFIED)
+    db_app.state.chat_model = chat
+    first = draft(chikondi, conversation)
+    ref = reply(send(chikondi, conversation, first["id"]))["ticket"]["ref"]
+    ask(chikondi, "It also drops every ten minutes", conversation)
+
+    again = draft(chikondi, conversation)
+
+    assert again["update"]["ref"] == ref
+    assert again["said"] == ["It also drops every ten minutes"]
+    # The ticket is already sorted: no new classification.
+    assert len(chat.classify_calls) == 1
+    after = send(chikondi, conversation, again["id"], details="Only on Wi-Fi.")
+    assert reply(after)["kind"] == "ticket_updated"
+    assert reply(after)["ticket"]["ref"] == ref
+    assert len(my_tickets(chikondi)) == 1
+    events = chikondi.get(f"{TICKETS}/{ref}").json()["events"]
+    assert [e["kind"] for e in events] == ["created", "handover", "handover"]
+    assert events[-1]["body"].startswith("Said in chat since:\nIt also drops every ten minutes\n\n")
+    assert "Added when handing over: Only on Wi-Fi." in events[-1]["body"]
+    with engine.connect() as connection:
+        actions = (
+            connection.execute(
+                text("SELECT action FROM audit_events WHERE action LIKE 'agent.ticket.%'")
+            )
+            .scalars()
+            .all()
+        )
+    assert sorted(actions) == ["agent.ticket.raised", "agent.ticket.updated"]
+
+
+def test_nothing_new_cannot_be_handed_over_again(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    send(chikondi, conversation, draft(chikondi, conversation)["id"])
+
+    assert draft(chikondi, conversation, 409)["code"] == "nothing_to_hand_over"
+
+
+def test_once_the_ticket_is_closed_a_handover_raises_a_new_one(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    ref = reply(send(chikondi, conversation, draft(chikondi, conversation)["id"]))["ticket"]["ref"]
+    assert chikondi.post(f"{TICKETS}/{ref}/close").status_code == 200
+    ask(chikondi, "It is back again", conversation)
+
+    again = draft(chikondi, conversation)
+
+    assert again["update"] is None
+    assert again["said"] == ["It is back again"]
+    send(chikondi, conversation, again["id"])
+    assert len(my_tickets(chikondi)) == 2
+
+
+def test_a_draft_for_a_ticket_closed_meanwhile_is_refused(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    ref = reply(send(chikondi, conversation, draft(chikondi, conversation)["id"]))["ticket"]["ref"]
+    ask(chikondi, "It is still slow", conversation)
+    again = draft(chikondi, conversation)
+    chikondi.post(f"{TICKETS}/{ref}/close")
+
+    assert send(chikondi, conversation, again["id"], status=409)["code"] == "ticket_closed"
+
+
+def test_only_the_conversation_s_owner_can_hand_it_over(
+    db_app: FastAPI, thoko: Person, chikondi: Person, tamanda: Person
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    prepared = draft(chikondi, conversation)
+
+    assert draft(tamanda, conversation, 404)["code"] == "conversation_not_found"
+    assert send(tamanda, conversation, prepared["id"], 404)["code"] == "conversation_not_found"
+    other = ask(tamanda, "How do I connect from home?")["id"]
+    assert send(tamanda, other, prepared["id"], 404)["code"] == "handover_not_found"
+    assert my_tickets(chikondi) == my_tickets(tamanda) == []
+
+
+def test_nothing_found_suggests_a_knowledge_article(db_app: FastAPI, chikondi: Person) -> None:
+    conversation = ask(chikondi, "The label printer prints blank labels")
+    assert reply(conversation)["evidence"] == "not_found"
+
+    prepared = draft(chikondi, conversation["id"])
+
+    assert prepared["steps"] == [] and prepared["sources"] == []
+    assert "knowledge article" in prepared["next_step"]
+
+
+def test_a_ticket_names_only_the_documents_each_viewer_may_read(
+    db_app: FastAPI, thoko: Person, tamanda: Person, kondwani: Person
+) -> None:
+    restricted_payroll(thoko, tamanda)
+    db_app.state.chat_model = ScriptedChat("Post journals by the 25th [1].")
+    conversation = ask(tamanda, "When is the payroll close?")["id"]
+    prepared = draft(tamanda, conversation)
+    assert [s["title"] for s in prepared["sources"]] == ["Payroll close"]
+
+    ref = reply(send(tamanda, conversation, prepared["id"]))["ticket"]["ref"]
+
+    def sources(viewer: Person) -> list[str]:
+        events = viewer.get(f"{TICKETS}/{ref}").json()["events"]
+        handover = next(e for e in events if e["kind"] == "handover")
+        return [s["title"] for s in handover["data"]["sources"]]
+
+    assert sources(tamanda) == ["Payroll close"]
+    # The technician may not read the Finance document, so it is not named to them.
+    assert sources(kondwani) == []
+
+
+def test_a_document_withdrawn_before_the_handover_is_not_named(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    guide = thoko.get(DOCS).json()["items"][0]
+    thoko.post(f"{DOCS}/{guide['id']}/archive")
+
+    prepared = draft(chikondi, conversation)
+    ref = reply(send(chikondi, conversation, prepared["id"]))["ticket"]["ref"]
+
+    assert prepared["sources"] == []
+    handover = chikondi.get(f"{TICKETS}/{ref}").json()["events"][-1]
+    assert handover["data"]["sources"] == []

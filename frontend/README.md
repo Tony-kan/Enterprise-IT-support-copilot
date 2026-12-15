@@ -102,7 +102,7 @@ src/
 │   └── ui/                # shadcn/ui components
 ├── features/
 │   ├── identity/          # useCurrentUser()
-│   ├── chat/              # Chat with Copilot: conversation, composer, replies by evidence state
+│   ├── chat/              # Chat with Copilot: conversation, composer, replies, handover to IT
 │   ├── tickets/           # My tickets: list, detail, new ticket, hooks, text helpers
 │   ├── knowledge/         # Knowledge library: list, detail, document form, versions, processing
 │   ├── search/            # Search knowledge: query, highlighted passages
