@@ -1,7 +1,5 @@
-import { ANALYTICS } from "@/mocks/analytics";
-import type { Analytics } from "@/types";
+import { api } from "@/lib/api";
+import * as admin from "@/lib/api/admin";
 
-/** Support analytics and evaluation runs. Sample data, not measurements. */
-export async function getAnalytics(): Promise<Analytics> {
-  return ANALYTICS;
-}
+/** Support analytics and recorded evaluations, counted by the backend (roadmap step 10). */
+export const getAnalytics = (days: admin.AnalyticsWindow) => admin.getAnalytics(api, days);

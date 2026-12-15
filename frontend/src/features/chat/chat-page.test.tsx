@@ -271,6 +271,8 @@ describe("ChatPage, an open conversation", () => {
     expect(await screen.findByText(/couldn’t find this in the approved IT documents/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Hand this to IT" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ask again" })).toBeNull();
+    // The question becomes a knowledge gap for administrators (ADR 0020); the asker is told.
+    expect(screen.getByText(/IT administrators see questions Copilot couldn’t answer, without your name/)).toBeTruthy();
   });
 
   it("never shows model text unless the reply is an answer", async () => {

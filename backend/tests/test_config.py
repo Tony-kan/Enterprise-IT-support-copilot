@@ -70,3 +70,16 @@ def test_model_endpoints_must_use_https_except_on_localhost(name: str) -> None:
     with pytest.raises(ValidationError, match="must use https"):
         make_settings(**{name: "http://models.example/v1"})
     make_settings(**{name: "http://localhost:11434/v1"})
+
+
+def test_blank_model_prices_mean_no_cost_is_shown() -> None:
+    settings = make_settings(llm_input_price_per_million="", llm_output_price_per_million=" ")
+
+    assert settings.llm_input_price_per_million is None
+    assert settings.llm_output_price_per_million is None
+
+
+@pytest.mark.parametrize("currency", ["usd", "EURO", ""])
+def test_price_currency_is_a_three_letter_code(currency: str) -> None:
+    with pytest.raises(ValidationError, match="llm_price_currency"):
+        make_settings(llm_price_currency=currency)

@@ -99,6 +99,9 @@ class SupportTeam(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when an administrator retires the team: it keeps its tickets and its
+    # name on them, but nothing new can be sent to it.
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TicketCategory(Base):
@@ -109,6 +112,8 @@ class TicketCategory(Base):
     # The team a ticket goes to when this category is chosen and no team is set.
     default_team_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("support_teams.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set when an administrator retires the category; see SupportTeam.retired_at.
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Ticket(Base):

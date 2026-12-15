@@ -29,7 +29,7 @@ the two differ, this one reflects the repository; the
 | Store 214, 118, 207, 331, 090 | Store 04, 07, 09, 11, 12 | Two-digit codes for 15 facilities |
 | `/it/workspace/:id`, `/it/knowledge`, `/it/analytics` | `/workspace/[incidentId]`, `/knowledge`, `/analytics` | Flat routes, as already scaffolded; the sidebar groups areas by audience |
 | `/chat` is the default route | `/` redirects to `/chat` | Same |
-| — | `/admin` stays as a planned area, with the backend readiness card | Specified in overview §5.3; not part of this design |
+| — | `/admin` was a planned area until roadmap step 10 (§5.7) | Specified in overview §5.3; not part of the original design |
 | Sample data unlabelled outside footers | A prototype notice in the header on every screen | Overview §20.11: keep built and shown apart |
 
 ## 1. Product summary
@@ -117,8 +117,8 @@ emoji. Product mark: `<ProductMark />`.
 | `/workspace` | Redirects to `/workspace/INC-48213` | For IT |
 | `/workspace/[incidentId]` | Incident workspace | For IT |
 | `/knowledge` | Knowledge sources | For IT |
-| `/analytics` | Analytics & evaluation | For IT |
-| `/admin` | Administration (planned) + backend readiness | For IT |
+| `/analytics` | Analytics & evaluation (live since roadmap step 10) | For IT |
+| `/admin` | Administration (live since roadmap step 10) | For IT |
 | `/auth/error` | Sign-in failed (outside the shell; `?error=` gives the reason) | — |
 | `/auth/signed-out` | Signed out (outside the shell) | — |
 
@@ -561,32 +561,62 @@ messages differ by case:
 
 ### 5.6 Analytics & evaluation (`/analytics`)
 
-- Header: the finding as the title, "Copilot now solves {self} of problems
-  without a technician", the range headline as subtitle; segmented range Last
-  7 days / 30 days / 90 days, which changes the title and KPIs.
-- KPI grid (auto-fit, min 180px): the five KPIs with deltas.
-- Two charts side by side, wrapping:
-  - **Self-resolution by category**: BarRows; the lagging category uses the
-    lighter terracotta tint and a caption explaining why.
-  - **Self-resolution, last 12 weeks**: 12 vertical CSS bars from a zero
-    baseline, the last full terracotta and the rest tinted, values on the
-    first and last only, x labels "21 Sep" … "This week", `role="img"` with
-    a descriptive label. Hovering a bar shows its week and value, and a
-    "Show as a table" disclosure lists every week, because the tint is below
-    3:1 against white (checked with the dataviz palette validator).
-- **Answer quality: weekly evaluation** table (scroll, min-width 640): Run,
-  Grounded in sources, Right source in top 3, Correct answer, Policy breaches,
-  Risky actions blocked; latest row highlighted; pill "All release gates
-  passed"; footnote with the gates.
-- **Where Copilot struggles this week**: three cards (tag pill, title, body,
-  link).
-- Footer "Sample data for the prototype."
+**Live since roadmap step 10**
+([ADR 0020](../adr/0020-administration-and-analytics-from-recorded-facts.md)).
+The sample figures, the weekly chart and the invented release gates are
+gone: every figure is counted by the backend from what the application
+recorded, for IT administrators only.
+
+- Header: "Analytics & evaluation", the window in the subtitle, and a
+  segmented range of 7, 30 or 90 days.
+- Key figures, without cards: tickets raised and resolved (each against the
+  window before), open now, conversations, guided fixes that worked (of
+  those finished), and median first response and time to resolve.
+- **What people report**: a BarRow per category, as a share of the tickets
+  raised. **How tickets moved**: raised through handover, escalated, still
+  waiting for IT, and handovers sent.
+- **Copilot's replies**: one per question, by evidence state, with
+  clarifying questions as their own row. A guided fix counts once however
+  many steps it walks. The note says a restricted document reads like no
+  document.
+- **Knowledge gaps** is the focal card: how many questions found no
+  document, and the latest as asked, never with who asked. It links to the
+  knowledge library. Chat's not-found reply tells employees about this.
+- **Most cited documents**, and **Document processing**: processed, failed,
+  waiting and past review date, with the latest failures and the documents
+  due for review.
+- **AI use and cost**: a table per feature (chat, handover, investigations)
+  of requests, failures, tokens and median time, and why requests failed.
+  Cost shows only when the chat model's prices are configured.
+- **Answer quality**: technicians' ratings of investigations, and recorded
+  search evaluations (Recall@k, MRR, NDCG, restricted results shown). A run
+  that showed a restricted document is flagged. With none recorded, it says
+  how to record one.
+
+### 5.7 Administration (`/admin`)
+
+**Live since roadmap step 10.** For IT and organization administrators.
+Tabs:
+
+- **Teams and categories**: each team with its open tickets and the
+  categories routed to it; each category with its team. IT administrators
+  rename, retire or bring back a team, edit a category's name and team,
+  retire or bring back a category, and add either. Organization
+  administrators see the same lists without the controls. A refused change
+  (for example retiring a team that still receives a category) is shown on
+  its row.
+- **People**: search and a role filter, each person's department, roles and
+  when they were last seen, 50 at a time; departments with their head
+  count. Read only: the identity provider owns them.
+- **Audit log**: newest first, filtered by area, with "Show older entries".
+- **AI and services**: chat and embedding models, endpoint host, whether
+  prices are set, storage and background processing, and the backend
+  readiness card. No secret is shown.
 
 ## 6. Data
 
-The fixtures in `frontend/src/mocks` are the source of truth for sample data
-and `frontend/src/types.ts` for its shape. Every figure in them is invented
-for the fictional CRDG and is not a measurement.
+Every screen now runs on the backend. `frontend/src/mocks` keeps only the
+fictional CRDG's name and the demo text for a new ticket.
 
 ## 7. Responsive behaviour
 

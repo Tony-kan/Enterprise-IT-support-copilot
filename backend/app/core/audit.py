@@ -34,6 +34,11 @@ class AuditAction:
     # the employee's confirmation.
     TICKET_RAISED_FROM_CONVERSATION = "agent.ticket.raised"
     TICKET_UPDATED_FROM_CONVERSATION = "agent.ticket.updated"
+    # Organisation data, changed by an IT administrator (docs/adr/0020).
+    TEAM_CREATED = "admin.team.created"
+    TEAM_UPDATED = "admin.team.updated"
+    CATEGORY_CREATED = "admin.category.created"
+    CATEGORY_UPDATED = "admin.category.updated"
 
 
 class AuditEvent(Base):

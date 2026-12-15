@@ -24,7 +24,7 @@ TABLES = (
     " document_chunks, document_versions, document_roles, document_departments, documents,"
     " knowledge_categories,"
     " ticket_events, tickets, ticket_categories, support_teams,"
-    " audit_events, user_roles, users, departments"
+    " evaluation_runs, audit_events, user_roles, users, departments"
 )
 
 

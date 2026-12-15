@@ -4,17 +4,19 @@ Next.js (App Router) application for the Enterprise IT Support Copilot. See the
 [root README](../README.md) and [PROJECT_OVERVIEW.md](../PROJECT_OVERVIEW.md)
 for what the product does.
 
-**Status:** a clickable prototype is being built screen by screen from
-[docs/design/frontend-prototype.md](../docs/design/frontend-prototype.md). Prototype
-screens run on sample data and call no backend; areas not yet built show a
-planned placeholder. **Sign-in is real** (roadmap step 1): people sign in
-through the organization's identity provider, and each sees only the areas
-their roles allow. **Tickets are real** (roadmap step 2): My tickets
-(`/tickets`) and IT's ticket queue (`/queue`) run on the backend through
+**Status:** every area runs on the backend. The screens were built one per
+roadmap step from
+[docs/design/frontend-prototype.md](../docs/design/frontend-prototype.md).
+**Sign-in is real** (roadmap step 1): people sign in through the
+organization's identity provider, and each sees only the areas their roles
+allow. Chat (`/chat`) runs through `src/services/agent.ts`, My tickets
+(`/tickets`) and IT's ticket queue (`/queue`) through
 `src/services/tickets.ts`, the incident workspace (`/workspace`) through
-`src/services/investigations.ts`, the knowledge library (`/knowledge`) through
-`src/services/knowledge.ts`, and search (`/search`) through
-`src/services/retrieval.ts`. Uploads go to `/api/v1` as multipart forms, and
+`src/services/investigations.ts`, the knowledge library (`/knowledge`)
+through `src/services/knowledge.ts`, search (`/search`) through
+`src/services/retrieval.ts`, analytics (`/analytics`) through
+`src/services/analytics.ts` and administration (`/admin`) through
+`src/services/admin.ts`. Uploads go to `/api/v1` as multipart forms, and
 `src/proxy.ts` must keep skipping `/api/`, or Next.js would cut bodies at
 10 MB.
 
@@ -108,30 +110,30 @@ src/
 │   ├── knowledge/         # Knowledge library: list, detail, document form, versions, processing
 │   ├── search/            # Search knowledge: query, highlighted passages
 │   ├── queue/             # IT's ticket queue and triage panel (with escalation)
-│   └── workspace/         # Incident workspace: assigned tickets, Copilot's investigation
+│   ├── workspace/         # Incident workspace: assigned tickets, Copilot's investigation
+│   ├── analytics/         # Analytics & evaluation: figures counted by the backend
+│   └── admin/             # Administration: teams and categories, people, audit log, AI settings
 ├── hooks/
 ├── lib/
 │   ├── api/               # API client: Zod-validated responses, ApiError
 │   ├── auth/              # Server-only sign-in, sessions, token refresh, API proxy
 │   ├── roles.ts           # Product roles and their labels
 │   └── navigation.ts      # The product areas, their audience, status and roles
-├── mocks/                 # Sample data for the fictional CRDG
-├── services/              # Data access for screens; resolves sample data today
+├── mocks/                 # The fictional CRDG's name and demo ticket text
+├── services/              # Data access for screens, through src/lib/api
 ├── proxy.ts               # Sends visitors without a session to sign in
-└── types.ts               # Shapes of the sample data
+└── types.ts               # Shared presentation types (Tone, Organization)
 ```
 
 `/` redirects to `/chat` (`next.config.ts`).
 
-### Prototype screens and sample data
+### Screens and data
 
-Screens read data through `src/services`, whose functions return Promises.
-`agent.ts`, `tickets.ts`, `investigations.ts`, `knowledge.ts` and `retrieval.ts` call the backend. The others still resolve the fixtures in
-`src/mocks`: invented figures for the fictional Chuma Retail & Distribution
-Group in Malawi. When the backend gains
-an endpoint, its service switches to `api` and the screen stays as it is. The
-header tells users the screens are a prototype. Keep that notice until a
-screen is backed by the API.
+Screens read data through `src/services`, whose functions return Promises
+and call the backend through `api` from `src/lib/api`. `src/mocks` keeps
+only the fictional Chuma Retail & Distribution Group's name and the demo
+text for a new ticket. The header says the build is early and that CRDG
+and its data are fictional.
 
 ### Design system
 

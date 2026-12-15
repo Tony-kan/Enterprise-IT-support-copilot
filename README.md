@@ -16,30 +16,28 @@ entirely fictional. The product itself is industry-agnostic.
 
 ## Status
 
-**Early build. Sign-in and identity are implemented** (roadmap step 1: OIDC
-sign-in, users, departments, roles and an audit log;
-[ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md)).
-Every other capability in the specification is planned, not built.
+**Early build. Roadmap steps 1–10 are implemented**: sign-in and identity,
+tickets, the knowledge library, background processing and hybrid search,
+grounded answers in chat, guided troubleshooting, handover to IT, the
+technician workspace, and administration and analytics. Optional external
+web search (step 11) is planned, not built. See
+[CLAUDE.md](CLAUDE.md#current-status) and the
+[architecture decisions](docs/adr/README.md) for what each step does.
 
-- Frontend: the ITSC design system and app shell, and a clickable prototype
-  of the screens being built step by step on sample data
-  ([docs/design/frontend-prototype.md](docs/design/frontend-prototype.md));
-  areas not yet built are marked planned. A typed API client and a backend
-  readiness card. Real sign-in through the organization's identity provider
-  (Keycloak locally), with navigation and pages shown by role. My tickets
-  and the IT ticket queue run on the backend, and so do the knowledge
-  library and search.
-- Backend: OIDC access-token validation, people, departments and roles kept
-  in step with the identity provider, role checks and an append-only audit
-  log, and `GET /api/v1/identity/me`. Tickets: raising, the IT queue,
-  triage, replies and internal notes, resolution, and a full history per
-  ticket. Knowledge library: uploads checked by content, who may read each
-  document, versions and archiving, with files in S3-compatible storage.
-  Background processing (Celery) and permission-aware hybrid search: by
-  keyword and by meaning (Gemini embeddings), measured by a retrieval
-  evaluation (`pnpm eval:retrieval`). The
-  other functional areas have routers mounted but no routes yet. PostgreSQL access through SQLAlchemy and
-  Alembic; a standard error format; liveness and readiness checks.
+- Frontend: the ITSC design system and app shell, with every area running
+  on the backend: chat, my tickets, the IT queue, the incident workspace,
+  the knowledge library, search, analytics and administration. Real sign-in
+  through the organization's identity provider (Keycloak locally), with
+  navigation and pages shown by role.
+- Backend: OIDC token validation, people, departments and roles, and an
+  append-only audit log. Tickets with history, escalation and search over
+  past resolutions. The knowledge library with files in S3-compatible
+  storage, background processing (Celery) and permission-aware hybrid
+  search (keyword and meaning, Gemini embeddings), measured by a retrieval
+  evaluation (`pnpm eval:retrieval`). Grounded, cited answers and guided
+  troubleshooting as a LangGraph workflow, handover to IT, technicians'
+  investigations, administration of teams and categories, and analytics
+  counted from recorded facts.
 - Infrastructure: Docker Compose for PostgreSQL with pgvector, Redis,
   Keycloak (local identity provider with fictional CRDG demo users) and
   SeaweedFS (S3-compatible document storage).

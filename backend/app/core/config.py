@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal, Self
 from urllib.parse import urlsplit
@@ -92,6 +93,12 @@ class Settings(BaseSettings):
     # Seconds to wait for an answer, and retries on rate limits and errors.
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
+    # What the chat model costs per million tokens, for the AI cost shown in
+    # analytics (docs/adr/0020). Copy them from the provider's price list;
+    # unset means analytics shows token counts and no cost.
+    llm_input_price_per_million: Decimal | None = Field(default=None, ge=0)
+    llm_output_price_per_million: Decimal | None = Field(default=None, ge=0)
+    llm_price_currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
 
     # Embeddings for search by meaning. When EMBEDDING_MODEL is unset, search
     # is keyword-only and says so.
@@ -136,6 +143,8 @@ class Settings(BaseSettings):
         "llm_base_url",
         "llm_api_key",
         "llm_chat_model",
+        "llm_input_price_per_million",
+        "llm_output_price_per_million",
         "embedding_model",
         "embedding_base_url",
         "embedding_api_key",

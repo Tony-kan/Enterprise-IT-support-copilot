@@ -904,7 +904,11 @@ async def draft_handover(
     failure: str | None = None
     if scope.update is None:
         categories = list(
-            await session.scalars(select(TicketCategory).order_by(TicketCategory.name))
+            await session.scalars(
+                select(TicketCategory)
+                .where(TicketCategory.retired_at.is_(None))
+                .order_by(TicketCategory.name)
+            )
         )
         found, completion, failure = await _classify(chat, facts, [c.name for c in categories])
         category = next((c for c in categories if c.name == found.category), None)
@@ -1012,6 +1016,9 @@ async def send_handover(
         category = None
         if draft.category_id is not None:
             category = await session.get(TicketCategory, draft.category_id)
+            # Retired since the draft: raise it uncategorised for IT to sort.
+            if category is not None and category.retired_at is not None:
+                category = None
         ticket = await tickets.raise_ticket(
             session,
             user,

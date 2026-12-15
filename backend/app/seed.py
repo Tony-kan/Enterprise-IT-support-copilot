@@ -3,9 +3,12 @@
     python -m app.seed seed/crdg.json
 
 They are organisation data, not product code (PROJECT_OVERVIEW.md §13), so a
-deployment brings its own file. Loading is additive and idempotent: existing
-names are kept, new ones are added, and a category's default team is updated
-to match the file. Nothing is deleted, because tickets may refer to it.
+deployment brings its own file. Loading is additive and idempotent: names not
+yet present are added, and existing ones are left exactly as they are, so a
+re-run never undoes what an administrator changed (docs/adr/0020). A team or
+category an administrator renamed comes back under its old name if the file
+still has it: once administration has started, change the file to match or
+stop loading it. Nothing is deleted, because tickets may refer to it.
 """
 
 import asyncio
@@ -52,7 +55,7 @@ async def load(session: AsyncSession, data: SeedFile) -> dict[str, int]:
         await session.execute(
             insert(TicketCategory)
             .values(name=category.name, default_team_id=team_id)
-            .on_conflict_do_update(index_elements=["name"], set_={"default_team_id": team_id})
+            .on_conflict_do_nothing(index_elements=["name"])
         )
     for name in data.knowledge_categories:
         await session.execute(

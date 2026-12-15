@@ -1,8 +1,9 @@
 # Evaluation
 
 How the copilot's quality is measured (PROJECT_OVERVIEW.md §15). Only
-retrieval is evaluated so far. Generation, agent and routing evaluation
-arrive with the features they measure.
+retrieval is evaluated so far; recorded runs appear in Analytics.
+Generation, agent and routing evaluation arrive with the features they
+measure.
 
 ## Retrieval
 
@@ -69,6 +70,17 @@ a rerun calls the provider only for new text.
 
 The run exits non-zero if any result comes from a document its asker may not
 read.
+
+`--record` also keeps the summary of hybrid search at the configured
+`EMBEDDING_MIN_SIMILARITY` in the application's own database
+(`DATABASE_URL`, table `evaluation_runs`), so IT administrators see it under
+Analytics & evaluation without running anything
+([ADR 0020](adr/0020-administration-and-analytics-from-recorded-facts.md)).
+The evaluation's own database is still emptied; only the summary is kept:
+
+```bash
+pnpm eval:retrieval --record
+```
 
 ### What is reported
 

@@ -866,6 +866,45 @@ def test_a_category_the_organization_does_not_have_is_never_used(
     assert prepared["affected_service"] is None
 
 
+def retire_category(engine: Engine, name: str) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE ticket_categories SET retired_at = now() WHERE name = :name"),
+            {"name": name},
+        )
+
+
+def test_copilot_is_not_offered_retired_categories(
+    db_app: FastAPI, thoko: Person, chikondi: Person, teams: dict[str, str], engine: Engine
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    chat = ScriptedChat(classify=CLASSIFIED)
+    db_app.state.chat_model = chat
+    retire_category(engine, "Printers and peripheral devices")
+
+    draft(chikondi, conversation)
+
+    listed = chat.classify_calls[0][1][-1][1]
+    assert "Retail and warehouse technology" in listed
+    assert "Printers and peripheral devices" not in listed
+
+
+def test_a_category_retired_after_the_draft_is_not_used_when_sending(
+    db_app: FastAPI, thoko: Person, chikondi: Person, teams: dict[str, str], engine: Engine
+) -> None:
+    conversation = failed_steps(db_app, thoko, chikondi)
+    db_app.state.chat_model = ScriptedChat(classify=CLASSIFIED)
+    prepared = draft(chikondi, conversation)
+    assert prepared["category"] == "Retail and warehouse technology"
+    retire_category(engine, "Retail and warehouse technology")
+
+    ref = reply(send(chikondi, conversation, prepared["id"]))["ticket"]["ref"]
+
+    ticket = chikondi.get(f"{TICKETS}/{ref}").json()
+    # Raised uncategorised, for IT to sort, rather than sent to a retired category.
+    assert (ticket["category"], ticket["team"]) == (None, None)
+
+
 @pytest.mark.parametrize("model", [None, DownChat()], ids=["no model", "model down"])
 def test_without_the_model_a_handover_can_still_be_sent(
     db_app: FastAPI, thoko: Person, chikondi: Person, model: Any

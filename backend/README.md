@@ -24,8 +24,16 @@ Uploads are processed in the background and can be searched by keyword
 (roadmap step 4,
 [ADR 0014](../docs/adr/0014-background-processing-and-keyword-search.md)).
 A Celery worker extracts and splits their text, and `/retrieval/search`
-returns passages only from documents the caller may read. The other modules
-have their routers mounted but no routes yet.
+returns passages only from documents the caller may read.
+
+Later steps add hybrid search, grounded answers, guided troubleshooting,
+handover to IT and technicians' investigations (ADRs 0015-0019).
+Administration and analytics (roadmap step 10,
+[ADR 0020](../docs/adr/0020-administration-and-analytics-from-recorded-facts.md))
+serve `/admin`: people, departments, support teams and categories (which IT
+administrators rename, re-route and retire), the audit log, the
+configuration without secrets, and analytics counted from what the
+application records. `ingestion` has its router mounted but no routes.
 
 ## Stack
 
@@ -33,11 +41,10 @@ Python 3.11+, FastAPI, Pydantic Settings, Uvicorn, SQLAlchemy 2 (async) with
 psycopg 3, Alembic, PyJWT (token validation), httpx2 (fetching the identity
 provider's keys), boto3 (document storage), python-multipart (uploads),
 Celery with Redis (background processing), pypdf and defusedxml (text
-extraction). Tooling: pytest, Ruff, mypy (strict).
-
-LangChain/LangGraph, Celery, pgvector's Python package and the provider SDKs
-listed in the overview are not installed yet. Each is added with the first
-feature that needs it.
+extraction), pgvector (vector columns), and LangChain (`langchain-openai`,
+for OpenAI-compatible embedding and chat endpoints) with LangGraph (the chat
+workflow). Tooling: pytest, Ruff, mypy (strict). Each dependency was added
+with the first feature that needed it.
 
 ## Setup
 
@@ -148,7 +155,12 @@ app/
     │   ├── similar.py       # resolved tickets like this one: keyword + meaning (ADR 0019)
     │   ├── indexing.py      # embedding resolved tickets, through the worker
     │   └── router.py        # /tickets routes
-    └── admin/         # §7.9  analytics and configuration
+    └── admin/         # §5.3, §5.4, §7.9  administration and analytics (ADR 0020)
+        ├── organisation.py  # people and departments (read only); teams and categories
+        ├── audit_log.py     # the audit log, newest first, by cursor
+        ├── analytics.py     # every figure counted from recorded rows, per window
+        ├── models.py        # evaluation_runs, written by `evaluation.retrieval --record`
+        └── router.py        # /admin routes
 migrations/            # Alembic environment and versions
 evaluation/retrieval/  # Fictional corpus, questions and the retrieval evaluation
 app/embed_missing.py   # Queue documents and resolved tickets for embedding after a model change

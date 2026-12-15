@@ -593,11 +593,13 @@ async def _technician(session: AsyncSession, user_id: uuid.UUID) -> Named:
 async def _named_row(
     session: AsyncSession, model: type[SupportTeam] | type[TicketCategory], id_: uuid.UUID
 ) -> Any:
-    row = await session.get(model, id_)
+    row: SupportTeam | TicketCategory | None = await session.get(model, id_)
+    noun = "team" if model is SupportTeam else "category"
     if row is None:
-        raise UnknownReferenceError(
-            f"That {'team' if model is SupportTeam else 'category'} does not exist."
-        )
+        raise UnknownReferenceError(f"That {noun} does not exist.")
+    # A retired team or category keeps the tickets it has; nothing new goes to it.
+    if row.retired_at is not None:
+        raise UnknownReferenceError(f"That {noun} has been retired.")
     return row
 
 
@@ -786,18 +788,21 @@ class TicketOptions:
 async def ticket_options(session: AsyncSession, viewer: CurrentUser) -> TicketOptions:
     """What a technician can choose from when triaging.
 
-    Technicians are the people recorded with the it_technician role, so a
-    technician appears here only after their first sign-in.
+    Retired teams and categories are left out. Technicians are the people
+    recorded with the it_technician role, so a technician appears here only
+    after their first sign-in.
     """
     if not is_it(viewer):
         raise ForbiddenError()
     teams = await session.execute(
-        select(SupportTeam.id, SupportTeam.name).order_by(SupportTeam.name)
+        select(SupportTeam.id, SupportTeam.name)
+        .where(SupportTeam.retired_at.is_(None))
+        .order_by(SupportTeam.name)
     )
     categories = await session.execute(
-        select(TicketCategory.id, TicketCategory.name, TicketCategory.default_team_id).order_by(
-            TicketCategory.name
-        )
+        select(TicketCategory.id, TicketCategory.name, TicketCategory.default_team_id)
+        .where(TicketCategory.retired_at.is_(None))
+        .order_by(TicketCategory.name)
     )
     technicians = await session.execute(
         select(User.id, User.display_name)

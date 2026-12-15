@@ -17,9 +17,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Separator orientation="vertical" className="max-sm:hidden data-vertical:h-4 data-vertical:self-auto" />
           {/* PROJECT_OVERVIEW.md §20.11: keep what works apart from what is shown. */}
           <p className="text-sm text-muted-foreground">
-            <span className="font-semibold text-ink-3">Prototype.</span> Sign-in, chat, tickets, the
-            incident workspace, the knowledge library and search are real. Analytics uses sample
-            data for the fictional CRDG and saves nothing.
+            <span className="font-semibold text-ink-3">Early build.</span> Every area runs on the
+            backend. CRDG, its people and its documents are fictional.
           </p>
         </header>
         {/* Always renders the page; each page applies its own role gate (AreaGate). */}

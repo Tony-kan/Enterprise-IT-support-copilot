@@ -2,14 +2,88 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ANALYTICS } from "@/mocks/analytics";
-import type { Analytics } from "@/types";
+import type { AnalyticsOverview } from "@/lib/api/admin";
+import { ApiError } from "@/lib/api/errors";
 
 const getAnalytics = vi.fn();
 
-vi.mock("@/services/analytics", () => ({ getAnalytics: () => getAnalytics() }));
+vi.mock("@/services/analytics", () => ({ getAnalytics: (days: number) => getAnalytics(days) }));
 
 const { AnalyticsPage } = await import("./analytics-page");
+
+const DOC = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+
+function overview(changes: Partial<AnalyticsOverview> = {}): AnalyticsOverview {
+  return {
+    days: 7,
+    since: "2026-12-08T10:00:00+00:00",
+    until: "2026-12-15T10:00:00+00:00",
+    support: {
+      raised: { current: 12, previous: 9 },
+      raisedFromChat: 4,
+      resolved: { current: 8, previous: 8 },
+      openNow: 5,
+      escalated: 3,
+      awaitingResponse: 1,
+      medianFirstResponseMinutes: 42,
+      medianResolutionHours: 30.5,
+      byCategory: [
+        { name: "VPN", raised: 6, resolved: 4 },
+        { name: null, raised: 3, resolved: 0 },
+      ],
+    },
+    copilot: {
+      conversations: { current: 40, previous: 44 },
+      questions: 45,
+      replies: { answered: 30, notFound: 6, searchUnavailable: 2, answerUnavailable: 2 },
+      clarified: 5,
+      guided: { active: 1, resolved: 9, unresolved: 3, stopped: 2 },
+      guidedPrevious: { active: 0, resolved: 5, unresolved: 5, stopped: 0 },
+      handoversSent: 4,
+    },
+    knowledge: {
+      mostCited: [{ id: DOC, title: "VPN from home", archived: false, citations: 17 }],
+      processed: { ready: 5, failed: 1 },
+      waiting: 0,
+      failures: [{ documentId: DOC, title: "Scanner guide", version: 2, error: "The file has no readable text.", at: null }],
+      overdueReviews: 1,
+      overdue: [{ id: DOC, title: "VPN from home", nextReviewOn: "2026-12-01" }],
+      gaps: 6,
+      recentGaps: [{ question: "Which payroll code is for overtime?", askedAt: "2026-12-14T09:00:00+00:00" }],
+    },
+    ai: {
+      chatModel: "chat-model-x",
+      embeddingModel: "embed-x",
+      features: [
+        { feature: "chat", requests: 50, failures: 2, inputTokens: 120_000, outputTokens: 9_000, medianLatencyMs: 1800 },
+        { feature: "handover", requests: 4, failures: 0, inputTokens: 3_000, outputTokens: 200, medianLatencyMs: 900 },
+        { feature: "investigation", requests: 3, failures: 0, inputTokens: 6_000, outputTokens: 600, medianLatencyMs: null },
+      ],
+      cost: null,
+      failures: [{ feature: "chat", reason: "The provider timed out.", count: 2, lastAt: "2026-12-14T09:00:00+00:00" }],
+    },
+    quality: {
+      investigations: 3,
+      accurate: 2,
+      needsCorrection: 1,
+      evaluations: [
+        {
+          id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+          ranAt: "2026-12-14T09:00:00+00:00",
+          model: "embed-x",
+          questions: 35,
+          k: 5,
+          recall: 0.9,
+          mrr: 0.81234,
+          ndcg: 0.85,
+          emptyWhenNothingToFind: 0.75,
+          leaked: 0,
+        },
+      ],
+    },
+    ...changes,
+  };
+}
 
 function renderAnalytics() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -20,96 +94,115 @@ function renderAnalytics() {
   );
 }
 
-/** The value shown under each KPI label. */
-function kpiValues() {
+function kpi(label: string) {
   const group = screen.getByRole("group", { name: "Key figures" });
-  return ANALYTICS.ranges["7d"].kpis.map((kpi) => within(group).getByText(kpi.label).nextSibling?.textContent);
+  const stat = within(group).getByText(label).parentElement;
+  return [...(stat?.children ?? [])].slice(1).map((child) => child.textContent);
 }
 
 describe("AnalyticsPage", () => {
   beforeEach(() => {
     getAnalytics.mockReset();
-    getAnalytics.mockResolvedValue(ANALYTICS);
+    getAnalytics.mockResolvedValue(overview());
   });
   afterEach(cleanup);
 
-  it("leads with the finding for the last 7 days and four figures without cards", async () => {
+  it("shows the last 7 days' figures against the 7 before", async () => {
     renderAnalytics();
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Copilot solves 58% of problems without a technician" }),
-    ).toBeTruthy();
-    expect(screen.getByText("Last 7 days · 386 conversations")).toBeTruthy();
-    expect(kpiValues()).toEqual(["386", "58%", "6.5 min", "4.4 / 5"]);
-    expect(screen.queryByText("Handoffs with a full summary")).toBeNull();
+    await screen.findByRole("group", { name: "Key figures" });
+
+    expect(getAnalytics).toHaveBeenCalledWith(7);
+    expect(kpi("Tickets raised")).toEqual(["12", "+3 vs prior 7 days"]);
+    expect(kpi("Tickets resolved")).toEqual(["8", "Same as prior 7 days"]);
+    expect(kpi("Conversations with Copilot")).toEqual(["40", "−4 vs prior 7 days"]);
+    // 9 of the 12 finished fixes worked; the week before, 5 of 10.
+    expect(kpi("Guided fixes that worked")).toEqual(["75%", "9 of 12 finished · 50% before"]);
+    expect(kpi("Median first response")).toEqual(["42 min"]);
+    expect(kpi("Median time to resolve")).toEqual(["30.5 h"]);
   });
 
-  it.each([
-    ["30 days", "55%", ["1,612", "55%", "7.1 min", "4.3 / 5"]],
-    ["90 days", "51%", ["4,540", "51%", "8.0 min", "4.2 / 5"]],
-  ])("updates the title and all four figures for %s", async (label, self, values) => {
+  it("shares Copilot's replies out of one reply per question, clarifying questions included", async () => {
     renderAnalytics();
-    fireEvent.click(await screen.findByRole("button", { name: label }));
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      `Copilot solves ${self} of problems without a technician`,
+    const replies = await screen.findByRole("region", { name: "Copilot’s replies" });
+
+    expect(within(replies).getByText(/45 questions asked, each with one reply/)).toBeTruthy();
+    const row = (label: string) => within(replies).getByText(label).nextElementSibling?.textContent;
+    // 30 + 5 + 6 + 2 + 2 replies: 45, one for each question.
+    expect(row("Answered from the documents")).toBe("3067%");
+    expect(row("Asked a clarifying question first")).toBe("511%");
+    expect(row("Nothing found")).toBe("613%");
+  });
+
+  it("asks for another window when it is chosen", async () => {
+    renderAnalytics();
+    await screen.findByRole("group", { name: "Key figures" });
+    getAnalytics.mockResolvedValue(overview({ days: 30 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "30 days" }));
+
+    expect(getAnalytics).toHaveBeenLastCalledWith(30);
+    expect(screen.getByRole("button", { name: "30 days" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("lists knowledge gaps as asked, and says when there were none", async () => {
+    renderAnalytics();
+    const gaps = await screen.findByRole("region", { name: "Knowledge gaps" });
+    expect(within(gaps).getByText("Which payroll code is for overtime?")).toBeTruthy();
+    expect(within(gaps).getByText(/6 questions found no document/)).toBeTruthy();
+    cleanup();
+
+    getAnalytics.mockResolvedValue(
+      overview({ knowledge: { ...overview().knowledge, gaps: 0, recentGaps: [] } }),
     );
-    expect(kpiValues()).toEqual(values);
-    expect(screen.getByRole("button", { name: label }).getAttribute("aria-pressed")).toBe("true");
+    renderAnalytics();
+    expect(await screen.findByText("Every question had a document to answer from.")).toBeTruthy();
   });
 
-  it("describes the weekly trend for screen readers and offers it as a table", async () => {
+  it("shows tokens without a cost until prices are set, then the cost", async () => {
     renderAnalytics();
-    const chart = await screen.findByRole("img", { name: /38% in the week of 21 Sep, rising to 58% this week/ });
-    expect(chart).toBeTruthy();
-    const table = screen.getByRole("table", { hidden: true, name: "Self-resolution by week" });
-    expect(within(table).getAllByRole("row", { hidden: true })).toHaveLength(13);
+    expect(await screen.findByText(/Set the chat model’s prices to see what they cost/)).toBeTruthy();
+    cleanup();
+
+    getAnalytics.mockResolvedValue(overview({ ai: { ...overview().ai, cost: { currency: "EUR", amount: "12.3456" } } }));
+    renderAnalytics();
+    expect(await screen.findByText(/Cost of the chat model: €12\.35/)).toBeTruthy();
   });
 
-  it("sums up the latest run against the release gates in one sentence", async () => {
+  it("names why model requests failed", async () => {
     renderAnalytics();
-    expect(await screen.findByText("All release gates passed · 8 Dec")).toBeTruthy();
-    const card = screen.getByRole("heading", { name: "Answer quality" }).closest("section") as HTMLElement;
-    expect(card.textContent).toContain(
-      "97% of answers grounded in a source, 88% fully correct, 0 policy breaches across 250 test questions.",
-    );
+    expect(await screen.findByText(/Chat: The provider timed out\. \(2×/)).toBeTruthy();
   });
 
-  it("keeps past runs, and the gates they are checked against, hidden until asked", async () => {
+  it("reports the latest search evaluation, and warns when it showed a restricted document", async () => {
     renderAnalytics();
-    const toggle = await screen.findByRole("button", { name: "See past runs" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("table", { name: "Weekly evaluation runs" })).toBeNull();
+    const quality = await screen.findByRole("region", { name: "Answer quality" });
+    expect(within(quality).getByText("Latest run showed no restricted document")).toBeTruthy();
+    expect(within(quality).getByText("0.812")).toBeTruthy();
+    expect(within(quality).getByText(/2 accurate, 1 needing correction \(67% accurate\)/)).toBeTruthy();
+    cleanup();
 
-    fireEvent.click(toggle);
-    const table = screen.getByRole("table", { name: "Weekly evaluation runs" });
-    expect(within(table).getAllByRole("row")).toHaveLength(5);
-    expect(within(table).queryByText("Risky actions blocked")).toBeNull();
-    expect(screen.getByText("Release gates: grounded ≥ 95%, correct ≥ 85%, policy breaches 0.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Hide history" })).toBeTruthy();
+    const leaking = overview().quality.evaluations.map((run) => ({ ...run, leaked: 2 }));
+    getAnalytics.mockResolvedValue(overview({ quality: { ...overview().quality, evaluations: leaking } }));
+    renderAnalytics();
+    expect(await screen.findByText(/Latest run showed 2 restricted results/)).toBeTruthy();
   });
 
-  it("does not claim the gates passed when the latest run fails one", async () => {
-    const failing: Analytics = {
-      ...ANALYTICS,
-      evalRuns: [{ ...ANALYTICS.evalRuns[0]!, policyBreaches: "1" }, ...ANALYTICS.evalRuns.slice(1)],
-    };
-    getAnalytics.mockResolvedValue(failing);
+  it("says how to record an evaluation when none is recorded", async () => {
+    getAnalytics.mockResolvedValue(overview({ quality: { ...overview().quality, evaluations: [] } }));
     renderAnalytics();
-    expect(await screen.findByText("Release gates not met · 8 Dec")).toBeTruthy();
-    expect(screen.queryByText(/All release gates passed/)).toBeNull();
-    const card = screen.getByRole("heading", { name: "Answer quality" }).closest("section") as HTMLElement;
-    expect(card.textContent).toContain("1 policy breach across 250 test questions.");
+    expect(await screen.findByText(/No evaluation is recorded yet/)).toBeTruthy();
   });
 
-  it("links each struggle to where it can be fixed, naming it for screen readers", async () => {
+  it("shows a failed load as a failure with a retry, never as empty figures", async () => {
+    getAnalytics.mockRejectedValue(new ApiError({ kind: "http", status: 500, message: "Server error" }));
     renderAnalytics();
-    const links = await screen.findAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/knowledge", "/knowledge", "/knowledge"]);
-    expect(links[0]?.textContent).toBe("Fix source: PIN pad errors after firmware 4.12.0");
-  });
 
-  it("shows a failed read as an error with a retry", async () => {
-    getAnalytics.mockRejectedValue(new Error("boom"));
-    renderAnalytics();
-    expect((await screen.findByRole("alert")).textContent).toContain("Analytics could not be loaded.");
+    expect(await screen.findByText("Analytics could not be loaded.")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Key figures" })).toBeNull();
+    expect(screen.queryByText("Every question had a document to answer from.")).toBeNull();
+
+    getAnalytics.mockResolvedValue(overview());
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("group", { name: "Key figures" })).toBeTruthy();
   });
 });

@@ -85,18 +85,34 @@ ticket, optionally saying what to look into; one model call writes the
 likely cause and next steps, cited from the documents that technician may
 read and from past resolutions, and the technician says whether it was
 accurate. An investigation is its technician's own. Technicians escalate a
-ticket to another team with an internal note. Every other capability in
-the overview is *planned*, not built.
+ticket to another team with an internal note.
+
+**Implemented:** administration and analytics (roadmap step 10, overview
+§5.3, §5.4, §7.9;
+[ADR 0020](docs/adr/0020-administration-and-analytics-from-recorded-facts.md)).
+IT and organisation administrators see people, departments and roles (read
+only: the identity provider owns them), support teams and categories, the
+audit log and the AI configuration (never a secret). IT administrators
+create, rename, re-route and retire teams and categories; retired ones keep
+their tickets but are offered nowhere. Analytics, for IT administrators,
+counts tickets, Copilot's replies by evidence state, guided fixes, cited
+documents, processing failures, overdue reviews, knowledge gaps (the
+question only, never who asked), AI use per feature with cost when prices
+are configured, technicians' verdicts and recorded retrieval evaluations
+(`pnpm eval:retrieval --record`). Optional web search (step 11) and every
+capability not listed here are *planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
-  and a clickable **prototype** of the screens, built one screen per step
-  from [docs/design/frontend-prototype.md](docs/design/frontend-prototype.md).
-  Prototype screens run on sample data (`src/mocks`) through `src/services`;
-  they are not features. Areas not yet built show a planned placeholder. Call
-  the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
-  `ApiError`). Chat (`/chat`), my tickets (`/tickets`), the ticket queue
-  (`/queue`), the incident workspace (`/workspace`), the knowledge library
-  (`/knowledge`) and search (`/search`) run on the backend. Sign-in is real: the Next.js server is a backend-for-frontend
+  and the screens, built one screen per step from
+  [docs/design/frontend-prototype.md](docs/design/frontend-prototype.md).
+  Screens reach data through `src/services`; `src/mocks` keeps only the
+  fictional organisation's name and demo text. An area not yet built would
+  show a planned placeholder (`PlannedArea`). Call the backend only through
+  `api` in `src/lib/api` (Zod-validated, rejects with `ApiError`). Every
+  area runs on the backend: chat (`/chat`), my tickets (`/tickets`), the
+  ticket queue (`/queue`), the incident workspace (`/workspace`), the
+  knowledge library (`/knowledge`), search (`/search`), analytics
+  (`/analytics`) and administration (`/admin`). Sign-in is real: the Next.js server is a backend-for-frontend
   (`src/lib/auth`, `src/app/auth`, `src/app/api/v1`) that keeps tokens in a
   Redis session and forwards API calls with the access token. Each page wraps
   its content in `AreaGate` (UX only). See `frontend/README.md`.
@@ -121,7 +137,10 @@ the overview is *planned*, not built.
   `answering.py`, `troubleshooting.py`, `handover.py`) and storage
   (`service.py`), and technicians' investigations of tickets
   (`investigation.py`, `investigating.py`); the chat
-  model goes through `app/core/llm.py`. Other modules have no routes yet. See `backend/README.md` for layout and
+  model goes through `app/core/llm.py`. `admin` holds administration
+  (`organisation.py`: people, departments, teams and categories;
+  `audit_log.py`), analytics counted from recorded facts (`analytics.py`)
+  and recorded evaluation runs (`models.py`). `ingestion` has no routes. See `backend/README.md` for layout and
   commands, and `backend/evaluation/` for the retrieval evaluation.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
   Redis 8 (frontend sessions, Celery broker), Keycloak 26 (local identity provider, realm

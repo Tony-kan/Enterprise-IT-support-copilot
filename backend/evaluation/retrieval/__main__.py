@@ -1,7 +1,7 @@
 """Retrieval evaluation: keyword, meaning and hybrid search on a fixed question set.
 
     EVAL_DATABASE_URL=postgresql+psycopg://copilot:<password>@localhost:5434/copilot_eval \\
-        python -m evaluation.retrieval [--k 5] [--floors 0.5,0.6] [--json results.json]
+        python -m evaluation.retrieval [--k 5] [--floors 0.5,0.6] [--json results.json] [--record]
 
 It loads the fictional corpus in `corpus/` through the production pipeline
 (extraction, chunking, embedding with the model in backend/.env) into a
@@ -40,6 +40,7 @@ from app.core.config import Settings, get_settings
 from app.core.embeddings import Embedder, ProviderEmbedder
 from app.core.storage import StoredObject, StoredObjectNotFoundError
 from app.db.session import create_engine, create_session_factory
+from app.modules.admin.models import EvaluationRun
 from app.modules.identity.models import Department, User
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser, DepartmentRef
@@ -447,6 +448,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="extra similarity floors to try, comma-separated, e.g. 0.5,0.6",
     )
     parser.add_argument("--json", type=Path, help="also write every result here")
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="also keep the summary in the application's database (DATABASE_URL), for analytics",
+    )
     args = parser.parse_args(argv)
 
     url = eval_database_url()
@@ -465,8 +471,53 @@ def main(argv: Sequence[str] | None = None) -> int:
         runs = [{"label": p.label, "floor": p.floor, "questions": p.per_question} for p in plans]
         payload = {"model": model_id, "k": args.k, "summaries": summaries, "runs": runs}
         args.json.write_text(json.dumps(payload, indent=2))
+    if args.record:
+        recorded = production_summary(summaries, settings.embedding_min_similarity)
+        asyncio.run(record(get_settings(), model_id, len(dataset.questions), args.k, recorded))
+        print("\nRecorded the hybrid search summary for analytics.")
     # Any result from a document its asker may not read fails the run.
     return 1 if any(s["leaked"] for s in summaries) else 0
+
+
+def production_summary(summaries: list[dict[str, Any]], floor: float | None) -> dict[str, Any]:
+    """The run that measures search as the application does it: hybrid, at the configured floor."""
+    return next(s for s in summaries if s["label"] == "hybrid" and s["floor"] == floor)
+
+
+def recorded_metrics(summary: dict[str, Any], k: int) -> dict[str, Any]:
+    """What analytics keeps of a summary (app/modules/admin/models.py)."""
+    return {
+        "floor": summary["floor"],
+        "answerable": summary["answerable"],
+        "recall": summary[f"recall@{k}"],
+        "precision": summary[f"precision@{k}"],
+        "mrr": summary["mrr"],
+        "ndcg": summary[f"ndcg@{k}"],
+        "empty_when_nothing_to_find": summary["empty_when_nothing_to_find"],
+        "leaked": summary["leaked"],
+    }
+
+
+async def record(
+    settings: Settings, model_id: str, questions: int, k: int, summary: dict[str, Any]
+) -> None:
+    """Keep the summary in the application's own database, not the evaluation's."""
+    engine = create_engine(settings)
+    try:
+        async with create_session_factory(engine)() as session:
+            session.add(
+                EvaluationRun(
+                    kind="retrieval",
+                    ran_at=datetime.now(UTC),
+                    model=model_id,
+                    questions=questions,
+                    k=k,
+                    metrics=recorded_metrics(summary, k),
+                )
+            )
+            await session.commit()
+    finally:
+        await engine.dispose()
 
 
 async def evaluate(

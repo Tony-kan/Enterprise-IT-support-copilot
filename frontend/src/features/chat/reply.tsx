@@ -146,6 +146,11 @@ function AnswerReply({
             them and they’ll see what you asked.
           </p>
           <WordsOnly semantic={message.semantic} />
+          {/* ADR 0020: unanswered questions are shown to IT administrators as knowledge gaps. */}
+          <p className="text-sm text-muted-foreground">
+            IT administrators see questions Copilot couldn’t answer, without your name, so they know which documents
+            to write.
+          </p>
           <div className="flex flex-wrap gap-2">
             <HandOverButton onHandOver={onHandOver} asking={asking} />
           </div>

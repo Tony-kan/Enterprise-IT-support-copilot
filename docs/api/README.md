@@ -70,9 +70,22 @@ Production disables both.
 | `PUT` | `/api/v1/agent/tickets/{ref}/investigations/{id}/verdict` | IT | `{verdict}`, `accurate` or `needs_correction`. 404 `investigation_not_found` unless it is the caller's. | Implemented |
 | `POST` | `/api/v1/agent/conversations/{id}/handovers/{handover_id}/send` | Owner | Send it: `{title, impact, affected_service, details}`. Raises the ticket, or adds to the conversation's open one. 200 with the whole conversation; 404 `handover_not_found`; 409 `handover_already_sent`, `handover_out_of_date` or `ticket_closed`. | Implemented |
 
+| `GET` | `/api/v1/admin/people` | Admins | Everyone who has signed in, by name, with department and roles as of their last sign-in: `{people, total}`. `q` (name, username or email), `role`, `limit` (1-200, default 50), `offset`. | Implemented |
+| `GET` | `/api/v1/admin/departments` | Admins | Departments with how many people are in each. | Implemented |
+| `GET` | `/api/v1/admin/teams` | Admins | Support teams, active first: `{id, name, retired_at, open_tickets, categories}`. | Implemented |
+| `POST` | `/api/v1/admin/teams` | IT admin | `{name}` (2-60 characters). 201; 409 `name_taken`. | Implemented |
+| `PATCH` | `/api/v1/admin/teams/{id}` | IT admin | `{name?, retired?}`. 404 `team_not_found`; 409 `name_taken`, or `team_in_use` while an active category still routes to it. | Implemented |
+| `GET` | `/api/v1/admin/categories` | Admins | Ticket categories, active first: `{id, name, default_team, retired_at, open_tickets}`. | Implemented |
+| `POST` | `/api/v1/admin/categories` | IT admin | `{name, default_team_id?}`. 201; 409 `name_taken`; 422 `unknown_reference` for a retired or unknown team. | Implemented |
+| `PATCH` | `/api/v1/admin/categories/{id}` | IT admin | `{name?, default_team_id?, retired?}`. Send only what changes; `default_team_id: null` routes to no team. 404 `category_not_found`; 409 `name_taken`; 422 `unknown_reference`. | Implemented |
+| `GET` | `/api/v1/admin/audit` | Admins | The audit log, newest first: `{entries, next_cursor}`. `area` (`identity`, `knowledge`, `agent`, `admin`), `actor_id`, `before` (a `next_cursor`), `limit`. 422 `invalid_cursor`. | Implemented |
+| `GET` | `/api/v1/admin/system` | Admins | Models, model endpoint host, whether prices are set, storage and background processing. Never a secret. | Implemented |
+| `GET` | `/api/v1/admin/analytics` | IT admin | Support, Copilot, knowledge, AI use and quality over `days` (7, 30 or 90; 422 `invalid_window`). Below. | Implemented |
+
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
-`it_administrator`. Module routers are also mounted under
-`/api/v1/ingestion` and `/admin`, with no routes yet. "Owner" means the
+`it_administrator`; "Admins" means `it_administrator` or
+`org_administrator`. The module router under `/api/v1/ingestion` is
+mounted, with no routes yet. "Owner" means the
 person who started the conversation; anyone else, administrators included,
 gets 404 `conversation_not_found`.
 
@@ -306,6 +319,29 @@ documents, tickets, verdict}`.
   resolution, cited}`, as each past ticket stands now. For `answered`, list
   only those with `cited`.
 - **Timing.** One model call, a few seconds; none when nothing is found.
+
+### Administration and analytics
+
+[ADR 0020](../adr/0020-administration-and-analytics-from-recorded-facts.md).
+
+- **People and roles are read only.** The identity provider owns them; they
+  change here when the person next signs in.
+- **Retired teams and categories** keep their tickets, but triage,
+  escalation, category routing and Copilot's handover suggestions no longer
+  offer them. Setting one on a ticket is 422 `unknown_reference`.
+- **Admin changes are audited** as `admin.team.created`,
+  `admin.team.updated`, `admin.category.created` and
+  `admin.category.updated`. `details` holds the name and a `changes` object
+  of `{from, to}` pairs.
+- **`GET /admin/analytics?days=7`** returns:
+
+  | Part | What it holds |
+  |---|---|
+  | `support` | `raised` and `resolved` as `{current, previous}` (`previous` is the window before), `raised_from_chat`, `open_now`, `escalated` and `awaiting_response` (both of the tickets raised in the window), `median_first_response_minutes`, `median_resolution_hours` (null with nothing to measure), and `by_category` (`name` null for uncategorised) |
+  | `copilot` | `conversations` (`{current, previous}`), `questions`, `replies` by evidence state (one per question: a guided fix counts once, not once per step), `clarified` (questions answered with a clarifying question), `guided` and `guided_previous` by procedure status, and `handovers_sent` |
+  | `knowledge` | `most_cited` documents; `processed` (`ready`, `failed`) and `waiting`; the latest `failures`; `overdue_reviews` and `overdue`; and `gaps` with `recent_gaps` (`{question, asked_at}`, never who asked) |
+  | `ai` | `chat_model`, `embedding_model`, and `features` (`chat`, `handover`, `investigation`), each with `requests`, `failures`, `input_tokens`, `output_tokens` and `median_latency_ms`. `cost` is `{currency, amount}`, the amount a decimal string, or null unless `LLM_INPUT_PRICE_PER_MILLION` and `LLM_OUTPUT_PRICE_PER_MILLION` are set. `failures` is reasons with a count and the last time |
+  | `quality` | `investigations`, `accurate`, `needs_correction`, and the latest recorded `evaluations` (`{ran_at, model, questions, k, metrics}`) |
 
 ## Authentication errors
 

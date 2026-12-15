@@ -1,162 +1,406 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
 import { BarRow } from "@/components/common/bar-row";
-import { Disclosure } from "@/components/common/disclosure";
 import { KpiStat } from "@/components/common/kpi-stat";
 import { PageHeader } from "@/components/common/page-header";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
 import { Segmented } from "@/components/common/segmented";
 import { StatusDot } from "@/components/common/status-dot";
 import { DIVIDER_LIST, FOCAL_CARD } from "@/components/common/surfaces";
+import { eventTime } from "@/features/tickets/ticket-text";
+import { ANALYTICS_WINDOWS, type AnalyticsOverview, type AnalyticsWindow } from "@/lib/api/admin";
 import { cn } from "@/lib/utils";
 import { getAnalytics } from "@/services/analytics";
-import type { Analytics, EvalRun, RangeKey } from "@/types";
 
-import { GATES_TEXT, passesGates, wholePercent } from "./gates";
-import { WeeklyChart } from "./weekly-chart";
+import { countDelta, FEATURE_LABEL, hours, metric, minutes, money, number, share } from "./analytics-text";
 
-const RANGES: { value: RangeKey; label: string }[] = [
-  { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "90d", label: "90 days" },
-];
+const RANGES = ANALYTICS_WINDOWS.map((days) => ({ value: String(days), label: `${days} days` }));
+const SECTION_TITLE = "text-lg font-bold text-ink";
+const NOTE = "text-[15px] text-muted-foreground";
 
-const EVAL_COLUMNS = ["Grounded", "Right source in top 3", "Correct", "Breaches"];
-
-/** Analytics & evaluation: how much Copilot solves, how good its answers are, and where it struggles. */
+/** Analytics & evaluation (§7.9): counted by the backend from what the application recorded. */
 export function AnalyticsPage() {
-  const analytics = useQuery({ queryKey: ["analytics"], queryFn: getAnalytics });
-
-  if (analytics.isPending) return <LoadingBlock label="Loading analytics" />;
-  if (analytics.isError) {
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title="Analytics & evaluation" />
-        <LoadError onRetry={() => void analytics.refetch()} retrying={analytics.isFetching}>
-          Analytics could not be loaded.
-        </LoadError>
-      </div>
-    );
-  }
-  return <AnalyticsView data={analytics.data} />;
-}
-
-function AnalyticsView({ data }: { data: Analytics }) {
-  const [range, setRange] = useState<RangeKey>("7d");
-  const current = data.ranges[range];
+  const [days, setDays] = useState<AnalyticsWindow>(7);
+  const analytics = useQuery({
+    queryKey: ["analytics", days],
+    queryFn: () => getAnalytics(days),
+    // Keep the last window on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  });
 
   return (
     <div className="flex max-w-[1000px] flex-col gap-10">
-      <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="flex max-w-[620px] flex-col gap-2">
-          <h1 className="text-[32px] leading-[1.15] font-bold text-balance text-ink max-sm:text-[28px]">
-            Copilot solves {current.self} of problems without a technician
-          </h1>
-          <p className="text-base text-muted-foreground">{current.headline}</p>
+      <PageHeader
+        title="Analytics & evaluation"
+        subtitle={`How support went over the last ${days} days, and whether Copilot’s answers can be trusted.`}
+        actions={
+          <Segmented
+            label="Date range"
+            size="compact"
+            options={RANGES}
+            value={String(days)}
+            onChange={(value) => setDays(Number(value) as AnalyticsWindow)}
+          />
+        }
+      />
+      {analytics.isPending ? (
+        <LoadingBlock label="Loading analytics" />
+      ) : analytics.isError ? (
+        <LoadError onRetry={() => void analytics.refetch()} retrying={analytics.isFetching}>
+          Analytics could not be loaded.
+        </LoadError>
+      ) : (
+        <div aria-busy={analytics.isPlaceholderData} className="flex flex-col gap-10">
+          <AnalyticsView data={analytics.data} />
         </div>
-        <Segmented label="Date range" size="compact" options={RANGES} value={range} onChange={setRange} />
-      </header>
-
-      <div role="group" aria-label="Key figures" className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-5">
-        {current.kpis.map((kpi) => (
-          <KpiStat key={kpi.label} label={kpi.label} value={kpi.value} delta={kpi.delta} />
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-x-12 gap-y-10">
-        <section aria-labelledby="weekly" className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
-          <h2 id="weekly" className="text-lg font-bold text-ink">
-            Solved without a ticket, by week
-          </h2>
-          <WeeklyChart weeks={data.weekly} />
-        </section>
-        <section aria-labelledby="by-category" className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
-          <h2 id="by-category" className="text-lg font-bold text-ink">
-            By category
-          </h2>
-          <div className="flex flex-col gap-3.5">
-            {data.byCategory.map((row) => (
-              <BarRow key={row.label} label={row.label} value={row.value} />
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <AnswerQuality runs={data.evalRuns} questions={data.evalQuestions} />
-
-      <section aria-labelledby="struggles" className="flex flex-col gap-1">
-        <h2 id="struggles" className="text-lg font-bold text-ink">
-          Where Copilot struggles
-        </h2>
-        <ul className={DIVIDER_LIST}>
-          {data.gaps.map((gap) => (
-            <li key={gap.title} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-              <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-0.5">
-                <h3 className="text-base font-semibold text-ink">{gap.title}</h3>
-                <p className="text-[15px] text-muted-foreground">{gap.body}</p>
-              </div>
-              <Link
-                href={gap.href}
-                className="inline-flex min-h-11 items-center text-[15px] text-terra-text underline underline-offset-[3px] hover:text-terra-ink"
-              >
-                {gap.cta}
-                <span className="sr-only">: {gap.title}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <p className="text-sm text-muted-foreground">Sample data for the prototype. These are not measurements.</p>
+      )}
     </div>
   );
 }
 
-/** The latest evaluation run in one sentence, checked against the release gates; past runs on request. */
-function AnswerQuality({ runs, questions }: { runs: EvalRun[]; questions: number }) {
-  const latest = runs[0];
+function AnalyticsView({ data }: { data: AnalyticsOverview }) {
+  const { support, copilot, knowledge, ai, quality, days } = data;
+  const finished = copilot.guided.resolved + copilot.guided.unresolved;
+  const finishedBefore = copilot.guidedPrevious.resolved + copilot.guidedPrevious.unresolved;
+  const worked = share(copilot.guided.resolved, finished);
+  const workedBefore = share(copilot.guidedPrevious.resolved, finishedBefore);
+  const repliesTotal =
+    copilot.replies.answered +
+    copilot.replies.notFound +
+    copilot.replies.searchUnavailable +
+    copilot.replies.answerUnavailable +
+    copilot.clarified;
+
   return (
-    <section aria-labelledby="evaluation" className={cn(FOCAL_CARD, "flex flex-col gap-3")}>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 id="evaluation" className="text-lg font-bold text-ink">
-          Answer quality
-        </h2>
-        {latest &&
-          (passesGates(latest) ? (
-            <StatusDot tone="ok" className="text-[15px] font-semibold text-ok-ink">
-              All release gates passed · {latest.run}
-            </StatusDot>
-          ) : (
-            <StatusDot tone="warn" className="text-[15px]">
-              Release gates not met · {latest.run}
-            </StatusDot>
-          ))}
+    <>
+      <div role="group" aria-label="Key figures" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-6 gap-y-6">
+        <KpiStat label="Tickets raised" value={number(support.raised.current)} delta={countDelta(support.raised, days)} />
+        <KpiStat label="Tickets resolved" value={number(support.resolved.current)} delta={countDelta(support.resolved, days)} />
+        <KpiStat label="Open now" value={number(support.openNow)} />
+        <KpiStat
+          label="Conversations with Copilot"
+          value={number(copilot.conversations.current)}
+          delta={countDelta(copilot.conversations, days)}
+        />
+        <KpiStat
+          label="Guided fixes that worked"
+          value={worked ?? "—"}
+          delta={
+            worked
+              ? `${copilot.guided.resolved} of ${finished} finished${workedBefore ? ` · ${workedBefore} before` : ""}`
+              : "None finished yet"
+          }
+        />
+        <KpiStat label="Median first response" value={minutes(support.medianFirstResponseMinutes)} />
+        <KpiStat label="Median time to resolve" value={hours(support.medianResolutionHours)} />
       </div>
-      {latest ? (
-        <p className="text-base text-ink-2">
-          <strong className="text-ink">{wholePercent(latest.grounded)}</strong> of answers grounded in a source,{" "}
-          <strong className="text-ink">{wholePercent(latest.correct)}</strong> fully correct,{" "}
-          <strong className="text-ink">{latest.policyBreaches}</strong> policy{" "}
-          {latest.policyBreaches === "1" ? "breach" : "breaches"} across {questions} test questions.
+
+      <div className="flex flex-wrap gap-x-12 gap-y-10">
+        <section aria-labelledby="by-category" className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 id="by-category" className={SECTION_TITLE}>
+              What people report
+            </h2>
+            <p className={NOTE}>Share of the tickets raised, by category.</p>
+          </div>
+          {support.byCategory.length === 0 ? (
+            <p className={NOTE}>No tickets were raised.</p>
+          ) : (
+            <div className="flex flex-col gap-3.5">
+              {support.byCategory.map((row) => (
+                <BarRow
+                  key={row.name ?? "none"}
+                  label={`${row.name ?? "Not yet categorised"} · ${row.raised} raised, ${row.resolved} resolved`}
+                  value={Math.round((row.raised / Math.max(1, support.raised.current)) * 100)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section aria-labelledby="tickets-flow" className="flex min-w-0 flex-[1_1_300px] flex-col gap-3">
+          <h2 id="tickets-flow" className={SECTION_TITLE}>
+            How tickets moved
+          </h2>
+          <ul className={DIVIDER_LIST}>
+            <Figure label="Raised through Copilot’s handover" value={support.raisedFromChat} />
+            <Figure
+              label="Escalated to another team"
+              value={support.escalated}
+              note={share(support.escalated, support.raised.current) ?? undefined}
+            />
+            <Figure label="Still waiting for anyone in IT" value={support.awaitingResponse} />
+            <Figure label="Handovers sent from chat" value={copilot.handoversSent} />
+          </ul>
+        </section>
+      </div>
+
+      <section aria-labelledby="replies" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="replies" className={SECTION_TITLE}>
+            Copilot’s replies
+          </h2>
+          <p className={NOTE}>
+            {number(copilot.questions)} questions asked, each with one reply: a guided fix counts once, however many
+            steps it walks through. A restricted document reads like no document, so “nothing found” can mean the
+            document exists for someone else.
+          </p>
+        </div>
+        <ul className={DIVIDER_LIST}>
+          <Figure label="Answered from the documents" value={copilot.replies.answered} total={repliesTotal} />
+          <Figure label="Asked a clarifying question first" value={copilot.clarified} total={repliesTotal} />
+          <Figure label="Nothing found" value={copilot.replies.notFound} total={repliesTotal} />
+          <Figure label="Search could not finish" value={copilot.replies.searchUnavailable} total={repliesTotal} />
+          <Figure label="Found sources, but no answer could be written" value={copilot.replies.answerUnavailable} total={repliesTotal} />
+        </ul>
+      </section>
+
+      <section aria-labelledby="gaps" className={cn(FOCAL_CARD, "flex flex-col gap-3")}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="gaps" className={SECTION_TITLE}>
+            Knowledge gaps
+          </h2>
+          <Link
+            href="/knowledge"
+            className="inline-flex min-h-11 items-center text-[15px] text-terra-text underline underline-offset-[3px] hover:text-terra-ink"
+          >
+            Open the knowledge library
+          </Link>
+        </div>
+        <p className={NOTE}>
+          {knowledge.gaps === 0
+            ? "Every question had a document to answer from."
+            : `${number(knowledge.gaps)} ${knowledge.gaps === 1 ? "question" : "questions"} found no document. The latest, as asked and without who asked:`}
         </p>
-      ) : (
-        <p className="text-base text-muted-foreground">No evaluation has run yet.</p>
+        {knowledge.recentGaps.length > 0 && (
+          <ul className={DIVIDER_LIST}>
+            {knowledge.recentGaps.map((gap) => (
+              <li key={`${gap.askedAt}-${gap.question}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <q className="min-w-0 flex-[1_1_320px] text-[15px] text-ink">{gap.question}</q>
+                <time dateTime={gap.askedAt} className="text-sm text-muted-foreground">
+                  {eventTime(gap.askedAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="flex flex-wrap gap-x-12 gap-y-10">
+        <section aria-labelledby="cited" className="flex min-w-0 flex-[1_1_380px] flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="cited" className={SECTION_TITLE}>
+              Most cited documents
+            </h2>
+            <p className={NOTE}>In answers, guided fixes and investigations.</p>
+          </div>
+          {knowledge.mostCited.length === 0 ? (
+            <p className={NOTE}>No document was cited.</p>
+          ) : (
+            <ul className={DIVIDER_LIST}>
+              {knowledge.mostCited.map((document) => (
+                <li key={document.id} className="flex items-baseline justify-between gap-4">
+                  <span className="text-[15px] text-ink">
+                    {document.title}
+                    {document.archived && <span className="text-muted-foreground"> (archived)</span>}
+                  </span>
+                  <span className="text-[15px] font-semibold text-ink tabular-nums">{number(document.citations)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="processing" className="flex min-w-0 flex-[1_1_300px] flex-col gap-3">
+          <h2 id="processing" className={SECTION_TITLE}>
+            Document processing
+          </h2>
+          <ul className={DIVIDER_LIST}>
+            <Figure label="Processed and searchable" value={knowledge.processed.ready} />
+            <Figure label="Failed" value={knowledge.processed.failed} warn={knowledge.processed.failed > 0} />
+            <Figure label="Waiting now" value={knowledge.waiting} />
+            <Figure label="Past their review date" value={knowledge.overdueReviews} warn={knowledge.overdueReviews > 0} />
+          </ul>
+          {knowledge.failures.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-[15px] font-semibold text-ink">Latest failures</h3>
+              <ul className="flex flex-col gap-1.5">
+                {knowledge.failures.map((failure) => (
+                  <li key={`${failure.documentId}-${failure.version}`} className="text-[15px] text-ink-2">
+                    {failure.title}, version {failure.version}: {failure.error ?? "no reason recorded"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {knowledge.overdue.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-[15px] font-semibold text-ink">Due for review</h3>
+              <ul className="flex flex-col gap-1.5">
+                {knowledge.overdue.map((document) => (
+                  <li key={document.id} className="text-[15px] text-ink-2">
+                    {document.title}, due {new Date(`${document.nextReviewOn}T00:00:00`).toLocaleDateString("en-GB")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <AiUse ai={ai} />
+      <Quality quality={quality} />
+    </>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  total,
+  note,
+  warn = false,
+}: {
+  label: string;
+  value: number;
+  /** When given, the value's share of it is shown too. */
+  total?: number;
+  note?: string;
+  warn?: boolean;
+}) {
+  const part = total === undefined ? note : share(value, total);
+  return (
+    <li className="flex items-baseline justify-between gap-4">
+      <span className="text-[15px] text-ink">{label}</span>
+      <span className={cn("text-[15px] font-semibold tabular-nums", warn ? "text-warn-ink" : "text-ink")}>
+        {number(value)}
+        {part && <span className="ml-2 font-normal text-muted-foreground">{part}</span>}
+      </span>
+    </li>
+  );
+}
+
+function AiUse({ ai }: { ai: AnalyticsOverview["ai"] }) {
+  const tokensIn = ai.features.reduce((sum, use) => sum + use.inputTokens, 0);
+  const tokensOut = ai.features.reduce((sum, use) => sum + use.outputTokens, 0);
+  return (
+    <section aria-labelledby="ai-use" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id="ai-use" className={SECTION_TITLE}>
+          AI use and cost
+        </h2>
+        <p className={NOTE}>
+          {ai.chatModel ? `Chat model ${ai.chatModel}` : "No chat model is set"}
+          {ai.embeddingModel ? `; embeddings ${ai.embeddingModel}, not counted here` : ""}.{" "}
+          {ai.cost
+            ? `Cost of the chat model: ${money(ai.cost.amount, ai.cost.currency)} for ${number(tokensIn)} tokens in and ${number(tokensOut)} out.`
+            : `${number(tokensIn)} tokens in and ${number(tokensOut)} out. Set the chat model’s prices to see what they cost.`}
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-left text-[15px] whitespace-nowrap">
+          <caption className="sr-only">Model use by feature</caption>
+          <thead className="text-sm text-muted-foreground">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-semibold">
+                Feature
+              </th>
+              {["Requests", "Failed", "Tokens in", "Tokens out", "Median time"].map((column) => (
+                <th key={column} scope="col" className="py-2 pl-4 text-right font-semibold">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ai.features.map((use) => (
+              <tr key={use.feature} className="border-t border-line">
+                <th scope="row" className="py-2 pr-4 font-semibold text-ink">
+                  {FEATURE_LABEL[use.feature] ?? use.feature}
+                </th>
+                {[
+                  number(use.requests),
+                  number(use.failures),
+                  number(use.inputTokens),
+                  number(use.outputTokens),
+                  use.medianLatencyMs === null ? "—" : `${(use.medianLatencyMs / 1000).toFixed(1)} s`,
+                ].map((value, column) => (
+                  <td
+                    key={column}
+                    className={cn(
+                      "py-2 pl-4 text-right tabular-nums",
+                      column === 1 && use.failures > 0 ? "font-semibold text-warn-ink" : "text-ink",
+                    )}
+                  >
+                    {value}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {ai.failures.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-[15px] font-semibold text-ink">Why model requests failed</h3>
+          <ul className="flex flex-col gap-1.5">
+            {ai.failures.map((failure) => (
+              <li key={`${failure.feature}-${failure.reason}`} className="text-[15px] text-ink-2">
+                {FEATURE_LABEL[failure.feature] ?? failure.feature}: {failure.reason} ({failure.count}×, last{" "}
+                {eventTime(failure.lastAt)})
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      {runs.length > 0 && (
-        <Disclosure showLabel="See past runs" hideLabel="Hide history" regionClassName="flex flex-col gap-2">
+    </section>
+  );
+}
+
+function Quality({ quality }: { quality: AnalyticsOverview["quality"] }) {
+  const rated = quality.accurate + quality.needsCorrection;
+  const latest = quality.evaluations[0];
+  return (
+    <section aria-labelledby="quality" className={cn(FOCAL_CARD, "flex flex-col gap-4")}>
+      <h2 id="quality" className={SECTION_TITLE}>
+        Answer quality
+      </h2>
+      <p className="text-base text-ink-2">
+        {quality.investigations === 0
+          ? "No investigations were asked for."
+          : rated === 0
+            ? `${quality.investigations} investigations, none rated by their technician yet.`
+            : `Technicians rated ${rated} of ${quality.investigations} investigations: ${quality.accurate} accurate, ${quality.needsCorrection} needing correction (${share(quality.accurate, rated)} accurate).`}
+      </p>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h3 className="text-base font-semibold text-ink">Search evaluation</h3>
+          {latest &&
+            (latest.leaked === 0 ? (
+              <StatusDot tone="ok" className="text-[15px]">
+                Latest run showed no restricted document
+              </StatusDot>
+            ) : latest.leaked === null ? null : (
+              <StatusDot tone="warn" className="text-[15px] font-semibold">
+                Latest run showed {latest.leaked} restricted results: search must not ship
+              </StatusDot>
+            ))}
+        </div>
+        {latest ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-[15px] whitespace-nowrap">
-              <caption className="sr-only">Weekly evaluation runs</caption>
+            <table className="w-full min-w-[620px] text-left text-[15px] whitespace-nowrap">
+              <caption className="sr-only">Recorded search evaluations, newest first</caption>
               <thead className="text-sm text-muted-foreground">
                 <tr>
                   <th scope="col" className="py-2 pr-4 font-semibold">
                     Run
                   </th>
-                  {EVAL_COLUMNS.map((column) => (
+                  {["Model", "Questions", `Recall@${latest.k}`, "MRR", `NDCG@${latest.k}`, "Restricted shown"].map((column) => (
                     <th key={column} scope="col" className="py-2 pl-4 text-right font-semibold">
                       {column}
                     </th>
@@ -164,13 +408,19 @@ function AnswerQuality({ runs, questions }: { runs: EvalRun[]; questions: number
                 </tr>
               </thead>
               <tbody>
-                {runs.map((run, index) => (
-                  <tr key={run.run} className="border-t border-line">
+                {quality.evaluations.map((run) => (
+                  <tr key={run.id} className="border-t border-line">
                     <th scope="row" className="py-2 pr-4 font-semibold text-ink">
-                      {run.run}
-                      {index === 0 && <span className="ml-2 text-[13px] font-normal text-muted-foreground">Latest</span>}
+                      {eventTime(run.ranAt)}
                     </th>
-                    {[run.grounded, run.rightSourceTop3, run.correct, run.policyBreaches].map((value, column) => (
+                    {[
+                      run.model,
+                      number(run.questions),
+                      metric(run.recall),
+                      metric(run.mrr),
+                      metric(run.ndcg),
+                      run.leaked === null ? "—" : number(run.leaked),
+                    ].map((value, column) => (
                       <td key={column} className="py-2 pl-4 text-right text-ink tabular-nums">
                         {value}
                       </td>
@@ -180,10 +430,13 @@ function AnswerQuality({ runs, questions }: { runs: EvalRun[]; questions: number
               </tbody>
             </table>
           </div>
-          {/* Kept from the first design (§11.3): "gates passed" should say what the gates are. */}
-          <p className="text-sm text-muted-foreground">{GATES_TEXT}</p>
-        </Disclosure>
-      )}
+        ) : (
+          <p className={NOTE}>
+            No evaluation is recorded yet. Run <code className="font-mono text-sm">pnpm eval:retrieval --record</code> to
+            measure search on the evaluation questions and keep the result here.
+          </p>
+        )}
+      </div>
     </section>
   );
 }
