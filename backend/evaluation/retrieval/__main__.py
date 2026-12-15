@@ -29,9 +29,11 @@ from typing import Any
 
 from alembic import command
 from alembic.config import Config
+from dotenv import dotenv_values
 from pydantic import SecretStr
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -201,9 +203,15 @@ class CorpusStore:
 
 
 def eval_database_url() -> str:
-    url = os.environ.get("EVAL_DATABASE_URL")
+    # The environment first, then backend/.env, like the app's own settings.
+    url = os.environ.get("EVAL_DATABASE_URL") or dotenv_values(BACKEND / ".env").get(
+        "EVAL_DATABASE_URL"
+    )
     if not url:
-        sys.exit("Set EVAL_DATABASE_URL to a database for evaluation only (it is emptied).")
+        sys.exit(
+            "Set EVAL_DATABASE_URL, in backend/.env or the environment, to a database for"
+            " evaluation only (it is emptied). See docs/evaluation.md."
+        )
     # The database is emptied: refuse one that does not say it is for this.
     if "eval" not in (make_url(url).database or ""):
         sys.exit("EVAL_DATABASE_URL must name a database with 'eval' in its name.")
@@ -213,7 +221,15 @@ def eval_database_url() -> str:
 def migrate(url: str) -> None:
     config = Config(toml_file=str(BACKEND / "pyproject.toml"), ini_section="alembic")
     config.set_main_option("sqlalchemy.url", url)
-    command.upgrade(config, "head")
+    try:
+        command.upgrade(config, "head")
+    except OperationalError as exc:
+        name = make_url(url).database
+        sys.exit(
+            f"Could not open the evaluation database {name!r}: {exc.orig}\n"
+            "Create it once with:\n"
+            f'  docker compose exec postgres psql -U copilot -d copilot -c "CREATE DATABASE {name}"'
+        )
 
 
 async def load_corpus(

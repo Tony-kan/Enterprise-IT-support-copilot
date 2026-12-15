@@ -37,17 +37,27 @@ ranked.
 
 ### Running it
 
-The run empties its database, so it needs one of its own:
+The run empties its database, so it needs one of its own. Create it once:
 
 ```bash
 docker compose exec postgres psql -U copilot -d copilot -c "CREATE DATABASE copilot_eval"
-cd backend
-EVAL_DATABASE_URL=postgresql+psycopg://copilot:<password>@localhost:5434/copilot_eval \
-  .venv/bin/python -m evaluation.retrieval --floors 0.5,0.6
 ```
 
-`pnpm eval:retrieval` from the root does the same, reading `EVAL_DATABASE_URL`
-from the environment. The run refuses a database without `eval` in its name.
+and name it in `backend/.env` (or in the environment):
+
+```dotenv
+EVAL_DATABASE_URL=postgresql+psycopg://copilot:<password>@localhost:5434/copilot_eval
+```
+
+Then, from the repository root:
+
+```bash
+pnpm eval:retrieval                    # or, from backend/:
+.venv/bin/python -m evaluation.retrieval --floors 0.5,0.6
+```
+
+The run refuses a database without `eval` in its name, and says how to
+create the database if it does not exist.
 
 It needs `EMBEDDING_MODEL` and its key in `backend/.env`. It loads the corpus
 through the production pipeline (extraction, passages, embeddings), then asks
