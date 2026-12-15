@@ -2,8 +2,9 @@
 
 The rest of the backend sees only `ObjectStore`: put, get and delete bytes
 under a key. `S3ObjectStore` talks to any S3-compatible service (SeaweedFS
-locally; AWS S3, Cloudflare R2, Ceph and others in a deployment). boto3 is
-synchronous, so its calls run in a worker thread.
+locally; AWS S3, Cloudflare R2, Ceph and others in a deployment) and is
+switched between them by configuration alone. boto3 is synchronous, so its
+calls run in a worker thread.
 """
 
 import asyncio
@@ -73,6 +74,8 @@ class S3ObjectStore:
             config=BotoConfig(
                 # Path-style URLs work with every S3-compatible service.
                 s3={"addressing_style": "path"},
+                request_checksum_calculation=settings.s3_checksums,
+                response_checksum_validation=settings.s3_checksums,
                 connect_timeout=5,
                 read_timeout=30,
                 retries={"max_attempts": 3, "mode": "standard"},

@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     # Create the bucket on first use. For local development only; a
     # deployment provisions its bucket and keeps this off.
     s3_create_bucket: bool = False
+    # When boto3 adds integrity checksums to requests and checks them on
+    # responses. "when_supported" is boto3's default. "when_required" sends
+    # them only where the S3 API demands one, for services that refuse the
+    # newer default checksums (Cloudflare R2 has, per its boto3 guide).
+    s3_checksums: Literal["when_supported", "when_required"] = "when_supported"
     # Largest document accepted for upload, in bytes.
     upload_max_bytes: int = 25 * 1024 * 1024
 
