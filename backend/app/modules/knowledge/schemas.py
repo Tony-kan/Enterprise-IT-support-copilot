@@ -4,7 +4,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field
 
 from app.modules.identity.principal import Role
-from app.modules.knowledge.models import DocumentStatus, Visibility
+from app.modules.knowledge.models import DocumentStatus, ProcessingStatus, Visibility
 from app.modules.knowledge.service import DocumentView, LibraryOptions, Named, VersionView
 
 
@@ -26,6 +26,11 @@ class VersionOut(BaseModel):
     note: str | None
     uploaded_by: NamedOut
     uploaded_at: datetime
+    # Processing for search (§7.3). `processing_error` says why it failed.
+    processing_status: ProcessingStatus
+    processing_error: str | None
+    processed_at: datetime | None
+    chunk_count: int | None
 
     @classmethod
     def of(cls, version: VersionView) -> "VersionOut":
@@ -38,6 +43,10 @@ class VersionOut(BaseModel):
             note=version.note,
             uploaded_by=NamedOut.of(version.uploaded_by),
             uploaded_at=version.uploaded_at,
+            processing_status=ProcessingStatus(version.processing_status),
+            processing_error=version.processing_error,
+            processed_at=version.processed_at,
+            chunk_count=version.chunk_count,
         )
 
 

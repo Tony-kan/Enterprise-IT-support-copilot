@@ -33,3 +33,19 @@ export function dayLabel(isoDate: string | null): string | null {
 
 /** The file types the backend accepts (backend/app/modules/knowledge/files.py). */
 export const ACCEPTED_FILES = ".pdf,.docx,.txt,.md";
+
+export type ProcessingStatus = "queued" | "processing" | "ready" | "failed";
+
+/** How a version's processing for search reads, and its tone. */
+export function processingLabel(status: ProcessingStatus, chunkCount: number | null): { text: string; tone: "ok" | "warn" | "info" | "danger" } {
+  switch (status) {
+    case "queued":
+      return { text: "Waiting to be processed", tone: "info" };
+    case "processing":
+      return { text: "Processing…", tone: "info" };
+    case "ready":
+      return { text: `Searchable · ${chunkCount ?? 0} ${chunkCount === 1 ? "passage" : "passages"}`, tone: "ok" };
+    case "failed":
+      return { text: "Not processed", tone: "danger" };
+  }
+}

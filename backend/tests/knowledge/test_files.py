@@ -57,7 +57,7 @@ def _zip_without_document() -> bytes:
 
 def test_refuses_macros_and_encryption() -> None:
     with pytest.raises(UnsafeFileError, match="macros"):
-        check_upload("guide.docx", docx({"word/vbaProject.bin": b"\x00" * 10}), max_bytes=MAX)
+        check_upload("guide.docx", docx(extra={"word/vbaProject.bin": b"\x00" * 10}), max_bytes=MAX)
     with pytest.raises(UnsafeFileError, match="Password-protected"):
         check_upload(
             "guide.pdf", PDF.replace(b"trailer <<", b"trailer << /Encrypt 5 0 R"), max_bytes=MAX
@@ -66,7 +66,7 @@ def test_refuses_macros_and_encryption() -> None:
 
 def test_refuses_a_word_document_that_expands_too_far() -> None:
     # 50 MB of zeros compresses to a few kilobytes: a zip bomb in miniature.
-    bomb = docx({"word/media/padding.bin": b"\x00" * (50 * 1024 * 1024)})
+    bomb = docx(extra={"word/media/padding.bin": b"\x00" * (50 * 1024 * 1024)})
 
     with pytest.raises(UnsafeFileError):
         check_upload("guide.docx", bomb, max_bytes=MAX)

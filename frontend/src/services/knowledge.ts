@@ -11,4 +11,5 @@ export const updateDocument = (id: string, changes: knowledge.DocumentChanges) =
 export const uploadVersion = (id: string, file: File, note?: string) => knowledge.uploadVersion(api, id, file, note);
 export const setDocumentStatus = (id: string, action: "archive" | "restore") =>
   knowledge.setDocumentStatus(api, id, action);
+export const reprocessDocument = (id: string) => knowledge.reprocessDocument(api, id);
 export const getLibraryOptions = () => knowledge.getLibraryOptions(api);

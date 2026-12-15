@@ -112,6 +112,7 @@ emoji. Product mark: `<ProductMark />`.
 | `/m/chat` | Mobile chat (scenario D, outside the shell) | — |
 | `/tickets` | My tickets | For employees |
 | `/tickets/new` | Raise a ticket | For employees |
+| `/search` | Search knowledge (live since roadmap step 4) | For employees |
 | `/queue` | Ticket queue (live since roadmap step 2) | For IT |
 | `/workspace` | Redirects to `/workspace/INC-48213` | For IT |
 | `/workspace/[incidentId]` | Incident workspace | For IT |
@@ -399,6 +400,21 @@ The library uses two panes:
     Archive / Restore;
   - the Versions list, with downloads.
 - **Add a document** uses the same form plus the file.
+- **Since step 4:** a "Search" box in the detail shows the processing state
+  (waiting, processing, "Searchable · N passages", or "Not processed" with
+  the reason) and offers Reprocess. List rows carry a pill while a document
+  is not searchable, and the screen refreshes itself while processing runs.
+
+**Search knowledge (`/search`, every role):** one search field and a Search
+button, with the query kept in `?q=`. Each result shows the title, "May be
+out of date" when due a review, heading and page, and a snippet with matches
+marked (rendered as text, never HTML), then "Open the document". The
+messages differ by case:
+
+- **No match:** "No approved document you can read matches …". Hidden
+  documents are never hinted at.
+- **Failed search:** says plainly that this is not the same as finding
+  nothing, and offers a retry.
 
 - Header: "Knowledge sources", subtitle "What Copilot may answer from. Every
   answer cites one of these.", primary **Add a source** (visual only).

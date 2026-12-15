@@ -22,6 +22,10 @@ const VERSION_1 = {
   note: null,
   uploadedBy: THOKO,
   uploadedAt: "2026-12-01T09:00:00Z",
+  processingStatus: "ready" as const,
+  processingError: null,
+  processedAt: "2026-12-01T09:00:05Z",
+  chunkCount: 12,
 };
 
 export function documentDetail(overrides: Partial<KnowledgeDocumentDetail> = {}): KnowledgeDocumentDetail {

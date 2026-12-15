@@ -11,8 +11,9 @@ planned placeholder. **Sign-in is real** (roadmap step 1): people sign in
 through the organization's identity provider, and each sees only the areas
 their roles allow. **Tickets are real** (roadmap step 2): My tickets
 (`/tickets`) and IT's ticket queue (`/queue`) run on the backend through
-`src/services/tickets.ts`, and the knowledge library (`/knowledge`) through
-`src/services/knowledge.ts`. Uploads go to `/api/v1` as multipart forms, and
+`src/services/tickets.ts`, the knowledge library (`/knowledge`) through
+`src/services/knowledge.ts`, and search (`/search`) through
+`src/services/retrieval.ts`. Uploads go to `/api/v1` as multipart forms, and
 `src/proxy.ts` must keep skipping `/api/`, or Next.js would cut bodies at
 10 MB.
 
@@ -99,7 +100,8 @@ src/
 ├── features/
 │   ├── identity/          # useCurrentUser()
 │   ├── tickets/           # My tickets: list, detail, new ticket, hooks, text helpers
-│   ├── knowledge/         # Knowledge library: list, detail, document form, versions
+│   ├── knowledge/         # Knowledge library: list, detail, document form, versions, processing
+│   ├── search/            # Search knowledge: query, highlighted passages
 │   └── queue/             # IT's ticket queue and triage panel
 ├── hooks/
 ├── lib/
@@ -118,7 +120,7 @@ src/
 ### Prototype screens and sample data
 
 Screens read data through `src/services`, whose functions return Promises.
-`tickets.ts` and `knowledge.ts` call the backend. The others still resolve the fixtures in
+`tickets.ts`, `knowledge.ts` and `retrieval.ts` call the backend. The others still resolve the fixtures in
 `src/mocks`: invented figures for the fictional Chuma Retail & Distribution
 Group in Malawi. When the backend gains
 an endpoint, its service switches to `api` and the screen stays as it is. The

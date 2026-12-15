@@ -14,7 +14,7 @@ provider ([ADR 0011](../docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.m
 | Service | Image | Host address | Purpose (planned) |
 |---|---|---|---|
 | `postgres` | `pgvector/pgvector:1.0.0-pg18` | `127.0.0.1:5434` | Application data; later document chunks and embeddings |
-| `redis` | `redis:8.8-alpine` | `127.0.0.1:6380` | Frontend sign-in sessions; later the Celery broker and caching |
+| `redis` | `redis:8.8-alpine` | `127.0.0.1:6380` | Frontend sign-in sessions (database 0) and the Celery broker (database 1) |
 | `keycloak` | `keycloak/keycloak:26.7.3` | `127.0.0.1:8180` | Local stand-in for the organization's OIDC identity provider |
 | `seaweedfs` | `chrislusf/seaweedfs:4.57` | `127.0.0.1:8333` | S3-compatible storage for uploaded documents |
 

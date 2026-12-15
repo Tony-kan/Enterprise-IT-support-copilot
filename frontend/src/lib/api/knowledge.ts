@@ -24,6 +24,10 @@ const versionSchema = z
     note: z.string().nullable(),
     uploaded_by: named,
     uploaded_at: timestamp,
+    processing_status: z.enum(["queued", "processing", "ready", "failed"]),
+    processing_error: z.string().nullable(),
+    processed_at: timestamp.nullable(),
+    chunk_count: z.number().int().nullable(),
   })
   .transform((v) => ({
     number: v.number,
@@ -34,6 +38,10 @@ const versionSchema = z
     note: v.note,
     uploadedBy: v.uploaded_by,
     uploadedAt: v.uploaded_at,
+    processingStatus: v.processing_status,
+    processingError: v.processing_error,
+    processedAt: v.processed_at,
+    chunkCount: v.chunk_count,
   }));
 export type DocumentVersion = z.infer<typeof versionSchema>;
 
@@ -174,6 +182,13 @@ export function uploadVersion(client: ApiClient, id: string, file: File, note?: 
 
 export function setDocumentStatus(client: ApiClient, id: string, action: "archive" | "restore") {
   return client.request(`/knowledge/documents/${encodeURIComponent(id)}/${action}`, documentDetailSchema, {
+    method: "POST",
+  });
+}
+
+/** Process the current version again, e.g. after a failure. */
+export function reprocessDocument(client: ApiClient, id: string) {
+  return client.request(`/knowledge/documents/${encodeURIComponent(id)}/reprocess`, documentDetailSchema, {
     method: "POST",
   });
 }

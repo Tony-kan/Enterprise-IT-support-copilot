@@ -33,12 +33,12 @@ describe("SidebarNavMenu", () => {
   afterEach(cleanup);
 
   it("shows an employee the employee areas and no IT group", () => {
-    expect(links(["employee"])).toEqual(["/chat", "/tickets"]);
+    expect(links(["employee"])).toEqual(["/chat", "/tickets", "/search"]);
     expect(screen.queryByText("For IT")).toBeNull();
   });
 
   it("shows a technician the queue and workspace but not knowledge, analytics or administration", () => {
-    expect(links(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/queue", "/workspace"]);
+    expect(links(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/search", "/queue", "/workspace"]);
   });
 
   it("shows someone with no role no areas at all", () => {

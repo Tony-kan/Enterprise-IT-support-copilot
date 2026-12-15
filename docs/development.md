@@ -52,7 +52,12 @@ cp .env.example .env            # DATABASE_URL must match the root .env; OIDC_* 
 alembic upgrade head            # apply database migrations
 python -m app.seed seed/crdg.json   # support teams and ticket categories
 uvicorn --factory app.main:create_app --reload   # http://localhost:8000
+celery -A app.worker worker --loglevel=INFO --pool=solo   # in a second terminal
 ```
+
+The worker processes uploaded documents so they can be searched. Without it,
+uploads wait as "queued"; without `CELERY_BROKER_URL`, they are marked failed
+with the reason.
 
 The backend refuses to start without `DATABASE_URL`, `OIDC_ISSUER` and
 `OIDC_AUDIENCE`. With the database down it still starts, and
@@ -68,10 +73,11 @@ provides shortcuts:
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | Outside VS Code: opens two GNOME Terminal windows, one per app. Inside VS Code's terminal, or without a graphical session: same as `dev:inline`. |
-| `pnpm dev:inline` | Both apps in the current terminal, output prefixed per app. One Ctrl+C stops both. |
+| `pnpm dev` | Outside VS Code: opens three GNOME Terminal windows: backend, frontend and worker. Inside VS Code's terminal, or without a graphical session: same as `dev:inline`. |
+| `pnpm dev:inline` | All three in the current terminal, output prefixed per process. One Ctrl+C stops them all. |
 | `pnpm dev:frontend` | Next.js dev server on http://localhost:3000 |
 | `pnpm dev:backend` | FastAPI dev server on http://localhost:8000 (extra args go to uvicorn) |
+| `pnpm dev:worker` | Celery worker for document processing (extra args go to `celery worker`) |
 | `pnpm infra:up` | Start Postgres, Redis and Keycloak and wait until healthy |
 | `pnpm infra:down` | Stop them, keeping data |
 | `pnpm db:migrate` | Apply backend database migrations (`alembic upgrade head`) |
@@ -150,6 +156,6 @@ Three values must match across files:
 | Value | Root `.env` | Application file |
 |---|---|---|
 | Keycloak client secret | `KEYCLOAK_ITSC_WEB_CLIENT_SECRET` | `OIDC_CLIENT_SECRET` in the frontend's env file |
-| Redis password | `REDIS_PASSWORD` | Inside `REDIS_URL` in the frontend's env file |
+| Redis password | `REDIS_PASSWORD` | Inside `REDIS_URL` in the frontend's env file and `CELERY_BROKER_URL` in `backend/.env` |
 | Postgres credentials | `POSTGRES_*` | `DATABASE_URL` in `backend/.env` |
 | S3 credentials | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The same names in `backend/.env` |

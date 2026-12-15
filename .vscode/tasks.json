@@ -3,18 +3,27 @@
   "tasks": [
     {
       "label": "dev",
-      "detail": "Backend and frontend dev servers, side by side in the terminal panel",
-      "dependsOn": ["dev: backend", "dev: frontend"],
+      "detail": "Backend, frontend and document worker, side by side in the terminal panel",
+      "dependsOn": [
+        "dev: backend",
+        "dev: frontend",
+        "dev: worker"
+      ],
       "dependsOrder": "parallel",
       "problemMatcher": [],
-      "group": { "kind": "build", "isDefault": true }
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
     },
     {
       "label": "dev: backend",
       "detail": "FastAPI on http://localhost:8000",
       "type": "shell",
       "command": "corepack pnpm dev:backend",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": [],
       "presentation": {
         "group": "dev",
@@ -30,7 +39,27 @@
       "detail": "Next.js on http://localhost:3000",
       "type": "shell",
       "command": "corepack pnpm dev:frontend",
-      "options": { "cwd": "${workspaceFolder}" },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "group": "dev",
+        "panel": "dedicated",
+        "reveal": "always",
+        "focus": false,
+        "clear": true,
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "dev: worker",
+      "detail": "Celery worker that processes uploaded documents",
+      "type": "shell",
+      "command": "corepack pnpm dev:worker",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
       "problemMatcher": [],
       "presentation": {
         "group": "dev",

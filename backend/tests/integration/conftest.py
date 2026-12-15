@@ -18,7 +18,8 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 # Every application table, emptied before each test. TRUNCATE is not blocked
 # by the audit log's append-only trigger (see its migration).
 TABLES = (
-    "document_versions, document_roles, document_departments, documents, knowledge_categories,"
+    "document_chunks, document_versions, document_roles, document_departments, documents,"
+    " knowledge_categories,"
     " ticket_events, tickets, ticket_categories, support_teams,"
     " audit_events, user_roles, users, departments"
 )

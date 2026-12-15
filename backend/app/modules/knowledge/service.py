@@ -60,6 +60,7 @@ class Named:
 
 @dataclass(frozen=True)
 class VersionView:
+    id: uuid.UUID
     number: int
     filename: str
     content_type: str
@@ -68,6 +69,10 @@ class VersionView:
     note: str | None
     uploaded_by: Named
     uploaded_at: datetime
+    processing_status: str
+    processing_error: str | None
+    processed_at: datetime | None
+    chunk_count: int | None
 
 
 @dataclass(frozen=True)
@@ -123,6 +128,7 @@ async def _versions(
     for version, user_id, user_name in rows:
         versions.setdefault(version.document_id, []).append(
             VersionView(
+                id=version.id,
                 number=version.number,
                 filename=version.filename,
                 content_type=version.content_type,
@@ -131,6 +137,10 @@ async def _versions(
                 note=version.note,
                 uploaded_by=Named(user_id, user_name),
                 uploaded_at=version.uploaded_at,
+                processing_status=version.processing_status,
+                processing_error=version.processing_error,
+                processed_at=version.processed_at,
+                chunk_count=version.chunk_count,
             )
         )
     return versions
@@ -354,7 +364,8 @@ async def create_document(
     *,
     note: str | None,
     now: datetime,
-) -> uuid.UUID:
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Store a new document. Returns its id and its first version's id."""
     _require_manager(viewer)
     await _check_references(session, values)
     _check_dates(values.last_reviewed_on, values.next_review_on)
@@ -399,7 +410,7 @@ async def create_document(
         },
     )
     await _store_then_commit(session, store, version, file.data)
-    return document.id
+    return document.id, version.id
 
 
 async def update_document(
@@ -495,8 +506,8 @@ async def add_version(
     *,
     note: str | None,
     now: datetime,
-) -> None:
-    """Replace a document's file. Earlier versions are kept for the record."""
+) -> uuid.UUID:
+    """Replace a document's file; earlier versions are kept. Returns the new version's id."""
     _require_manager(viewer)
     document = await _load(session, document_id, lock=True)
     number = document.current_version + 1
@@ -513,7 +524,9 @@ async def add_version(
         target_id=str(document_id),
         details={"version": number, "filename": file.filename, "sha256": version.sha256},
     )
+    await session.flush()
     await _store_then_commit(session, store, version, file.data)
+    return version.id
 
 
 async def set_status(
@@ -543,6 +556,23 @@ async def set_status(
         details={"title": document.title},
     )
     await session.commit()
+
+
+async def current_version_id(
+    session: AsyncSession, viewer: CurrentUser, document_id: uuid.UUID
+) -> uuid.UUID:
+    """The version answers come from, for reprocessing."""
+    _require_manager(viewer)
+    document = await _load(session, document_id)
+    version_id = await session.scalar(
+        select(DocumentVersion.id).where(
+            DocumentVersion.document_id == document_id,
+            DocumentVersion.number == document.current_version,
+        )
+    )
+    if version_id is None:
+        raise DocumentNotFoundError()
+    return version_id
 
 
 # ---- Options ----------------------------------------------------------------

@@ -13,6 +13,7 @@ const services = vi.hoisted(() => ({
   updateDocument: vi.fn(),
   uploadVersion: vi.fn(),
   setDocumentStatus: vi.fn(),
+  reprocessDocument: vi.fn(),
   getLibraryOptions: vi.fn(),
 }));
 const replace = vi.fn();
@@ -195,5 +196,42 @@ describe("KnowledgePage", () => {
     renderLibrary();
 
     expect((await screen.findByRole("alert")).textContent).toContain("this form is unavailable until they load");
+  });
+
+  it("says a document is searchable and how many passages it has", async () => {
+    renderLibrary();
+
+    const search = await screen.findByRole("region", { name: "Search" });
+    expect(search.textContent).toContain("Searchable · 12 passages");
+  });
+
+  it("shows why processing failed and lets the administrator try again", async () => {
+    const failed = documentDetail({
+      currentVersion: {
+        ...DOC.currentVersion,
+        processingStatus: "failed",
+        processingError: "No text could be found in this file. If it is a scan, it needs OCR, which is not available yet.",
+        chunkCount: null,
+      },
+    });
+    const queued = documentDetail({
+      currentVersion: { ...DOC.currentVersion, processingStatus: "queued", processingError: null, chunkCount: null },
+      updatedAt: "2026-12-14T10:00:00Z",
+    });
+    services.getDocument.mockResolvedValue(failed);
+    services.reprocessDocument.mockImplementation(async () => {
+      services.getDocument.mockResolvedValue(queued);
+      return queued;
+    });
+    renderLibrary();
+
+    const search = await screen.findByRole("region", { name: "Search" });
+    expect(search.textContent).toContain("Not processed");
+    expect(search.textContent).toContain("it needs OCR");
+    fireEvent.click(within(search).getByRole("button", { name: "Try processing again" }));
+
+    expect(await screen.findByText("Processing again.")).toBeTruthy();
+    expect(services.reprocessDocument).toHaveBeenCalledWith(DOC.id);
+    expect(await screen.findByText("Waiting to be processed")).toBeTruthy();
   });
 });

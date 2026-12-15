@@ -18,14 +18,22 @@ closing, with every change kept in the ticket's history.
 The knowledge library is implemented (roadmap step 3,
 [ADR 0013](../docs/adr/0013-document-storage-through-the-s3-api.md)):
 uploads checked by content, metadata, audiences, versions, archiving and
-permission-checked downloads, with files in S3-compatible storage. The other
-modules have their routers mounted but no routes yet.
+permission-checked downloads, with files in S3-compatible storage.
+
+Uploads are processed in the background and can be searched by keyword
+(roadmap step 4,
+[ADR 0014](../docs/adr/0014-background-processing-and-keyword-search.md)).
+A Celery worker extracts and splits their text, and `/retrieval/search`
+returns passages only from documents the caller may read. The other modules
+have their routers mounted but no routes yet.
 
 ## Stack
 
 Python 3.11+, FastAPI, Pydantic Settings, Uvicorn, SQLAlchemy 2 (async) with
 psycopg 3, Alembic, PyJWT (token validation), httpx2 (fetching the identity
-provider's keys), boto3 (document storage) and python-multipart (uploads). Tooling: pytest, Ruff, mypy (strict).
+provider's keys), boto3 (document storage), python-multipart (uploads),
+Celery with Redis (background processing), pypdf and defusedxml (text
+extraction). Tooling: pytest, Ruff, mypy (strict).
 
 LangChain/LangGraph, Celery, pgvector's Python package and the provider SDKs
 listed in the overview are not installed yet. Each is added with the first
@@ -71,6 +79,7 @@ Run from `backend/` with the virtual environment active.
 | Command                                  | What it does                          |
 |------------------------------------------|---------------------------------------|
 | `uvicorn --factory app.main:create_app --reload` | Dev server on http://localhost:8000 |
+| `celery -A app.worker worker --loglevel=INFO --pool=solo` | Worker that processes uploaded documents |
 | `pytest`                                 | Tests (`db` tests need `TEST_DATABASE_URL`; no identity provider needed) |
 | `ruff check .` / `ruff format .`         | Lint / format                         |
 | `mypy app tests`                         | Type check                            |
@@ -111,7 +120,12 @@ app/
     │   ├── service.py       # library rules, versions, audit
     │   └── router.py        # /knowledge routes
     ├── ingestion/     # §7.3  async document pipeline
+    │   ├── extract.py       # text and headings from PDF, DOCX, TXT, MD
+    │   ├── chunking.py      # passages for search
+    │   ├── service.py       # queued -> processing -> ready | failed
+    │   └── queue.py         # publishing to Celery; app/worker.py runs the tasks
     ├── retrieval/     # §7.4, §18  permission-aware search, web search
+    │   └── service.py       # keyword search (PostgreSQL full-text), same rule as downloads
     ├── agent/         # §7.5, §7.6  LangGraph agent and tools
     ├── tickets/       # §7.7, §7.8  tickets and handover
     │   ├── models.py        # tickets, ticket_events, support_teams, ticket_categories

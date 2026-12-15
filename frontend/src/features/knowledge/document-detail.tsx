@@ -8,8 +8,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { type KnowledgeDocumentDetail, fileHref } from "@/lib/api/knowledge";
 
 import { DocumentForm } from "./document-form";
-import { ACCEPTED_FILES, audienceSummary, dayLabel, fileSize } from "./knowledge-text";
-import { useSetDocumentStatus, useUpdateDocument, useUploadVersion } from "./use-knowledge";
+import { ACCEPTED_FILES, audienceSummary, dayLabel, fileSize, processingLabel } from "./knowledge-text";
+import { useReprocessDocument, useSetDocumentStatus, useUpdateDocument, useUploadVersion } from "./use-knowledge";
 
 type Editing = "none" | "details" | "version";
 
@@ -29,7 +29,10 @@ export function DocumentDetail({
   const [notice, setNotice] = useState<string | null>(null);
   const update = useUpdateDocument(document.id);
   const status = useSetDocumentStatus(document.id);
+  const reprocess = useReprocessDocument(document.id);
   const archived = document.status === "archived";
+  const current = document.currentVersion;
+  const processing = processingLabel(current.processingStatus, current.chunkCount);
 
   function done(message: string) {
     setEditing("none");
@@ -66,6 +69,46 @@ export function DocumentDetail({
           date until someone reviews it.
         </p>
       )}
+
+      <section
+        aria-labelledby="processing-heading"
+        className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-4 py-3"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 id="processing-heading" className="text-[15px] font-semibold text-ink">
+            Search
+          </h3>
+          <Pill tone={processing.tone}>{processing.text}</Pill>
+        </div>
+        {current.processingStatus === "failed" && current.processingError && (
+          <p className="text-[15px] text-danger-ink">{current.processingError}</p>
+        )}
+        {(current.processingStatus === "queued" || current.processingStatus === "processing") && (
+          <p className="text-sm text-muted-foreground">This updates by itself. It usually takes a few seconds.</p>
+        )}
+        {current.processingStatus !== "processing" && !archived && (
+          <div>
+            <Button
+              variant="ghostLink"
+              className="text-[15px]"
+              disabled={reprocess.isPending}
+              onClick={() =>
+                reprocess.mutateAsync().then(
+                  () => setNotice("Processing again."),
+                  () => undefined,
+                )
+              }
+            >
+              {current.processingStatus === "failed" ? "Try processing again" : "Reprocess"}
+            </Button>
+          </div>
+        )}
+        {reprocess.isError && (
+          <p role="alert" className="text-sm font-semibold text-danger-ink">
+            Not started: {reprocess.error.message}
+          </p>
+        )}
+      </section>
 
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 rounded-xl bg-surface-2 px-4 py-3 text-[15px]">
         <dt className="text-muted-foreground">Who can read it</dt>
@@ -148,7 +191,8 @@ export function DocumentDetail({
                 </span>
                 <span className="text-sm text-muted-foreground">
                   {version.uploadedBy.name}, {dayLabel(version.uploadedAt.slice(0, 10))}
-                  {version.note ? ` · ${version.note}` : ""}
+                  {version.note ? ` · ${version.note}` : ""} ·{" "}
+                  {processingLabel(version.processingStatus, version.chunkCount).text}
                 </span>
               </span>
               <a href={fileHref(document.id, version.number)} className="text-sm text-terra-text underline underline-offset-[3px]">

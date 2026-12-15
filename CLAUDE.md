@@ -27,8 +27,17 @@ administrators upload documents (checked by content), describe them, set who
 may read them, add versions and archive them; files go to S3-compatible
 storage (SeaweedFS locally). Anyone may download a document they may read;
 that rule is one SQL condition (`knowledge/permissions.py`) for retrieval to
-reuse. Documents are not processed for search yet. Every other capability in
-the overview is *planned*, not built.
+reuse.
+
+**Implemented:** background processing and keyword search (roadmap step 4,
+overview §7.3, §7.4;
+[ADR 0014](docs/adr/0014-background-processing-and-keyword-search.md)). A
+Celery worker extracts text from uploads (PDF, DOCX, TXT, MD; no OCR) and
+splits it into passages; each version shows queued, processing, ready or
+failed with a reason. `/search` finds passages in the documents the caller may
+read, with PostgreSQL full-text search and the same permission rule. No model
+is involved yet. Every other capability in the overview is *planned*, not
+built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -36,8 +45,9 @@ the overview is *planned*, not built.
   Prototype screens run on sample data (`src/mocks`) through `src/services`;
   they are not features. Areas not yet built show a planned placeholder. Call
   the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
-  `ApiError`). My tickets (`/tickets`), the ticket queue (`/queue`) and the
-  knowledge library (`/knowledge`) run on the backend. Sign-in is real: the Next.js server is a backend-for-frontend
+  `ApiError`). My tickets (`/tickets`), the ticket queue (`/queue`), the
+  knowledge library (`/knowledge`) and search (`/search`) run on the
+  backend. Sign-in is real: the Next.js server is a backend-for-frontend
   (`src/lib/auth`, `src/app/auth`, `src/app/api/v1`) that keeps tokens in a
   Redis session and forwards API calls with the access token. Each page wraps
   its content in `AreaGate` (UX only). See `frontend/README.md`.
@@ -52,11 +62,13 @@ the overview is *planned*, not built.
   enforced in the service's queries. Teams and categories are organisation
   data loaded with `python -m app.seed seed/crdg.json`. `knowledge` is built:
   documents, versions and audiences, upload checks (`files.py`), the access
-  rule (`permissions.py`) and S3 storage (`app/core/storage.py`). Other
-  modules have no routes yet. LangGraph and the provider SDKs are not installed. See
+  rule (`permissions.py`) and S3 storage (`app/core/storage.py`). `ingestion`
+  (extraction, chunking, the Celery queue; worker in `app/worker.py`) and
+  `retrieval` (permission-filtered keyword search) are built. Other modules
+  have no routes yet. LangGraph and the provider SDKs are not installed. See
   `backend/README.md` for layout and commands.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
-  Redis 8 (frontend sessions), Keycloak 26 (local identity provider, realm
+  Redis 8 (frontend sessions, Celery broker), Keycloak 26 (local identity provider, realm
   with fictional CRDG users, login theme in the app's design) and SeaweedFS
   (S3-compatible document storage) on localhost ports 5434, 6380, 8180 and
   8333 (see `infrastructure/README.md`).
@@ -207,7 +219,10 @@ access tokens: PyJWT and httpx2 in the backend, `openid-client` and
 ([ADR 0011](docs/adr/0011-oidc-sign-in-with-a-backend-for-frontend.md));
 document storage through the S3 API with boto3, SeaweedFS locally instead of
 MinIO
-([ADR 0013](docs/adr/0013-document-storage-through-the-s3-api.md)).
+([ADR 0013](docs/adr/0013-document-storage-through-the-s3-api.md));
+Celery with Redis for background processing, pypdf and defusedxml for text
+extraction, PostgreSQL full-text search for keyword search
+([ADR 0014](docs/adr/0014-background-processing-and-keyword-search.md)).
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation

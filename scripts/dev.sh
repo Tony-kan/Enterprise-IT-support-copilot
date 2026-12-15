@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the frontend and backend dev servers with separate logs.
+# Start the frontend, the backend and the document worker with separate logs.
 #
 # - Inside VS Code's terminal: runs both here with prefixed output and points
 #   to the `dev` VS Code task, which gives each server its own integrated
@@ -24,7 +24,7 @@ has_display() { [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; }
 # A shell cannot open VS Code's integrated terminals; only a VS Code task can.
 if [[ "${TERM_PROGRAM:-}" == "vscode" && "${DEV_TERMINAL:-}" != "windows" ]]; then
   echo "Tip: for separate VS Code terminals, run the 'dev' task (Ctrl+Shift+B)." >&2
-  echo "Running both here with prefixed output. DEV_TERMINAL=windows opens external windows." >&2
+  echo "Running all three here with prefixed output. DEV_TERMINAL=windows opens external windows." >&2
   cd "$root"
   exec corepack pnpm dev:inline
 fi
@@ -32,11 +32,12 @@ fi
 if [[ "${DEV_TERMINAL:-}" != "inline" ]] && command -v gnome-terminal >/dev/null && has_display; then
   open_window "Backend - FastAPI :8000" dev:backend
   open_window "Frontend - Next.js :3000" dev:frontend
-  echo "Opened two terminal windows: backend (:8000) and frontend (:3000)."
+  open_window "Worker - document processing" dev:worker
+  echo "Opened three terminal windows: backend (:8000), frontend (:3000) and the worker."
   echo "Press Ctrl+C in a window to stop that server."
   exit 0
 fi
 
-echo "No graphical terminal available; running both here with prefixed output." >&2
+echo "No graphical terminal available; running all three here with prefixed output." >&2
 cd "$root"
 exec corepack pnpm dev:inline

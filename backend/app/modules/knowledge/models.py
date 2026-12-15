@@ -79,9 +79,24 @@ class Document(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ProcessingStatus(StrEnum):
+    """Where a version is in processing for search (PROJECT_OVERVIEW.md §7.3)."""
+
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
+
+
 class DocumentVersion(Base):
     __tablename__ = "document_versions"
-    __table_args__ = (UniqueConstraint("document_id", "number"),)
+    __table_args__ = (
+        UniqueConstraint("document_id", "number"),
+        CheckConstraint(
+            "processing_status IN ('queued', 'processing', 'ready', 'failed')",
+            name="known_processing_status",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     document_id: Mapped[uuid.UUID] = mapped_column(
@@ -96,6 +111,11 @@ class DocumentVersion(Base):
     note: Mapped[str | None] = mapped_column(Text)
     uploaded_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    processing_status: Mapped[str] = mapped_column(Text, server_default="queued", index=True)
+    # Why processing failed, written for the administrator who can fix it.
+    processing_error: Mapped[str | None] = mapped_column(Text)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    chunk_count: Mapped[int | None] = mapped_column(Integer)
 
 
 class DocumentDepartment(Base):

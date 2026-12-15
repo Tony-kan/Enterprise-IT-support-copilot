@@ -69,6 +69,12 @@ class Settings(BaseSettings):
     # Largest document accepted for upload, in bytes.
     upload_max_bytes: int = 25 * 1024 * 1024
 
+    # --- Background processing (docs/adr/0014) ---
+    # Celery broker, e.g. redis://:<password>@localhost:6380/1 (database 1:
+    # database 0 holds the frontend's sessions). When unset, uploads are
+    # stored but cannot be processed; they show as failed with a reason.
+    celery_broker_url: SecretStr | None = None
+
     @field_validator("database_url")
     @classmethod
     def require_psycopg_driver(cls, value: SecretStr) -> SecretStr:

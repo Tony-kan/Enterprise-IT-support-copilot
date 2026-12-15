@@ -55,10 +55,12 @@ Production disables both.
 | `POST` | `/api/v1/knowledge/documents/{id}/archive`, `/restore` | IT admin | Withdraw a document, or bring it back. | Implemented |
 | `GET` | `/api/v1/knowledge/documents/{id}/file` | Readers | The current file for anyone allowed to read the document; `?version=n` for IT admins only. | Implemented |
 | `GET` | `/api/v1/knowledge/options` | IT admin | Categories, departments, possible owners and roles for the library forms. | Implemented |
+| `POST` | `/api/v1/knowledge/documents/{id}/reprocess` | IT admin | Process the current version again. | Implemented |
+| `GET` | `/api/v1/retrieval/search` | Any role | Keyword search over the documents the caller may read. `q` (2-200 characters), `limit` (1-50, default 10). | Implemented |
 
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
 `it_administrator`. Module routers are also mounted under
-`/api/v1/ingestion`, `/retrieval`, `/agent` and `/admin`, with no routes yet.
+`/api/v1/ingestion`, `/agent` and `/admin`, with no routes yet.
 
 ### Tickets
 
@@ -130,10 +132,32 @@ Files go to S3-compatible storage
     otherwise).
 - **Storage** that is switched off or unreachable answers 503
   `storage_unavailable`, and nothing is stored.
+- **Processing.** Each version has `processing_status` (`queued`,
+  `processing`, `ready`, `failed`), with `processing_error`, `processed_at`
+  and `chunk_count` ([ADR 0014](../adr/0014-background-processing-and-keyword-search.md)).
+  A failed version says why: no text found (scans need OCR, which is not
+  available), unreadable file, or processing not started.
 - **`review_due`** is true once `next_review_on` has passed. Answers from
   such a document will warn that it may be out of date (§18.7).
 - **Audit.** Creating, updating, adding versions, archiving and restoring
   are audited. Audience changes record the audience before and after.
+
+### Search
+
+`GET /api/v1/retrieval/search?q=…` returns `{query, results}`. Each result has
+`document_id`, `title`, `version`, `heading`, `page`, `snippet`, `rank` and
+`review_due`.
+
+- **Which passages.** Only the current, processed version of active
+  documents the caller may read is searched, through the same rule as
+  downloads. There is no administrator exception.
+- **Hidden documents.** A document outside the caller's audience never
+  appears, so "restricted" reads exactly like "no match" (§18.7).
+- **Highlights.** `heading` and `snippet` wrap each match in `\u0002` … `\u0003`.
+  Render them as text, highlighting between the markers; they are never
+  HTML.
+- **Limits.** At most two passages per document; an empty list when nothing
+  matches. A query of only common words ("the and of") matches nothing.
 
 ## Authentication errors
 

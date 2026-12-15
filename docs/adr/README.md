@@ -22,3 +22,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0011](0011-oidc-sign-in-with-a-backend-for-frontend.md) | OIDC sign-in through a backend-for-frontend; the API validates access tokens | Accepted |
 | [0012](0012-ticket-visibility-and-organisation-data.md) | Ticket visibility, and support teams and categories as organisation data | Accepted |
 | [0013](0013-document-storage-through-the-s3-api.md) | Document storage through the S3 API, SeaweedFS locally | Accepted |
+| [0014](0014-background-processing-and-keyword-search.md) | Background document processing with Celery, keyword search in PostgreSQL | Accepted |

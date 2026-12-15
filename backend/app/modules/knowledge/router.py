@@ -12,6 +12,8 @@ from app.db.session import SessionDep
 from app.modules.identity.dependencies import CurrentUserDep, require_any_role
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser
+from app.modules.ingestion.queue import ProcessingQueue, start_processing
+from app.modules.ingestion.service import mark_queued
 from app.modules.knowledge import service
 from app.modules.knowledge.files import AcceptedFile, check_upload
 from app.modules.knowledge.models import DocumentStatus, Visibility
@@ -57,6 +59,14 @@ def object_store(request: Request) -> ObjectStore:
 StoreDep = Annotated[ObjectStore, Depends(object_store)]
 
 
+def processing_queue(request: Request) -> ProcessingQueue | None:
+    queue: ProcessingQueue | None = request.app.state.processing_queue
+    return queue
+
+
+QueueDep = Annotated[ProcessingQueue | None, Depends(processing_queue)]
+
+
 async def accepted_upload(request: Request, file: UploadFile) -> AcceptedFile:
     settings: Settings = request.app.state.settings
     # One byte past the limit is enough to know a file is too large.
@@ -91,6 +101,7 @@ async def upload_document(
     user: Manager,
     session: SessionDep,
     store: StoreDep,
+    queue: QueueDep,
     file: Annotated[UploadFile, File(description="PDF, DOCX, TXT or MD")],
     title: Annotated[str | None, Form(max_length=200)] = None,
     summary: Annotated[str | None, Form(max_length=1000)] = None,
@@ -120,9 +131,10 @@ async def upload_document(
         last_reviewed_on=last_reviewed_on,
         next_review_on=next_review_on,
     )
-    document_id = await service.create_document(
+    document_id, version_id = await service.create_document(
         session, store, user, values, upload, note=note, now=_now()
     )
+    await start_processing(session, queue, version_id, now=_now())
     return await _detail(session, user, document_id)
 
 
@@ -155,12 +167,27 @@ async def upload_version(
     user: Manager,
     session: SessionDep,
     store: StoreDep,
+    queue: QueueDep,
     file: Annotated[UploadFile, File(description="PDF, DOCX, TXT or MD")],
     note: Annotated[str | None, Form(max_length=500)] = None,
 ) -> DocumentDetail:
     """Replace the document's file. Earlier versions are kept."""
     upload = await accepted_upload(request, file)
-    await service.add_version(session, store, user, document_id, upload, note=note, now=_now())
+    version_id = await service.add_version(
+        session, store, user, document_id, upload, note=note, now=_now()
+    )
+    await start_processing(session, queue, version_id, now=_now())
+    return await _detail(session, user, document_id)
+
+
+@router.post("/documents/{document_id}/reprocess", responses=DOCUMENT_ERRORS)
+async def reprocess(
+    document_id: uuid.UUID, user: Manager, session: SessionDep, queue: QueueDep
+) -> DocumentDetail:
+    """Process the current version again, e.g. after a failure (§4.2)."""
+    version_id = await service.current_version_id(session, user, document_id)
+    await mark_queued(session, version_id)
+    await start_processing(session, queue, version_id, now=_now())
     return await _detail(session, user, document_id)
 
 

@@ -47,19 +47,19 @@ describe("areasFor", () => {
   const titles = (roles: Parameters<typeof areasFor>[0]) => areasFor(roles).map((area) => area.href);
 
   it("gives an employee the employee areas only", () => {
-    expect(titles(["employee"])).toEqual(["/chat", "/tickets"]);
+    expect(titles(["employee"])).toEqual(["/chat", "/tickets", "/search"]);
   });
 
   it("adds the queue and workspace for a technician, but not knowledge or analytics", () => {
-    expect(titles(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/queue", "/workspace"]);
+    expect(titles(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/search", "/queue", "/workspace"]);
   });
 
   it("gives an IT administrator the queue, knowledge, analytics and administration", () => {
-    expect(titles(["it_administrator"])).toEqual(["/queue", "/knowledge", "/analytics", "/admin"]);
+    expect(titles(["it_administrator"])).toEqual(["/search", "/queue", "/knowledge", "/analytics", "/admin"]);
   });
 
   it("gives an organization administrator administration", () => {
-    expect(titles(["org_administrator"])).toEqual(["/admin"]);
+    expect(titles(["org_administrator"])).toEqual(["/search", "/admin"]);
   });
 
   it("gives someone with no role nothing", () => {

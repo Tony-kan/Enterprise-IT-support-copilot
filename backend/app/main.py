@@ -11,6 +11,7 @@ from app.core.errors import register_exception_handlers
 from app.core.storage import create_object_store
 from app.db.session import create_engine, create_session_factory
 from app.modules.identity.tokens import RemoteSigningKeys, TokenVerifier
+from app.modules.ingestion.queue import create_queue
 
 
 @asynccontextmanager
@@ -46,6 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     # Uploaded documents. None when S3_BUCKET is unset (storage switched off).
     app.state.object_store = create_object_store(settings)
+    # Background processing of uploads. None when CELERY_BROKER_URL is unset.
+    app.state.processing_queue = create_queue(settings)
     app.state.token_verifier = TokenVerifier(
         settings,
         RemoteSigningKeys(

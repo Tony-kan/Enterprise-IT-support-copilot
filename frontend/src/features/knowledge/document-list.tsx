@@ -5,7 +5,7 @@ import { LIST_ROW, SELECTED_ROW } from "@/components/common/surfaces";
 import type { KnowledgeDocument } from "@/lib/api/knowledge";
 import { cn } from "@/lib/utils";
 
-import { audienceSummary } from "./knowledge-text";
+import { audienceSummary, processingLabel } from "./knowledge-text";
 
 /** Library rows: title, category and version, who can read it, and whether a review is due. */
 export function DocumentList({
@@ -35,6 +35,11 @@ export function DocumentList({
               <span className="flex flex-wrap items-center gap-2">
                 <span className="text-base font-semibold text-ink">{document.title}</span>
                 {document.reviewDue && document.status === "active" && <Pill tone="warn">Review due</Pill>}
+                {document.currentVersion.processingStatus !== "ready" && (
+                  <Pill tone={processingLabel(document.currentVersion.processingStatus, null).tone}>
+                    {processingLabel(document.currentVersion.processingStatus, null).text}
+                  </Pill>
+                )}
               </span>
               <span className="text-sm text-muted-foreground">
                 {document.category?.name ?? "No category"} · v{document.currentVersion.number} ·{" "}
