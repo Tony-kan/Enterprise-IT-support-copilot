@@ -193,6 +193,23 @@ export function updateTicket(client: ApiClient, ref: string, changes: TicketChan
   return client.request(path(ref), ticketDetailSchema, json("PATCH", body));
 }
 
+/** Shortest and longest escalation note the backend accepts. */
+export const ESCALATION_NOTE_MIN = 10;
+export const ESCALATION_NOTE_MAX = 3000;
+
+/** Pass an open ticket to another team with a note for them (IT only). It returns to their queue. */
+export function escalateTicket(
+  client: ApiClient,
+  ref: string,
+  escalation: { teamId: string; note: string },
+): Promise<TicketDetail> {
+  return client.request(
+    path(ref, "/escalate"),
+    ticketDetailSchema,
+    json("POST", { team_id: escalation.teamId, note: escalation.note.trim() }),
+  );
+}
+
 export function getTicketOptions(client: ApiClient): Promise<TicketOptions> {
   return client.request("/tickets/options", ticketOptionsSchema);
 }

@@ -6,6 +6,7 @@ import type { AssignedFilter, NewTicket, StateFilter, TicketChanges, TicketDetai
 import {
   addComment,
   closeTicket,
+  escalateTicket,
   getMyTickets,
   getQueue,
   getTicket,
@@ -55,3 +56,5 @@ export const useAddComment = (ref: string) =>
   useTicketWrite((comment: { body: string; internal?: boolean }) => addComment(ref, comment));
 export const useCloseTicket = (ref: string) => useTicketWrite(() => closeTicket(ref));
 export const useUpdateTicket = (ref: string) => useTicketWrite((changes: TicketChanges) => updateTicket(ref, changes));
+export const useEscalateTicket = (ref: string) =>
+  useTicketWrite((escalation: { teamId: string; note: string }) => escalateTicket(ref, escalation));

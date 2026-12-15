@@ -16,6 +16,11 @@ ticket, or as an update to the ticket it already has. Copilot drafts it and
 the employee confirms it; the row keeps both what Copilot proposed and what
 was sent.
 
+An investigation (§5.2, workflow E; ADR 0019) is Copilot's look into a
+ticket for the technician who asked: the likely cause and next steps, cited
+from the documents that technician may read and from past resolved tickets.
+It belongs to that technician, like a conversation to its owner.
+
 Sources keep the title and section they had when the answer was written, so
 an old answer still reads as it did. Whether a source may be opened is
 decided again on every read.
@@ -260,3 +265,100 @@ class Handover(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_impact: Mapped[str | None] = mapped_column(Text)
     ticket_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tickets.id"))
+
+
+class Verdict(StrEnum):
+    """The technician's view of an investigation, for evaluation (§15)."""
+
+    ACCURATE = "accurate"
+    NEEDS_CORRECTION = "needs_correction"
+
+
+class SourceKind(StrEnum):
+    DOCUMENT = "document"
+    TICKET = "ticket"
+
+
+class Investigation(Base):
+    """Copilot's investigation of a ticket, for the technician who asked for it."""
+
+    __tablename__ = "investigations"
+    __table_args__ = (
+        CheckConstraint(
+            "evidence IN ('answered', 'not_found', 'search_unavailable', 'answer_unavailable')",
+            name="known_evidence",
+        ),
+        CheckConstraint(
+            "verdict IS NULL OR verdict IN ('accurate', 'needs_correction')", name="known_verdict"
+        ),
+        Index("ix_investigations_ticket_requester", "ticket_id", "requested_by", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    ticket_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"))
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # What the technician asked Copilot to look into, if anything.
+    focus: Mapped[str | None] = mapped_column(Text)
+    # What was searched for, so a weak result can be explained.
+    query: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[str] = mapped_column(Text)
+    # Whether search by meaning took part (retrieval.Semantic).
+    semantic: Mapped[str] = mapped_column(Text)
+    # The most likely cause, citing sources as [n]; null when none was cited.
+    cause: Mapped[str | None] = mapped_column(Text)
+    failure: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    verdict: Mapped[str | None] = mapped_column(Text)
+    verdict_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class InvestigationStep(Base):
+    __tablename__ = "investigation_steps"
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigations.id", ondelete="CASCADE"), primary_key=True
+    )
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # A next step for the technician, citing the investigation's sources as [n].
+    text: Mapped[str] = mapped_column(Text)
+
+
+class InvestigationSource(Base):
+    """A document passage or a past ticket given to the model, numbered as it saw them."""
+
+    __tablename__ = "investigation_sources"
+    __table_args__ = (
+        CheckConstraint("kind IN ('document', 'ticket')", name="known_kind"),
+        CheckConstraint(
+            "(kind = 'document' AND document_id IS NOT NULL AND ticket_id IS NULL)"
+            " OR (kind = 'ticket' AND ticket_id IS NOT NULL AND document_id IS NULL)",
+            name="one_target",
+        ),
+    )
+
+    investigation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigations.id", ondelete="CASCADE"), primary_key=True
+    )
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    # A document passage: as in message_sources.
+    chunk_id: Mapped[uuid.UUID | None] = mapped_column()
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
+    version: Mapped[int | None] = mapped_column(Integer)
+    heading: Mapped[str | None] = mapped_column(Text)
+    page: Mapped[int | None] = mapped_column(Integer)
+    last_reviewed_on: Mapped[date | None] = mapped_column(Date)
+    next_review_on: Mapped[date | None] = mapped_column(Date)
+    # A past ticket, read as it is now when shown.
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("tickets.id", ondelete="CASCADE"), index=True
+    )
+    # The document's title, or the ticket's, as the model saw it.
+    title: Mapped[str] = mapped_column(Text)
+    cited: Mapped[bool] = mapped_column(Boolean)

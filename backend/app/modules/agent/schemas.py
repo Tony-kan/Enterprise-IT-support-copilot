@@ -4,7 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.modules.agent.models import Evidence, MessageKind, Speaker, StepResult
+from app.modules.agent.investigating import InvestigationView
+from app.modules.agent.models import Evidence, MessageKind, Speaker, StepResult, Verdict
 from app.modules.agent.service import (
     ConversationView,
     HandoverChoices,
@@ -241,3 +242,105 @@ class HandoverConfirmation(BaseModel):
             affected_service=self.affected_service,
             details=self.details,
         )
+
+
+# ---- Investigations (ADR 0019) -------------------------------------------------------
+
+
+class InvestigationRequest(BaseModel):
+    focus: str | None = Field(
+        default=None,
+        max_length=500,
+        description="What the technician wants looked into. Optional.",
+    )
+
+
+class VerdictIn(BaseModel):
+    verdict: Verdict
+
+
+class DocumentSourceOut(BaseModel):
+    # The [n] the investigation cites it by.
+    number: int
+    document_id: uuid.UUID
+    title: str
+    version: int
+    heading: str | None
+    page: int | None
+    last_reviewed_on: date | None
+    review_due: bool
+    cited: bool
+    # The technician may open the document now.
+    available: bool
+
+
+class TicketSourceOut(BaseModel):
+    """A past ticket Copilot was given, as it stands now."""
+
+    number: int
+    ref: str
+    title: str
+    status: TicketStatus
+    resolution: str | None
+    cited: bool
+
+
+class InvestigationOut(BaseModel):
+    id: uuid.UUID
+    ticket_ref: str
+    created_at: datetime
+    focus: str | None
+    evidence: Evidence
+    semantic: Semantic
+    # The most likely cause, citing sources as [n]; null when none was cited.
+    cause: str | None
+    # Next steps for the technician, each citing sources as [n]. Empty unless answered.
+    steps: list[str]
+    # Numbered together: documents first, then past tickets.
+    documents: list[DocumentSourceOut]
+    tickets: list[TicketSourceOut]
+    verdict: Verdict | None
+
+    @classmethod
+    def of(cls, view: InvestigationView, *, today: date) -> "InvestigationOut":
+        return cls(
+            id=view.id,
+            ticket_ref=view.ticket_ref,
+            created_at=view.created_at,
+            focus=view.focus,
+            evidence=view.evidence,
+            semantic=view.semantic,
+            cause=view.cause,
+            steps=view.steps,
+            documents=[
+                DocumentSourceOut(
+                    number=d.number,
+                    document_id=d.document_id,
+                    title=d.title,
+                    version=d.version,
+                    heading=d.heading,
+                    page=d.page,
+                    last_reviewed_on=d.last_reviewed_on,
+                    review_due=d.next_review_on is not None and d.next_review_on <= today,
+                    cited=d.cited,
+                    available=d.available,
+                )
+                for d in view.documents
+            ],
+            tickets=[
+                TicketSourceOut(
+                    number=t.number,
+                    ref=t.ref,
+                    title=t.title,
+                    status=TicketStatus(t.status),
+                    resolution=t.resolution,
+                    cited=t.cited,
+                )
+                for t in view.tickets
+            ],
+            verdict=view.verdict,
+        )
+
+
+class InvestigationList(BaseModel):
+    investigations: list[InvestigationOut]

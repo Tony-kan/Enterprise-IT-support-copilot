@@ -1,4 +1,6 @@
-"""Handing versions to the background worker (docs/adr/0014).
+"""Handing work to the background worker (docs/adr/0014).
+
+Document versions to process, and resolved tickets to embed (ADR 0019).
 
 The API process only publishes a task to the broker; `app/worker.py` runs it.
 If the broker cannot be reached the upload still succeeds, and the version is
@@ -20,6 +22,8 @@ from app.modules.ingestion.service import mark_failed
 logger = logging.getLogger(__name__)
 
 TASK_NAME = "ingestion.process_version"
+# Named here rather than imported, so this module does not depend on tickets.
+TICKET_TASK_NAME = "tickets.embed_ticket"
 NOT_CONFIGURED = "Processing is not set up on this server (CELERY_BROKER_URL is not set)."
 NOT_STARTED = "Processing could not be started. Use Reprocess to try again."
 
@@ -55,8 +59,11 @@ class CeleryQueue:
         # retry=False: fail at once when the broker is down, rather than hold the request.
         self._app.send_task(TASK_NAME, args=[str(version_id)], retry=False)
 
+    def enqueue_ticket(self, ticket_id: uuid.UUID) -> None:
+        self._app.send_task(TICKET_TASK_NAME, args=[str(ticket_id)], retry=False)
 
-def create_queue(settings: Settings) -> ProcessingQueue | None:
+
+def create_queue(settings: Settings) -> CeleryQueue | None:
     return CeleryQueue(settings) if settings.celery_broker_url else None
 
 

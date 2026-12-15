@@ -27,3 +27,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0016](0016-grounded-answers-with-cited-sources.md) | Grounded answers in chat, with cited sources and a named evidence state | Accepted |
 | [0017](0017-guided-troubleshooting-as-a-langgraph-workflow.md) | Guided troubleshooting as a LangGraph workflow, with its state in our tables | Accepted |
 | [0018](0018-handover-to-it-drafted-then-confirmed.md) | Handing a conversation to IT: drafted by the application, sent only on confirmation | Accepted |
+| [0019](0019-technician-investigations-and-past-resolutions.md) | Technician investigations from permitted documents and past resolutions | Accepted |

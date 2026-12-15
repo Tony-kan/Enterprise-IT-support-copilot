@@ -51,6 +51,11 @@ describe("eventText", () => {
     );
   });
 
+  it("shows an escalation with where it went and the note", () => {
+    const escalated = event({ kind: "escalation", internal: true, body: "Switch port is dead.", data: { from: "Service Desk", to: "Network Operations" } });
+    expect(eventText(escalated, "it")).toBe("Escalated to Network Operations: Switch port is dead.");
+  });
+
   it("falls back to the body for a kind it does not know", () => {
     expect(eventText(event({ kind: "linked", body: "Linked to INC-998" }), "it")).toBe("Linked to INC-998");
   });

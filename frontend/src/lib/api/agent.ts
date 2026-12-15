@@ -23,7 +23,7 @@ export const QUESTION_MAX = 2000;
 export const evidenceSchema = z.enum(["answered", "not_found", "search_unavailable", "answer_unavailable"]);
 export type Evidence = z.infer<typeof evidenceSchema>;
 
-const sourceSchema = z
+export const sourceSchema = z
   .object({
     number: z.number().int(),
     document_id: z.uuid(),

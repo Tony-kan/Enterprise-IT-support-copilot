@@ -81,6 +81,20 @@ class ResolutionRequiredError(UnprocessableError):
         super().__init__("Say how it was resolved before resolving or closing the ticket.")
 
 
+class NotOpenError(ConflictError):
+    code = "ticket_not_open"
+
+    def __init__(self) -> None:
+        super().__init__("Only an open ticket can be escalated. Reopen it first.")
+
+
+class SameTeamError(UnprocessableError):
+    code = "same_team"
+
+    def __init__(self) -> None:
+        super().__init__("The ticket is already with that team.")
+
+
 class UnknownReferenceError(UnprocessableError):
     """A team, category or assignee that does not exist or cannot take tickets."""
 
@@ -197,7 +211,7 @@ def _view(row: Any) -> TicketView:
     )
 
 
-def _visible_to(query: TicketSelect, viewer: CurrentUser) -> TicketSelect:
+def visible_to(query: TicketSelect, viewer: CurrentUser) -> TicketSelect:
     # The rule from the module docstring, applied in SQL.
     return query if is_it(viewer) else query.where(Ticket.requester_id == viewer.id)
 
@@ -205,13 +219,18 @@ def _visible_to(query: TicketSelect, viewer: CurrentUser) -> TicketSelect:
 async def _load(
     session: AsyncSession, viewer: CurrentUser, ref: str, *, lock: bool = False
 ) -> TicketView:
-    query = _visible_to(_ticket_query().where(Ticket.number == parse_reference(ref)), viewer)
+    query = visible_to(_ticket_query().where(Ticket.number == parse_reference(ref)), viewer)
     if lock:
         query = query.with_for_update(of=Ticket)
     row = (await session.execute(query)).first()
     if row is None:
         raise TicketNotFoundError()
     return _view(row)
+
+
+async def load_ticket(session: AsyncSession, viewer: CurrentUser, ref: str) -> TicketView:
+    """A ticket the viewer may see, without its history."""
+    return await _load(session, viewer, ref)
 
 
 async def get_ticket(session: AsyncSession, viewer: CurrentUser, ref: str) -> TicketView:
@@ -697,6 +716,53 @@ async def update_ticket(
         record(EventKind.RESOLUTION, {}, body=resolution)
         ticket.resolution = resolution
 
+    await session.commit()
+
+
+async def escalate_ticket(
+    session: AsyncSession,
+    viewer: CurrentUser,
+    ref: str,
+    *,
+    team_id: uuid.UUID,
+    note: str,
+    now: datetime,
+) -> None:
+    """Pass an open ticket to another team, with a note for them (IT only).
+
+    The ticket goes back to that team's queue: its assignee is cleared and it
+    is logged again, so the receiving team picks it up as it would a new one.
+    The note is internal; the requester sees that the team changed.
+    """
+    if not is_it(viewer):
+        raise ForbiddenError()
+    view = await _load(session, viewer, ref, lock=True)
+    ticket = view.ticket
+    if ticket.status == TicketStatus.CLOSED:
+        raise TicketClosedError()
+    if ticket.status not in OPEN_STATUSES:
+        raise NotOpenError()
+    if view.team is not None and view.team.id == team_id:
+        raise SameTeamError()
+    team = await _named_row(session, SupportTeam, team_id)
+
+    def record(kind: EventKind, data: dict[str, Any], **extra: Any) -> None:
+        _record(session, ticket, kind=kind, author=viewer, now=now, data=data, **extra)
+
+    record(
+        EventKind.ESCALATION,
+        {"from": _name(view.team), "to": team.name},
+        body=note.strip(),
+        internal=True,
+    )
+    record(EventKind.TEAM, {"from": _name(view.team), "to": team.name})
+    ticket.team_id = team.id
+    if view.assignee is not None:
+        record(EventKind.ASSIGNMENT, {"from": view.assignee.name, "to": None})
+        ticket.assignee_id = None
+    if ticket.status != TicketStatus.LOGGED:
+        record(EventKind.STATUS, {"from": ticket.status, "to": TicketStatus.LOGGED.value})
+        ticket.status = TicketStatus.LOGGED.value
     await session.commit()
 
 

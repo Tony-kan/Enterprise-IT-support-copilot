@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.core.errors import Problem
 from app.db.session import SessionDep
@@ -10,7 +10,10 @@ from app.modules.identity.dependencies import CurrentUserDep, require_any_role
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser
 from app.modules.tickets import service
+from app.modules.tickets.indexing import TicketIndexQueue, index_later
+from app.modules.tickets.models import TicketStatus
 from app.modules.tickets.schemas import (
+    Escalation,
     NewComment,
     NewTicket,
     TicketDetail,
@@ -41,6 +44,21 @@ TICKET_ERRORS: dict[int | str, dict[str, Any]] = {
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def index_queue(request: Request) -> TicketIndexQueue | None:
+    queue: TicketIndexQueue | None = request.app.state.processing_queue
+    return queue
+
+
+IndexQueueDep = Annotated[TicketIndexQueue | None, Depends(index_queue)]
+RESOLVED = (TicketStatus.RESOLVED, TicketStatus.CLOSED)
+
+
+async def _index_if_resolved(queue: TicketIndexQueue | None, view: service.TicketView) -> None:
+    # A resolved ticket teaches the next investigation; embed it (ADR 0019).
+    if TicketStatus(view.ticket.status) in RESOLVED and view.ticket.resolution:
+        await index_later(queue, view.ticket.id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, responses=ERRORS)
@@ -125,10 +143,14 @@ async def comment(
         409: {"model": Problem, "description": "The ticket is already closed"},
     },
 )
-async def close(ref: str, user: CurrentUserDep, session: SessionDep) -> TicketDetail:
+async def close(
+    ref: str, user: CurrentUserDep, session: SessionDep, queue: IndexQueueDep
+) -> TicketDetail:
     """The requester says it is fixed ("It's fixed, close this")."""
     await service.close_by_requester(session, user, ref, now=_now())
-    return TicketDetail.for_viewer(await service.get_ticket(session, user, ref), user)
+    view = await service.get_ticket(session, user, ref)
+    await _index_if_resolved(queue, view)
+    return TicketDetail.for_viewer(view, user)
 
 
 @router.patch(
@@ -145,8 +167,32 @@ async def close(ref: str, user: CurrentUserDep, session: SessionDep) -> TicketDe
         },
     },
 )
-async def update(ref: str, body: TicketUpdate, user: ItStaff, session: SessionDep) -> TicketDetail:
+async def update(
+    ref: str, body: TicketUpdate, user: ItStaff, session: SessionDep, queue: IndexQueueDep
+) -> TicketDetail:
     """Triage and progress a ticket (IT only). Every change is kept in its history."""
     changes = service.TicketChanges(fields=frozenset(body.model_fields_set), **body.model_dump())
     await service.update_ticket(session, user, ref, changes, now=_now())
+    view = await service.get_ticket(session, user, ref)
+    if {"status", "resolution"} & body.model_fields_set:
+        await _index_if_resolved(queue, view)
+    return TicketDetail.for_viewer(view, user)
+
+
+@router.post(
+    "/{ref}/escalate",
+    responses={
+        **TICKET_ERRORS,
+        409: {"model": Problem, "description": "The ticket is not open"},
+        422: {"model": Problem, "description": "An unknown team, or the ticket's own"},
+    },
+)
+async def escalate(ref: str, body: Escalation, user: ItStaff, session: SessionDep) -> TicketDetail:
+    """Pass an open ticket to another team with a note for them (IT only).
+
+    It returns to that team's queue: unassigned and logged.
+    """
+    await service.escalate_ticket(
+        session, user, ref, team_id=body.team_id, note=body.note, now=_now()
+    )
     return TicketDetail.for_viewer(await service.get_ticket(session, user, ref), user)

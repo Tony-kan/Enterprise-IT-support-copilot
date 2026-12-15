@@ -1,161 +1,283 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { INCIDENTS, QUEUE } from "@/mocks/incident";
+import type { Source } from "@/lib/api/agent";
+import { ApiError } from "@/lib/api/errors";
+import type { Investigation } from "@/lib/api/investigations";
 
-const getIncident = vi.fn();
-const getQueue = vi.fn();
+import { KONDWANI, STORE_SYSTEMS, detail, list, summary } from "../tickets/ticket-fixtures.test-helper";
 
-vi.mock("@/services/incidents", () => ({
-  getIncident: (id: string) => getIncident(id),
-  getQueue: () => getQueue(),
+const tickets = vi.hoisted(() => ({
+  getQueue: vi.fn(),
+  getTicket: vi.fn(),
+  getTicketOptions: vi.fn(),
+  updateTicket: vi.fn(),
+  addComment: vi.fn(),
+  closeTicket: vi.fn(),
+  escalateTicket: vi.fn(),
+}));
+const investigations = vi.hoisted(() => ({
+  listInvestigations: vi.fn(),
+  investigate: vi.fn(),
+  recordVerdict: vi.fn(),
+}));
+const replace = vi.fn();
+let search = new URLSearchParams();
+
+vi.mock("@/services/tickets", () => tickets);
+vi.mock("@/services/investigations", () => investigations);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace }), useSearchParams: () => search }));
+vi.mock("@/features/identity/use-current-user", () => ({
+  useCurrentUser: () => ({ data: { id: KONDWANI.id, roles: ["employee", "it_technician"] } }),
 }));
 
 const { WorkspacePage } = await import("./workspace-page");
+
+const MINE = summary({ ref: "INC-1004", title: "VPN keeps dropping", status: "in_progress" });
+const MANAGEABLE = { comment: true, addNote: true, close: false, manage: true };
+const DOC = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
+
+function document(changes: Partial<Source> = {}): Source {
+  return {
+    number: 1,
+    documentId: DOC,
+    title: "VPN guide",
+    version: 1,
+    heading: "Connecting",
+    page: null,
+    lastReviewedOn: null,
+    reviewDue: false,
+    cited: true,
+    available: true,
+    ...changes,
+  };
+}
+
+function investigation(changes: Partial<Investigation> = {}): Investigation {
+  return {
+    id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+    ticketRef: "INC-1004",
+    createdAt: new Date().toISOString(),
+    focus: null,
+    evidence: "answered",
+    semantic: "used",
+    cause: "The VPN client is out of date [2].",
+    steps: ["Reinstall GlobalConnect [2].", "Sign in with the work account [1]."],
+    documents: [document()],
+    tickets: [
+      {
+        number: 2,
+        ref: "INC-1001",
+        title: "VPN won't connect from home",
+        status: "resolved",
+        resolution: "Reinstalled GlobalConnect.",
+        cited: true,
+      },
+    ],
+    verdict: null,
+    ...changes,
+  };
+}
 
 function renderWorkspace() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <WorkspacePage incidentId="INC-48213" />
+      <WorkspacePage />
     </QueryClientProvider>,
   );
 }
 
-const ROLLBACK = "Roll back the 4 PIN pads to 4.11.3";
-const MESSAGE = "Message the 4 store managers";
-
-const accept = (title: string) => screen.getByRole("button", { name: `Accept: ${title}` });
-const openTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
-const inProgress = () => {
-  const heading = screen.getByRole("heading", { name: "In progress" });
-  return heading.parentElement as HTMLElement;
-};
+async function panel() {
+  return within(await screen.findByRole("region", { name: "Investigate with Copilot" }));
+}
 
 describe("WorkspacePage", () => {
   beforeEach(() => {
-    getIncident.mockReset();
-    getQueue.mockReset();
-    getIncident.mockResolvedValue(INCIDENTS[0]);
-    getQueue.mockResolvedValue(QUEUE);
+    vi.clearAllMocks();
+    search = new URLSearchParams();
+    tickets.getQueue.mockResolvedValue(list([MINE]));
+    tickets.getTicket.mockResolvedValue(detail({ ...MINE, actions: MANAGEABLE }));
+    tickets.getTicketOptions.mockResolvedValue({ teams: [STORE_SYSTEMS], categories: [], technicians: [KONDWANI] });
+    investigations.listInvestigations.mockResolvedValue([]);
   });
   afterEach(cleanup);
 
-  it("shows the incident beside the queue, with a quiet header", async () => {
+  it("lists the open tickets assigned to the technician and opens the first", async () => {
     renderWorkspace();
-    expect(await screen.findByRole("heading", { level: 1, name: "Card reader not found: Store 04, Till 3" })).toBeTruthy();
-    expect(screen.getByText("INC-48213 · P2 · linked to 3 others")).toBeTruthy();
-    expect(screen.getByText("Response due in 18 min")).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: "My queue · 5" })).toBeTruthy();
-    expect(screen.getByText("P2 · due in 18 min")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Investigation" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("heading", { name: "Likely cause · 82% confident" })).toBeTruthy();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Incident workspace" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "VPN keeps dropping" })).toBeTruthy();
+    expect(tickets.getQueue).toHaveBeenCalledWith({ state: "open", assigned: "me" });
+    expect(screen.getByText("1 open ticket assigned to you")).toBeTruthy();
   });
 
-  it("keeps outlets and evidence closed until asked, each on its own", async () => {
+  it("opens the ticket named in the URL, so the queue can link any ticket here", async () => {
+    search = new URLSearchParams("ticket=INC-2001");
+    tickets.getTicket.mockResolvedValue(detail({ ref: "INC-2001", title: "Scanner offline", actions: MANAGEABLE }));
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    const outlets = screen.getByRole("button", { name: "4 affected outlets" });
-    const evidence = screen.getByRole("button", { name: "Evidence (4)" });
-    expect(outlets.getAttribute("aria-expanded")).toBe("false");
-    expect(evidence.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull();
 
-    fireEvent.click(outlets);
-    expect(screen.getByRole("columnheader", { name: "First report" })).toBeTruthy();
-    expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull();
-
-    fireEvent.click(evidence);
-    expect(within(screen.getByRole("list", { name: "Evidence" })).getByText("CHG-3391")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Hide outlets" }));
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByRole("list", { name: "Evidence" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Scanner offline" })).toBeTruthy();
+    expect(tickets.getTicket).toHaveBeenCalledWith("INC-2001");
   });
 
-  it("starts with the rollback accepted and carries accepted steps into the handover", async () => {
+  it("reports a failed list with a retry, not as nothing assigned", async () => {
+    tickets.getQueue.mockRejectedValue(new ApiError({ kind: "http", status: 503, message: "Down" }));
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    expect(accept(ROLLBACK).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(accept(MESSAGE));
 
-    openTab("Handover");
-    const items = within(inProgress()).getAllByRole("listitem").map((item) => item.textContent);
-    expect(items).toEqual([ROLLBACK, MESSAGE]);
-
-    // Back on Investigation the choices are still there.
-    openTab("Investigation");
-    expect(accept(MESSAGE).getAttribute("aria-pressed")).toBe("true");
+    expect((await screen.findByRole("alert")).textContent).toContain("Your tickets could not be loaded.");
+    expect(screen.queryByText("Nothing is assigned to you.")).toBeNull();
   });
 
-  it("shows the empty state when nothing is accepted", async () => {
+  it("says when nothing is assigned, and where to pick a ticket up", async () => {
+    tickets.getQueue.mockResolvedValue(list([]));
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    fireEvent.click(accept(ROLLBACK));
-    openTab("Handover");
-    expect(within(inProgress()).queryAllByRole("listitem")).toHaveLength(0);
-    expect(within(inProgress()).getByText("Nothing yet. Accepted steps appear here.")).toBeTruthy();
+
+    expect(await screen.findByText("Nothing is assigned to you.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "ticket queue" }).getAttribute("href")).toBe("/queue");
+  });
+});
+
+describe("WorkspacePage, investigating with Copilot", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    search = new URLSearchParams();
+    tickets.getQueue.mockResolvedValue(list([MINE]));
+    tickets.getTicket.mockResolvedValue(detail({ ...MINE, actions: MANAGEABLE }));
+    tickets.getTicketOptions.mockResolvedValue({ teams: [STORE_SYSTEMS], categories: [], technicians: [KONDWANI] });
+    investigations.listInvestigations.mockResolvedValue([]);
+  });
+  afterEach(cleanup);
+
+  it("investigates with the technician's focus and shows the cause, steps and sources", async () => {
+    investigations.investigate.mockResolvedValue(investigation({ focus: "Is it the client?" }));
+    renderWorkspace();
+    const region = await panel();
+    await region.findByRole("button", { name: "Investigate" });
+
+    fireEvent.change(region.getByLabelText(/What should Copilot look into/), { target: { value: "Is it the client?" } });
+    fireEvent.click(region.getByRole("button", { name: "Investigate" }));
+
+    expect(await region.findByText("Most likely cause")).toBeTruthy();
+    expect(investigations.investigate).toHaveBeenCalledWith("INC-1004", "Is it the client?");
+    expect(region.getByText(/looking into “Is it the client\?”/)).toBeTruthy();
+    expect(region.getByText(/Reinstall GlobalConnect/)).toBeTruthy();
+    // Citations link to their numbered sources.
+    const sources = within(region.getByRole("region", { name: "Sources" }));
+    expect(sources.getByText("VPN guide")).toBeTruthy();
+    const past = sources.getByRole("link", { name: "INC-1001 · VPN won't connect from home" });
+    expect(past.getAttribute("href")).toBe("/queue?view=closed&ticket=INC-1001");
+    expect(sources.getByText("Reinstalled GlobalConnect.")).toBeTruthy();
+    expect(region.getAllByRole("link", { name: "Source 2" })[0]?.getAttribute("href")).toBe(
+      `#source-inv-${investigation().id}-2`,
+    );
+    expect(region.getByRole("button", { name: "Investigate again" })).toBeTruthy();
   });
 
-  it("sends the handover once", async () => {
+  it("shows the last investigation when the ticket opens", async () => {
+    investigations.listInvestigations.mockResolvedValue([investigation()]);
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    openTab("Handover");
-    fireEvent.click(screen.getByRole("button", { name: "Send handover" }));
-    const sent = screen.getByRole("button", { name: "Sent to night shift" });
-    expect(sent.hasAttribute("disabled")).toBe(true);
+
+    expect(await (await panel()).findByText(/The VPN client is out of date/)).toBeTruthy();
+    expect(investigations.listInvestigations).toHaveBeenCalledWith("INC-1004");
   });
 
-  it("copies the handover as plain text with the accepted steps", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  it("shows a new investigation in place of the last one", async () => {
+    const earlier = investigation({ id: "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b", cause: "Earlier cause [1]." });
+    // The refetch after investigating has not come back yet.
+    investigations.listInvestigations.mockResolvedValueOnce([earlier]).mockReturnValue(new Promise(() => {}));
+    investigations.investigate.mockResolvedValue(investigation({ cause: "A newer cause [1]." }));
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    openTab("Handover");
-    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
-    const text = writeText.mock.calls[0]?.[0] as string;
-    expect(text).toContain(`In progress\n- ${ROLLBACK}`);
-    expect(text).not.toMatch(/<[a-z]/);
-    expect(await screen.findByText("Copied as plain text.")).toBeTruthy();
+    const region = await panel();
+    expect(await region.findByText(/Earlier cause/)).toBeTruthy();
+
+    fireEvent.click(region.getByRole("button", { name: "Investigate again" }));
+
+    expect(await region.findByText(/A newer cause/)).toBeTruthy();
+    expect(region.queryByText(/Earlier cause/)).toBeNull();
   });
 
-  it("says so when the clipboard refuses", async () => {
-    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  it("lists only what an answer cites", async () => {
+    investigations.listInvestigations.mockResolvedValue([
+      investigation({ documents: [document(), document({ number: 3, title: "Old VPN guide", cited: false })] }),
+    ]);
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    openTab("Handover");
-    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    expect(await screen.findByText(/Couldn’t copy\./)).toBeTruthy();
+    const region = await panel();
+
+    expect(await region.findByText("VPN guide")).toBeTruthy();
+    expect(region.queryByText("Old VPN guide")).toBeNull();
   });
 
-  it("moves between tabs with the arrow keys", async () => {
+  it("says nothing covers it rather than showing an empty investigation", async () => {
+    investigations.listInvestigations.mockResolvedValue([
+      investigation({ evidence: "not_found", cause: null, steps: [], documents: [], tickets: [] }),
+    ]);
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    fireEvent.keyDown(screen.getByRole("tab", { name: "Investigation" }), { key: "ArrowRight" });
-    const handover = screen.getByRole("tab", { name: "Handover" });
-    expect(handover.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(handover);
-    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(handover.id);
+    const region = await panel();
+
+    expect(await region.findByText(/Nothing in the documents you can read/)).toBeTruthy();
+    expect(region.queryByText("Most likely cause")).toBeNull();
+    expect(region.queryByText("Was this investigation accurate?")).toBeNull();
   });
 
-  it("takes feedback on the investigation in one line", async () => {
+  it("lists what was found when no investigation could be written", async () => {
+    investigations.listInvestigations.mockResolvedValue([
+      investigation({
+        evidence: "answer_unavailable",
+        cause: null,
+        steps: [],
+        documents: [document({ cited: false })],
+        tickets: [],
+      }),
+    ]);
     renderWorkspace();
-    await screen.findByRole("heading", { level: 1 });
-    const group = screen.getByRole("group", { name: "Was Copilot right?" });
-    fireEvent.click(within(group).getByRole("button", { name: "No" }));
-    expect(within(group).getByRole("status").textContent).toBe("Thanks, noted for evaluation.");
-    fireEvent.click(within(group).getByRole("button", { name: "Yes" }));
-    expect(within(group).getByRole("button", { name: "Yes" }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(group).getByRole("button", { name: "No" }).getAttribute("aria-pressed")).toBe("false");
+    const region = await panel();
+
+    expect(await region.findByText(/couldn’t write an investigation/)).toBeTruthy();
+    expect(region.getByText("VPN guide")).toBeTruthy();
   });
 
-  it("shows a failed read as an error with a retry, not as a missing incident", async () => {
-    getIncident.mockRejectedValue(new Error("boom"));
+  it("says when matching by meaning was unavailable", async () => {
+    investigations.listInvestigations.mockResolvedValue([investigation({ semantic: "unavailable" })]);
     renderWorkspace();
-    expect((await screen.findByRole("alert")).textContent).toContain("This incident could not be loaded.");
-    expect(screen.queryByText(/There is no incident/)).toBeNull();
+
+    expect(await (await panel()).findByText(/Matching by meaning was unavailable/)).toBeTruthy();
+  });
+
+  it("records whether it was accurate", async () => {
+    // The server holds the verdict once it is saved, so a refetch returns it.
+    investigations.listInvestigations
+      .mockResolvedValueOnce([investigation()])
+      .mockResolvedValue([investigation({ verdict: "needs_correction" })]);
+    investigations.recordVerdict.mockResolvedValue(investigation({ verdict: "needs_correction" }));
+    renderWorkspace();
+    const region = await panel();
+
+    fireEvent.click(await region.findByRole("button", { name: "Needs correction" }));
+
+    expect(await region.findByText(/Your answer helps measure/)).toBeTruthy();
+    expect(investigations.recordVerdict).toHaveBeenCalledWith("INC-1004", investigation().id, "needs_correction");
+    expect(region.getByRole("button", { name: "Needs correction" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("says plainly when investigating failed", async () => {
+    investigations.investigate.mockRejectedValue(new ApiError({ kind: "http", status: 502, message: "Copilot is down." }));
+    renderWorkspace();
+    const region = await panel();
+
+    fireEvent.click(await region.findByRole("button", { name: "Investigate" }));
+
+    expect((await region.findByRole("alert")).textContent).toContain("Copilot couldn’t investigate just now");
+  });
+
+  it("reports a failed load of the last investigation, and still lets the technician ask", async () => {
+    investigations.listInvestigations.mockRejectedValue(new ApiError({ kind: "http", status: 503, message: "Down" }));
+    renderWorkspace();
+    const region = await panel();
+
+    expect((await region.findByRole("alert")).textContent).toContain("could not be loaded");
+    expect(region.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(region.getByRole("button", { name: "Investigate" })).toBeTruthy();
   });
 });

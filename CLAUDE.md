@@ -74,8 +74,19 @@ used, a suggested next step decided by rule) and one model call suggests
 the title, impact, service and one of the organization's categories, which
 routes it to that category's team. Nothing is written until the employee
 confirms; then the ticket is raised, or the conversation's open ticket gets
-a handover note. Sources on a ticket are filtered for each reader. Every
-other capability in the overview is *planned*, not built.
+a handover note. Sources on a ticket are filtered for each reader.
+
+**Implemented:** the technician workspace (roadmap step 9, overview §5.2,
+workflow E;
+[ADR 0019](docs/adr/0019-technician-investigations-and-past-resolutions.md)).
+Resolved tickets are searchable by keyword and meaning (the worker embeds
+each one when it is resolved). A technician asks Copilot to investigate a
+ticket, optionally saying what to look into; one model call writes the
+likely cause and next steps, cited from the documents that technician may
+read and from past resolutions, and the technician says whether it was
+accurate. An investigation is its technician's own. Technicians escalate a
+ticket to another team with an internal note. Every other capability in
+the overview is *planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -84,8 +95,8 @@ other capability in the overview is *planned*, not built.
   they are not features. Areas not yet built show a planned placeholder. Call
   the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
   `ApiError`). Chat (`/chat`), my tickets (`/tickets`), the ticket queue
-  (`/queue`), the knowledge library (`/knowledge`) and search (`/search`)
-  run on the backend. Sign-in is real: the Next.js server is a backend-for-frontend
+  (`/queue`), the incident workspace (`/workspace`), the knowledge library
+  (`/knowledge`) and search (`/search`) run on the backend. Sign-in is real: the Next.js server is a backend-for-frontend
   (`src/lib/auth`, `src/app/auth`, `src/app/api/v1`) that keeps tokens in a
   Redis session and forwards API calls with the access token. Each page wraps
   its content in `AreaGate` (UX only). See `frontend/README.md`.
@@ -97,7 +108,8 @@ other capability in the overview is *planned*, not built.
   `CurrentUserDep` and `require_any_role`, and `GET /api/v1/identity/me`. An
   append-only audit log lives in `app/core/audit.py`. `tickets` is built:
   tickets, their history, support teams and categories, with visibility
-  enforced in the service's queries. Teams and categories are organisation
+  enforced in the service's queries, escalation, and search over resolved
+  tickets (`similar.py`, embedded by the worker through `indexing.py`). Teams and categories are organisation
   data loaded with `python -m app.seed seed/crdg.json`. `knowledge` is built:
   documents, versions and audiences, upload checks (`files.py`), the access
   rule (`permissions.py`) and S3 storage (`app/core/storage.py`). `ingestion`
@@ -107,7 +119,8 @@ other capability in the overview is *planned*, not built.
   answers, guided troubleshooting and handover to IT: the LangGraph workflow
   (`workflow.py`), its prompts and checks (`understanding.py`,
   `answering.py`, `troubleshooting.py`, `handover.py`) and storage
-  (`service.py`); the chat
+  (`service.py`), and technicians' investigations of tickets
+  (`investigation.py`, `investigating.py`); the chat
   model goes through `app/core/llm.py`. Other modules have no routes yet. See `backend/README.md` for layout and
   commands, and `backend/evaluation/` for the retrieval evaluation.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,

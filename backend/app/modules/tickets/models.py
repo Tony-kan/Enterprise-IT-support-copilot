@@ -3,6 +3,11 @@
 Support teams and categories are organisation data (PROJECT_OVERVIEW.md §3,
 §13): a deployment loads its own with `python -m app.seed`, and nothing in the
 code names a team or a category.
+
+A resolved ticket is searchable, so a technician investigating a new one
+finds how similar ones were fixed (§5.2; ADR 0019): by keyword through a
+generated text-search column, and by meaning through a vector the worker
+writes once the ticket is resolved or closed.
 """
 
 import uuid
@@ -10,22 +15,26 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     Sequence,
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.modules.ingestion.models import SEARCH_CONFIG
 
 
 class TicketStatus(StrEnum):
@@ -72,6 +81,8 @@ class EventKind(StrEnum):
     # What Copilot passed on from a conversation: what was tried, how it went
     # and the documents used (PROJECT_OVERVIEW.md §7.8; ADR 0018).
     HANDOVER = "handover"
+    # Passed to another team by a technician, with a note for them (IT only).
+    ESCALATION = "escalation"
 
 
 def _check(column: str, values: type[StrEnum]) -> str:
@@ -110,6 +121,7 @@ class Ticket(Base):
             "status NOT IN ('resolved', 'closed') OR resolution IS NOT NULL OR closed_by_requester",
             name="resolution_when_resolved",
         ),
+        Index("ix_tickets_search_vector", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -135,6 +147,21 @@ class Ticket(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # For finding similar past tickets: the problem weighs more than the fix.
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed(
+            f"setweight(to_tsvector('{SEARCH_CONFIG}', title), 'A')"
+            f" || setweight(to_tsvector('{SEARCH_CONFIG}', coalesce(affected_service, '')), 'A')"
+            f" || setweight(to_tsvector('{SEARCH_CONFIG}', description), 'B')"
+            f" || setweight(to_tsvector('{SEARCH_CONFIG}', coalesce(resolution, '')), 'C')",
+            persisted=True,
+        ),
+    )
+    # The resolved ticket's meaning, and the model (and size) that made it.
+    # Written by the worker; NULL until then, and for open tickets.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(), deferred=True)
+    embedding_model: Mapped[str | None] = mapped_column(Text)
 
 
 class TicketEvent(Base):

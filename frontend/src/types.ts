@@ -16,56 +16,6 @@ export type Organization = {
   shortName: string;
 };
 
-// ── Incident workspace ──────────────────────────────────────────────────────
-
-export type QueueItem = {
-  id: string;
-  priority: "P2" | "P3" | "P4";
-  title: string;
-  sla: string;
-  urgent?: boolean;
-};
-
-export type AffectedSite = {
-  site: string;
-  ticket: string;
-  tills: string;
-  firstReport: string;
-};
-
-export type Evidence = { text: string; ref: string };
-
-export type SuggestedAction = {
-  id: string;
-  title: string;
-  detail: string;
-  acceptedByDefault: boolean;
-};
-
-export type Incident = {
-  id: string;
-  title: string;
-  priority: string;
-  responseDue: string;
-  opened: string;
-  linked: string[];
-  cause: {
-    confidence: number;
-    summary: string;
-    alternative: { summary: string; confidence: number; whyLessLikely: string };
-  };
-  affected: AffectedSite[];
-  evidence: Evidence[];
-  actions: SuggestedAction[];
-  /** Drafted by Copilot; "In progress" is built from the accepted actions. */
-  handover: {
-    to: string;
-    situation: string;
-    cause: string;
-    stillOpen: string;
-  };
-};
-
 // ── Analytics ───────────────────────────────────────────────────────────────
 
 export type RangeKey = "7d" | "30d" | "90d";

@@ -5,12 +5,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   async redirects() {
-    // Temporary, so the start page and the default incident can change later.
-    return [
-      { source: "/", destination: "/chat", permanent: false },
-      // The workspace opens on the technician's first incident (sample data).
-      { source: "/workspace", destination: "/workspace/INC-48213", permanent: false },
-    ];
+    // Temporary, so the start page can change later.
+    return [{ source: "/", destination: "/chat", permanent: false }];
   },
   turbopack: {
     rules: {

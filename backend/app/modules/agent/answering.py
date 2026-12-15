@@ -46,27 +46,28 @@ steps as numbered lines ("1.", "2."). No Markdown headings, bold or tables.
 HISTORY_EXCHANGES = 3
 
 _CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
-_TAG = re.compile(r"</?\s*source", re.IGNORECASE)
+# Tags that quote untrusted text: <source> here, <ticket> in investigations.
+_TAG = re.compile(r"</?\s*(?:source|ticket)", re.IGNORECASE)
 
 
-def _quoted(text: str) -> str:
-    """Text that cannot open or close a <source> tag."""
+def quoted(text: str) -> str:
+    """Text that cannot open or close a <source> or <ticket> tag."""
     return _TAG.sub(lambda match: match.group(0).replace("<", "&lt;"), text)
 
 
-def _attribute(text: str) -> str:
-    return _quoted(text).replace('"', "'").replace("\n", " ")
+def attribute(text: str) -> str:
+    return quoted(text).replace('"', "'").replace("\n", " ")
 
 
 def sources_block(passages: Sequence[Passage]) -> str:
     parts = []
     for number, passage in enumerate(passages, start=1):
-        attributes = f'n="{number}" document="{_attribute(passage.title)}"'
+        attributes = f'n="{number}" document="{attribute(passage.title)}"'
         if passage.heading:
-            attributes += f' section="{_attribute(passage.heading)}"'
+            attributes += f' section="{attribute(passage.heading)}"'
         if passage.page:
             attributes += f' page="{passage.page}"'
-        parts.append(f"<source {attributes}>\n{_quoted(passage.text)}\n</source>")
+        parts.append(f"<source {attributes}>\n{quoted(passage.text)}\n</source>")
     return "\n\n".join(parts)
 
 

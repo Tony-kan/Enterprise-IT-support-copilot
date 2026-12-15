@@ -3,7 +3,7 @@
 Data access for the screens. Each function returns a Promise, so a component
 does not know or care where the data comes from.
 
-Today every service resolves sample data from `src/mocks`: the screens are a
-prototype and nothing calls the backend. When a backend endpoint exists, its
-service switches to `api` from `src/lib/api` (Zod-validated, rejects with
-`ApiError`) and the components stay as they are.
+`agent`, `tickets`, `investigations`, `knowledge` and `retrieval` call the
+backend through `api` from `src/lib/api` (Zod-validated, rejects with
+`ApiError`). `analytics` still resolves sample data from `src/mocks`; when
+its endpoints exist it switches to `api` and the components stay as they are.

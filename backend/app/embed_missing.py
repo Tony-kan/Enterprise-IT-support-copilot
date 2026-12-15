@@ -1,4 +1,4 @@
-"""Queue for reprocessing every document not embedded with the configured model.
+"""Queue every document and resolved ticket not embedded with the configured model.
 
     python -m app.embed_missing
 
@@ -7,6 +7,9 @@ EMBEDDING_DIMENSIONS: until then those documents are found by keyword only
 (docs/adr/0015). It queues the current, processed version of each active
 document whose passages lack vectors from the configured model, so the
 worker must be running. Repeating it is safe: reprocessing replaces a version's passages.
+
+It also queues resolved tickets without a vector from the model, so past
+resolutions are found by meaning as well as by keyword (ADR 0019).
 """
 
 import asyncio
@@ -27,6 +30,7 @@ from app.modules.knowledge.models import (
     DocumentVersion,
     ProcessingStatus,
 )
+from app.modules.tickets.indexing import index_later, tickets_to_embed
 
 
 async def versions_to_embed(session: AsyncSession, model_id: str) -> list[uuid.UUID]:
@@ -69,9 +73,15 @@ async def main() -> int:
             for version_id in versions:
                 await mark_queued(session, version_id)
                 await start_processing(session, queue, version_id, now=datetime.now(UTC))
+            tickets = await tickets_to_embed(session, settings.embedding_model_id)
+            for ticket_id in tickets:
+                await index_later(queue, ticket_id)
     finally:
         await engine.dispose()
-    print(f"Queued {len(versions)} document(s) for {settings.embedding_model_id}.")
+    print(
+        f"Queued {len(versions)} document(s) and {len(tickets)} resolved ticket(s)"
+        f" for {settings.embedding_model_id}."
+    )
     return 0
 
 

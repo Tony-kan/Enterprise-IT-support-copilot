@@ -1,23 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { ANALYTICS } from "./analytics";
-import { DEFAULT_INCIDENT_ID, INCIDENTS, QUEUE } from "./incident";
 
 /** Sample figures were adapted by hand; these keep them consistent with each other. */
-
-describe("incident workspace", () => {
-  it("opens on an incident that is in the queue", () => {
-    expect(INCIDENTS.some((incident) => incident.id === DEFAULT_INCIDENT_ID)).toBe(true);
-    expect(QUEUE[0]?.id).toBe(DEFAULT_INCIDENT_ID);
-  });
-
-  it("links the incident to the other affected outlets' tickets", () => {
-    for (const incident of INCIDENTS) {
-      const others = incident.affected.map((site) => site.ticket).filter((id) => id !== incident.id);
-      expect(others.toSorted()).toEqual(incident.linked.toSorted());
-    }
-  });
-});
 
 describe("analytics", () => {
   it("ends the 12-week trend at this week's self-resolution rate", () => {

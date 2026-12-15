@@ -46,6 +46,7 @@ Production disables both.
 | `POST` | `/api/v1/tickets/{ref}/comments` | Bearer | A reply, or `internal: true` for an IT-only note. | Implemented |
 | `POST` | `/api/v1/tickets/{ref}/close` | Requester | The requester closes their own ticket ("It's fixed"). | Implemented |
 | `PATCH` | `/api/v1/tickets/{ref}` | IT | Triage and progress: `status`, `priority`, `assignee_id`, `team_id`, `category_id`, `affected_service`, `resolution`. Send only what changes; `null` clears. | Implemented |
+| `POST` | `/api/v1/tickets/{ref}/escalate` | IT | Pass an open ticket to another team: `{team_id, note}` (note 10-3000 characters). It becomes unassigned and logged. 409 `ticket_not_open` or `ticket_closed`; 422 `same_team` or `unknown_reference`. | Implemented |
 
 | `GET` | `/api/v1/knowledge/documents` | IT admin | The library. `status=active` (default) or `archived`. | Implemented |
 | `POST` | `/api/v1/knowledge/documents` | IT admin | Multipart: `file` plus `title`, `summary`, `category_id`, `owner_id` (defaults to the uploader), `visibility` (`everyone`\|`restricted`), repeated `department_ids` and `roles`, `last_reviewed_on`, `next_review_on`, `note`. 201 with the document. | Implemented |
@@ -64,6 +65,9 @@ Production disables both.
 | `POST` | `/api/v1/agent/conversations/{id}/messages` | Owner | Send a message: `{question}`. 200 with the whole conversation. Stops any troubleshooting steps in progress. | Implemented |
 | `POST` | `/api/v1/agent/conversations/{id}/step-results` | Owner | Say whether the waiting step worked: `{step, result}`, `result` being `fixed` or `not_fixed`. 200 with the whole conversation; 409 `step_not_current` if that step is not waiting. No model is called. | Implemented |
 | `POST` | `/api/v1/agent/conversations/{id}/handovers` | Owner | Prepare what would be sent to IT. 201 with the draft (below). Writes no ticket; 409 `nothing_to_hand_over` when nothing happened since the last handover. | Implemented |
+| `POST` | `/api/v1/agent/tickets/{ref}/investigations` | IT | Ask Copilot to look into a ticket: `{focus}` (optional, at most 500 characters). 201 with the investigation (below). Changes nothing on the ticket. | Implemented |
+| `GET` | `/api/v1/agent/tickets/{ref}/investigations` | IT | The caller's latest three investigations of the ticket, newest first: `{investigations: [...]}`. | Implemented |
+| `PUT` | `/api/v1/agent/tickets/{ref}/investigations/{id}/verdict` | IT | `{verdict}`, `accurate` or `needs_correction`. 404 `investigation_not_found` unless it is the caller's. | Implemented |
 | `POST` | `/api/v1/agent/conversations/{id}/handovers/{handover_id}/send` | Owner | Send it: `{title, impact, affected_service, details}`. Raises the ticket, or adds to the conversation's open one. 200 with the whole conversation; 404 `handover_not_found`; 409 `handover_already_sent`, `handover_out_of_date` or `ticket_closed`. | Implemented |
 
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
@@ -98,8 +102,8 @@ Visibility and the rules below are decided by the backend
   offer; the API enforces the same rules regardless.
 - **`events`** is the ticket's history. Each event has a `kind`
   (`created`, `comment`, `note`, `status`, `assignment`, `priority`, `team`,
-  `category`, `service`, `resolution`, `handover`), an `author` (null for the
-  system), `internal`, a `body` and `data`. For example, `{from, to}` on
+  `category`, `service`, `resolution`, `handover`, `escalation`), an
+  `author` (null for the system), `internal`, a `body` and `data`. For example, `{from, to}` on
   changes.
   - A ticket raised from chat has `via: "copilot"`, `category` and `team` in
     its `created` event's `data`.
@@ -109,6 +113,13 @@ Visibility and the rules below are decided by the backend
     are filtered for each reader: only documents the reader may open are
     listed
     ([ADR 0018](../adr/0018-handover-to-it-drafted-then-confirmed.md)).
+  - An `escalation` event (internal) is a technician's note for the team the
+    ticket was passed to: `data` is `{from, to}` (team names). The requester
+    sees only the `team` event that comes with it.
+- **Resolved tickets are searched** when a technician investigates another
+  ticket ([ADR 0019](../adr/0019-technician-investigations-and-past-resolutions.md)).
+  Write the resolution for the next technician, as well as for the
+  requester.
 
 ### `GET /api/v1/identity/me`
 
@@ -275,6 +286,26 @@ Answers are written only from documents the caller may read
 - **Timing.** A question waits for the whole answer (a few seconds; at most
   `LLM_TIMEOUT_SECONDS` per attempt). The question is stored first, so after
   a failed request, read the conversation again.
+
+### Investigations
+
+Copilot's look into a ticket, for the technician who asked
+([ADR 0019](../adr/0019-technician-investigations-and-past-resolutions.md)).
+It is `{id, ticket_ref, created_at, focus, evidence, semantic, cause, steps,
+documents, tickets, verdict}`.
+
+- **Whose.** Only the technician who asked sees it. It was written from the
+  documents they may read; anyone else gets an empty list and 404.
+- **`evidence`** as in chat. `answered`: `cause` (may be null) and `steps`,
+  each citing sources as `[n]`. `not_found`: nothing the technician may
+  read, and no resolved ticket, covers it. `search_unavailable`: searching
+  by meaning failed and nothing was found by keyword. `answer_unavailable`:
+  sources were found (listed), but nothing could be written just now.
+- **Sources** are numbered together, documents first. `documents` have the
+  same shape as a chat source. `tickets` are `{number, ref, title, status,
+  resolution, cited}`, as each past ticket stands now. For `answered`, list
+  only those with `cited`.
+- **Timing.** One model call, a few seconds; none when nothing is found.
 
 ## Authentication errors
 

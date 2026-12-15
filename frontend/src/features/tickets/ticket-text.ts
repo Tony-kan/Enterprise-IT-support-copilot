@@ -108,6 +108,11 @@ export function eventText(event: TicketEvent, perspective: Perspective): string 
     }
     case "handover":
       return event.body ?? "Passed on from a conversation with Copilot.";
+    case "escalation": {
+      // IT only: the note a technician left for the team it went to.
+      const to = named(data.to);
+      return `Escalated${to ? ` to ${to}` : ""}: ${event.body ?? ""}`;
+    }
     case "comment":
     case "note":
       return event.body ?? "";

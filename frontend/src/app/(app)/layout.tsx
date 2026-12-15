@@ -18,8 +18,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           {/* PROJECT_OVERVIEW.md §20.11: keep what works apart from what is shown. */}
           <p className="text-sm text-muted-foreground">
             <span className="font-semibold text-ink-3">Prototype.</span> Sign-in, chat, tickets, the
-            knowledge library and search are real. The incident workspace and analytics use sample
-            data for the fictional CRDG and save nothing.
+            incident workspace, the knowledge library and search are real. Analytics uses sample
+            data for the fictional CRDG and saves nothing.
           </p>
         </header>
         {/* Always renders the page; each page applies its own role gate (AreaGate). */}

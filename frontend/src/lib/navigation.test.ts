@@ -34,7 +34,7 @@ describe("isAreaActive", () => {
 describe("areaForPath", () => {
   it("finds the area that owns a page, sub-pages included", () => {
     expect(areaForPath("/tickets/new")?.href).toBe("/tickets");
-    expect(areaForPath("/workspace/INC-48213")?.href).toBe("/workspace");
+    expect(areaForPath("/workspace")?.href).toBe("/workspace");
   });
 
   it("is null outside every area", () => {
@@ -54,8 +54,15 @@ describe("areasFor", () => {
     expect(titles(["employee", "it_technician"])).toEqual(["/chat", "/tickets", "/search", "/queue", "/workspace"]);
   });
 
-  it("gives an IT administrator the queue, knowledge, analytics and administration", () => {
-    expect(titles(["it_administrator"])).toEqual(["/search", "/queue", "/knowledge", "/analytics", "/admin"]);
+  it("gives an IT administrator the queue, workspace, knowledge, analytics and administration", () => {
+    expect(titles(["it_administrator"])).toEqual([
+      "/search",
+      "/queue",
+      "/workspace",
+      "/knowledge",
+      "/analytics",
+      "/admin",
+    ]);
   });
 
   it("gives an organization administrator administration", () => {

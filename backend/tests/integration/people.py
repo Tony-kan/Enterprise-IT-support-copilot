@@ -28,6 +28,9 @@ class Person:
     def post(self, path: str, body: dict[str, Any] | None = None) -> Any:
         return self.client.post(path, json=body or {}, headers=self._headers())
 
+    def put(self, path: str, body: dict[str, Any]) -> Any:
+        return self.client.put(path, json=body, headers=self._headers())
+
     def patch(self, path: str, body: dict[str, Any]) -> Any:
         return self.client.patch(path, json=body, headers=self._headers())
 

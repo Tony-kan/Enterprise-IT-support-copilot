@@ -79,13 +79,13 @@ Run from `backend/` with the virtual environment active.
 | Command                                  | What it does                          |
 |------------------------------------------|---------------------------------------|
 | `uvicorn --factory app.main:create_app --reload` | Dev server on http://localhost:8000 |
-| `celery -A app.worker worker --loglevel=INFO --pool=solo` | Worker that processes uploaded documents |
+| `celery -A app.worker worker --loglevel=INFO --pool=solo` | Worker that processes uploaded documents and embeds resolved tickets |
 | `pytest`                                 | Tests (`db` tests need `TEST_DATABASE_URL`; no identity provider needed) |
 | `ruff check .` / `ruff format .`         | Lint / format                         |
 | `mypy app tests evaluation`              | Type check                            |
 | `alembic upgrade head`                   | Apply migrations                      |
 | `python -m app.seed seed/crdg.json`      | Load support teams and ticket categories (idempotent) |
-| `python -m app.embed_missing`            | Queue documents not yet embedded with the configured model |
+| `python -m app.embed_missing`            | Queue documents and resolved tickets not yet embedded with the configured model |
 | `python -m evaluation.retrieval`         | Retrieval evaluation; needs `EVAL_DATABASE_URL` (docs/evaluation.md) |
 | `alembic revision --autogenerate -m "…"` | New migration from model changes      |
 
@@ -137,17 +137,21 @@ app/
     │   ├── answering.py     # prompt, quoted sources, checking citations in a reply
     │   ├── troubleshooting.py # cited steps from passages, checked
     │   ├── handover.py      # classifying for a ticket, the handover note (ADR 0018)
+    │   ├── investigation.py # a technician's investigation: prompt and checks (ADR 0019)
+    │   ├── investigating.py # running and storing investigations; the technician's own
     │   ├── models.py        # conversations, messages, sources, procedures, steps, handovers
     │   ├── service.py       # context, storing replies, step results, handovers; owner-only
     │   └── router.py        # /agent/conversations routes
     ├── tickets/       # §7.7, §7.8  tickets and handover
     │   ├── models.py        # tickets, ticket_events, support_teams, ticket_categories
-    │   ├── service.py       # visibility, status rules, triage, history
+    │   ├── service.py       # visibility, status rules, triage, escalation, history
+    │   ├── similar.py       # resolved tickets like this one: keyword + meaning (ADR 0019)
+    │   ├── indexing.py      # embedding resolved tickets, through the worker
     │   └── router.py        # /tickets routes
     └── admin/         # §7.9  analytics and configuration
 migrations/            # Alembic environment and versions
 evaluation/retrieval/  # Fictional corpus, questions and the retrieval evaluation
-app/embed_missing.py   # Queue documents for embedding after a model change
+app/embed_missing.py   # Queue documents and resolved tickets for embedding after a model change
 seed/crdg.json         # Organisation data for the fictional CRDG (app/seed.py loads it)
 tests/                 # Unit tests; tests/integration needs a database
                        # tests/identity_support.py signs test tokens with a throwaway key

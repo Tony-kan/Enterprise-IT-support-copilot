@@ -48,6 +48,15 @@ class TicketUpdate(BaseModel):
     resolution: str | None = Field(default=None, max_length=5000)
 
 
+class Escalation(BaseModel):
+    team_id: uuid.UUID = Field(description="The team to pass the ticket to.")
+    note: str = Field(
+        min_length=10,
+        max_length=3000,
+        description="For the receiving team: what was checked, what was found, what is left.",
+    )
+
+
 class NamedOut(BaseModel):
     id: uuid.UUID
     name: str

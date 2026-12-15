@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { Panes } from "@/components/common/panes";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
 import { Segmented } from "@/components/common/segmented";
+import { buttonVariants } from "@/components/ui/button";
 import { TicketPanel } from "@/features/tickets/ticket-panel";
 import { useQueue } from "@/features/tickets/use-tickets";
 import type { AssignedFilter, StateFilter } from "@/lib/api/tickets";
@@ -110,7 +112,17 @@ export function QueuePage() {
               ticketRef={selected}
               perspective="it"
               headingRef={detailRef}
-              extra={(ticket) => <TriagePanel key={ticket.updatedAt} ticket={ticket} onDone={setNotice} />}
+              extra={(ticket) => (
+                <>
+                  <Link
+                    href={`/workspace?ticket=${encodeURIComponent(ticket.ref)}`}
+                    className={buttonVariants({ variant: "secondaryOutline", size: "touch", className: "w-fit" })}
+                  >
+                    Investigate with Copilot
+                  </Link>
+                  <TriagePanel key={ticket.updatedAt} ticket={ticket} onDone={setNotice} />
+                </>
+              )}
             />
           </div>
         ) : queue.isSuccess ? (

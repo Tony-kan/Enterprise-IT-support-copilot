@@ -7,25 +7,32 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from app.core.errors import Problem
 from app.core.llm import ChatModel
 from app.db.session import SessionDep
-from app.modules.agent import service
+from app.modules.agent import investigating, service
 from app.modules.agent.schemas import (
     ConversationDetail,
     ConversationList,
     ConversationSummary,
     HandoverConfirmation,
     HandoverDraft,
+    InvestigationList,
+    InvestigationOut,
+    InvestigationRequest,
     Question,
     StepReport,
+    VerdictIn,
 )
 from app.modules.identity.dependencies import require_any_role
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser
 from app.modules.retrieval.router import EmbedderDep
+from app.modules.tickets.service import IT_ROLES
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
 # Chat is for employees (PROJECT_OVERVIEW.md §5.1); IT staff hold that role too.
 Asker = Annotated[CurrentUser, Depends(require_any_role(Role.EMPLOYEE))]
+# Investigating tickets is IT's (§5.2), as the queue is.
+Investigator = Annotated[CurrentUser, Depends(require_any_role(*IT_ROLES))]
 
 ERRORS: dict[int | str, dict[str, Any]] = {
     401: {"model": Problem, "description": "No valid access token"},
@@ -168,3 +175,53 @@ async def send_handover(
         session, user, conversation_id, handover_id, body.choices(), now=_now()
     )
     return await _detail(session, user, conversation_id)
+
+
+# ---- Investigations (ADR 0019) -------------------------------------------------------
+
+INVESTIGATION_ERRORS: dict[int | str, dict[str, Any]] = {
+    401: {"model": Problem, "description": "No valid access token"},
+    403: {"model": Problem, "description": "The caller is not IT staff"},
+    404: {"model": Problem, "description": "No such ticket, or no such investigation of yours"},
+}
+
+
+@router.post(
+    "/tickets/{ref}/investigations",
+    status_code=status.HTTP_201_CREATED,
+    responses=INVESTIGATION_ERRORS,
+)
+async def investigate(
+    ref: str,
+    body: InvestigationRequest,
+    user: Investigator,
+    session: SessionDep,
+    chat: ChatDep,
+    embedder: EmbedderDep,
+) -> InvestigationOut:
+    """Ask Copilot to look into a ticket. Changes nothing on the ticket."""
+    view = await investigating.investigate(
+        session, user, ref, focus=body.focus, chat=chat, embedder=embedder, now=_now()
+    )
+    return InvestigationOut.of(view, today=_now().date())
+
+
+@router.get("/tickets/{ref}/investigations", responses=INVESTIGATION_ERRORS)
+async def investigations(ref: str, user: Investigator, session: SessionDep) -> InvestigationList:
+    """The caller's latest investigations of a ticket, newest first."""
+    views = await investigating.list_investigations(session, user, ref)
+    today = _now().date()
+    return InvestigationList(investigations=[InvestigationOut.of(v, today=today) for v in views])
+
+
+@router.put(
+    "/tickets/{ref}/investigations/{investigation_id}/verdict", responses=INVESTIGATION_ERRORS
+)
+async def verdict(
+    ref: str, investigation_id: uuid.UUID, body: VerdictIn, user: Investigator, session: SessionDep
+) -> InvestigationOut:
+    """Say whether an investigation was accurate. Feeds evaluation (§15)."""
+    view = await investigating.record_verdict(
+        session, user, ref, investigation_id, body.verdict, now=_now()
+    )
+    return InvestigationOut.of(view, today=_now().date())

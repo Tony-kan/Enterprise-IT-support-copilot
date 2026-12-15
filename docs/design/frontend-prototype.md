@@ -410,7 +410,46 @@ Scenario D only, full-height column, outside the app shell:
   working** (primary), 48px tall; composer with a dark round send button.
   Bottom padding for `env(safe-area-inset-bottom)`.
 
-### 5.4 Incident workspace (`/workspace/[incidentId]`): workflow E
+### 5.4 Incident workspace (`/workspace`): workflow E
+
+**Live since roadmap step 9**
+([ADR 0019](../adr/0019-technician-investigations-and-past-resolutions.md)).
+The sample incident, its confidence figures, affected-outlet table, log and
+asset evidence, accepted actions and handover tab were removed: no data
+exists for them. What remains below is the original design, kept for
+reference. The built screen:
+
+- Two panes (`Panes`). The list is "Incident workspace", "N open tickets
+  assigned to you" and the same rows as the queue. A failed list says so
+  with a retry; with none, it says "Nothing is assigned to you." and points
+  to the ticket queue. `?ticket=INC-n` opens any ticket, so the queue's
+  "Investigate with Copilot" link lands here.
+- The ticket reads as in the queue, with **Investigate with Copilot**
+  between what the requester wrote and the triage panel:
+  - A sentence on what Copilot reads (documents the technician may read,
+    tickets IT has resolved), that nothing on the ticket changes, and that
+    only they see it. An optional "What should Copilot look into?" and
+    **Investigate** (then **Investigate again**); while it works, "Looking
+    through documents and resolved tickets…" (`role="status"`).
+  - The latest investigation: when, and the focus; **Most likely cause**
+    (terracotta border) and **Suggested next steps**, both with `[n]`
+    citations linking to numbered **Sources**. Documents read as in chat;
+    past tickets show "INC-n · title", their status and "How it was
+    resolved", linking to the ticket in the queue. "Copilot suggests. You
+    decide what to do."
+  - `not_found`, `search_unavailable` and `answer_unavailable` are worded
+    as in chat, the last listing what was found. A note appears when
+    matching by meaning was unavailable.
+  - "Was this investigation accurate?" Accurate / Needs correction
+    (`aria-pressed`), saved at once.
+  - A last investigation that fails to load says so with a retry; asking
+    for a new one still works.
+- Triage (queue and workspace) gains **Escalate…**: "Pass it to" (every
+  team but the ticket's own), "Note for them" (at least 10 characters,
+  only IT sees it) and **Escalate**, then "Escalated to {team}. It's back
+  in their queue, unassigned." A refusal is shown and the note kept.
+
+The original design:
 
 - Two columns: Queue (`flex: 1 1 260px`) and Incident (`flex: 999 1 560px`,
   left border).

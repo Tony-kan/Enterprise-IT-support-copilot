@@ -6,11 +6,8 @@ import { Fragment } from "react";
 import { Pill } from "@/components/common/pill";
 import { ProgressDots } from "@/components/common/progress-dots";
 import { Button } from "@/components/ui/button";
-import { dayLabel } from "@/features/knowledge/knowledge-text";
 import { STATUS_LABEL } from "@/features/tickets/ticket-text";
 import {
-  answerBlocks,
-  answerParts,
   type Message,
   type Source,
   STEP_RESULT_LABEL,
@@ -19,7 +16,9 @@ import {
 import { fileHref } from "@/lib/api/knowledge";
 import { cn } from "@/lib/utils";
 
-const sourceId = (messageId: string, n: number) => `source-${messageId}-${n}`;
+import { CitedText, CiteNumber, citeAnchor, DocumentSourceItem } from "./citations";
+
+const sourceId = citeAnchor;
 
 /**
  * Copilot's reply. Only answers, steps and clarifying questions show model
@@ -254,9 +253,7 @@ function StepSources({ messageId, sources }: { messageId: string; sources: Sourc
           id={sourceId(messageId, source.number)}
           className="flex scroll-mt-24 flex-wrap items-center gap-x-2 gap-y-1"
         >
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-terra-soft px-1 text-[12px] font-semibold text-terra-ink">
-            {source.number}
-          </span>
+          <CiteNumber n={source.number} />
           <span>
             From <span className="font-semibold text-ink-2">{source.title}</span>
             {source.heading ? ` · ${source.heading}` : ""}
@@ -296,64 +293,8 @@ function Unresolved({ message, onHandOver, asking }: { message: Message; onHandO
   );
 }
 
-/**
- * The answer as plain text with its paragraphs, steps and [n] citations.
- * Model output is never rendered as markup.
- */
 function AnswerText({ messageId, text, sources }: { messageId: string; text: string; sources: Source[] }) {
-  const numbers = new Set(sources.map((source) => source.number));
-  const inline = (line: string) =>
-    answerParts(line).map((part, i) =>
-      "cite" in part ? (
-        numbers.has(part.cite) ? (
-          <a
-            key={i}
-            href={`#${sourceId(messageId, part.cite)}`}
-            aria-label={`Source ${part.cite}`}
-            className="ml-0.5 inline-flex min-w-5 items-center justify-center rounded-md bg-terra-soft px-1 align-[0.1em] text-[12px] leading-[18px] font-semibold text-terra-ink no-underline hover:bg-terra-tint"
-          >
-            {part.cite}
-          </a>
-        ) : null
-      ) : (
-        <Fragment key={i}>{part.text}</Fragment>
-      ),
-    );
-
-  return (
-    <div className="flex flex-col gap-3">
-      {answerBlocks(text).map((block, i) => {
-        if (block.kind === "steps") {
-          return (
-            <ol key={i} start={block.start} className="flex list-decimal flex-col gap-1.5 pl-6 marker:text-ink-3">
-              {block.items.map((item, j) => (
-                <li key={j}>{inline(item)}</li>
-              ))}
-            </ol>
-          );
-        }
-        if (block.kind === "bullets") {
-          return (
-            <ul key={i} className="flex list-disc flex-col gap-1.5 pl-6 marker:text-ink-3">
-              {block.items.map((item, j) => (
-                <li key={j}>{inline(item)}</li>
-              ))}
-            </ul>
-          );
-        }
-        return (
-          <p key={i}>
-            {block.lines.map((line, j) => (
-              <Fragment key={j}>
-                {j > 0 && <br />}
-                {inline(line)}
-              </Fragment>
-            ))}
-          </p>
-        );
-      })}
-    </div>
-  );
+  return <CitedText scope={messageId} text={text} numbers={sources.map((source) => source.number)} />;
 }
 
 /** Search by meaning did not take part: something worded differently may have been missed (degraded). */
@@ -374,32 +315,7 @@ function SourceList({ messageId, heading, sources }: { messageId: string; headin
       <h3 className="text-sm font-semibold text-ink-3">{heading}</h3>
       <ol className="flex flex-col gap-3">
         {sources.map((source) => (
-          <li key={source.number} id={sourceId(messageId, source.number)} className="flex scroll-mt-24 gap-2.5">
-            <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-terra-soft px-1 text-[12px] font-semibold text-terra-ink">
-              {source.number}
-            </span>
-            <span className="flex min-w-0 flex-col gap-0.5 text-[15px]">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="font-semibold text-ink">{source.title}</span>
-                {source.reviewDue && <Pill tone="warn">May be out of date</Pill>}
-              </span>
-              {(source.heading || source.page) && (
-                <span className="text-sm text-muted-foreground">
-                  {[source.heading, source.page ? `page ${source.page}` : null].filter(Boolean).join(" · ")}
-                </span>
-              )}
-              {source.reviewDue && source.lastReviewedOn && (
-                <span className="text-sm text-warn-ink">Last reviewed {dayLabel(source.lastReviewedOn)}</span>
-              )}
-              {source.available ? (
-                <a href={fileHref(source.documentId)} className="w-fit text-sm text-terra-text underline underline-offset-[3px]">
-                  Open the document
-                </a>
-              ) : (
-                <span className="text-sm text-muted-foreground">This document is no longer available.</span>
-              )}
-            </span>
-          </li>
+          <DocumentSourceItem key={source.number} scope={messageId} source={source} />
         ))}
       </ol>
     </section>

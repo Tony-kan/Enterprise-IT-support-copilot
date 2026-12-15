@@ -15,3 +15,5 @@ export const addComment = (ref: string, comment: { body: string; internal?: bool
 export const closeTicket = (ref: string) => tickets.closeTicket(api, ref);
 export const updateTicket = (ref: string, changes: tickets.TicketChanges) => tickets.updateTicket(api, ref, changes);
 export const getTicketOptions = () => tickets.getTicketOptions(api);
+export const escalateTicket = (ref: string, escalation: { teamId: string; note: string }) =>
+  tickets.escalateTicket(api, ref, escalation);

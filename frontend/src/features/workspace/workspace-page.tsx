@@ -1,85 +1,103 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
+import { PageHeader } from "@/components/common/page-header";
 import { Panes } from "@/components/common/panes";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
-import { TabPanel, Tabs } from "@/components/common/tabs";
-import type { Incident } from "@/types";
+import { QueueList } from "@/features/queue/queue-list";
+import { TriagePanel } from "@/features/queue/triage-panel";
+import { TicketPanel } from "@/features/tickets/ticket-panel";
+import { useQueue } from "@/features/tickets/use-tickets";
 
-import { type Accepted, defaultAccepted } from "./handover";
-import { HandoverPanel } from "./handover-panel";
-import { type Feedback, Investigation } from "./investigation";
-import { Queue } from "./queue";
-import { useIncident } from "./use-workspace";
+import { InvestigationPanel } from "./investigation-panel";
 
-type Tab = "investigation" | "handover";
+const MINE = { state: "open", assigned: "me" } as const;
 
-const TABS: { value: Tab; label: string }[] = [
-  { value: "investigation", label: "Investigation" },
-  { value: "handover", label: "Handover" },
-];
+/**
+ * The technician's workspace (workflow E): the open tickets assigned to them,
+ * and one ticket with Copilot's investigation beside its triage and history.
+ * The ticket lives in the URL (?ticket=…), so the queue can link any ticket here.
+ */
+export function WorkspacePage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const mine = useQueue(MINE);
+  const [notice, setNotice] = useState<string | null>(null);
+  const detailRef = useRef<HTMLHeadingElement>(null);
+  const moveFocus = useRef(false);
 
-/** Incident workspace (workflow E): the queue beside one incident's investigation and handover. */
-export function WorkspacePage({ incidentId }: { incidentId: string }) {
-  const incident = useIncident(incidentId);
+  const requested = params.get("ticket");
+  const selected = requested ?? mine.data?.items[0]?.ref ?? null;
+
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    detailRef.current?.focus();
+  }, [selected]);
 
   return (
     <Panes
-      listClassName="@[820px]:flex-[1_1_260px]"
-      detailClassName="@[820px]:flex-[999_1_560px]"
-      list={<Queue currentId={incidentId} />}
-      detail={
-        <div className="flex max-w-[720px] flex-col gap-6">
-          {incident.isPending ? (
-            <LoadingBlock label="Loading the incident" />
-          ) : incident.isError ? (
-            <LoadError onRetry={() => void incident.refetch()} retrying={incident.isFetching}>
-              This incident could not be loaded.
+      list={
+        <>
+          <PageHeader title="Incident workspace" subtitle="Your open tickets, with Copilot to help investigate them." />
+          {mine.isPending ? (
+            <LoadingBlock label="Loading your tickets" />
+          ) : mine.isError ? (
+            <LoadError onRetry={() => void mine.refetch()} retrying={mine.isFetching}>
+              Your tickets could not be loaded.
             </LoadError>
-          ) : incident.data === null ? (
-            <p className="text-base text-muted-foreground">There is no incident {incidentId} in your workspace.</p>
           ) : (
-            <IncidentView key={incident.data.id} incident={incident.data} />
+            <>
+              <p className="px-3 text-sm text-muted-foreground">
+                {mine.data.total} open {mine.data.total === 1 ? "ticket" : "tickets"} assigned to you
+              </p>
+              <QueueList
+                tickets={mine.data.items}
+                selectedRef={selected}
+                empty="Nothing is assigned to you."
+                onSelect={(ref) => {
+                  moveFocus.current = true;
+                  setNotice(null);
+                  router.replace(`/workspace?ticket=${encodeURIComponent(ref)}`, { scroll: false });
+                }}
+              />
+            </>
           )}
-        </div>
+        </>
+      }
+      detail={
+        selected ? (
+          <div className="flex flex-col gap-3">
+            {notice && (
+              <p role="status" className="rounded-xl bg-ok-soft px-4 py-2 text-[15px] text-ok-ink">
+                {notice}
+              </p>
+            )}
+            <TicketPanel
+              ticketRef={selected}
+              perspective="it"
+              headingRef={detailRef}
+              extra={(ticket) => (
+                <>
+                  <InvestigationPanel ticket={ticket} />
+                  <TriagePanel key={ticket.updatedAt} ticket={ticket} onDone={setNotice} />
+                </>
+              )}
+            />
+          </div>
+        ) : mine.isSuccess ? (
+          <p className="text-base text-muted-foreground">
+            Pick a ticket up from the{" "}
+            <Link href="/queue" className="text-terra-text underline underline-offset-[3px]">
+              ticket queue
+            </Link>{" "}
+            and it will appear here.
+          </p>
+        ) : null
       }
     />
-  );
-}
-
-function IncidentView({ incident }: { incident: Incident }) {
-  // One state for both tabs, so accepting a step shows up in the handover.
-  const [tab, setTab] = useState<Tab>("investigation");
-  const [accepted, setAccepted] = useState<Accepted>(() => defaultAccepted(incident.actions));
-  const [feedback, setFeedback] = useState<Feedback>(null);
-  const [sent, setSent] = useState(false);
-
-  return (
-    <>
-      <header className="flex flex-col gap-2">
-        <p className="font-mono text-[13px] text-muted-foreground">
-          {incident.id} · {incident.priority.split(" · ")[0]} · linked to {incident.linked.length} others
-        </p>
-        <h1 className="text-[28px] leading-tight font-bold text-ink">{incident.title}</h1>
-        <p className="text-[15px] font-semibold text-warn-ink">{incident.responseDue}</p>
-      </header>
-
-      <Tabs label="Incident views" idPrefix="incident" tabs={TABS} value={tab} onChange={setTab} />
-
-      <TabPanel idPrefix="incident" value={tab} className="outline-none">
-        {tab === "investigation" ? (
-          <Investigation
-            incident={incident}
-            accepted={accepted}
-            onToggle={(id) => setAccepted((current) => ({ ...current, [id]: !current[id] }))}
-            feedback={feedback}
-            onFeedback={setFeedback}
-          />
-        ) : (
-          <HandoverPanel incident={incident} accepted={accepted} sent={sent} onSend={() => setSent(true)} />
-        )}
-      </TabPanel>
-    </>
   );
 }
