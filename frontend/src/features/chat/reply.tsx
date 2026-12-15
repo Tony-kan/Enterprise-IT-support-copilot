@@ -4,33 +4,93 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import { Pill } from "@/components/common/pill";
+import { ProgressDots } from "@/components/common/progress-dots";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { dayLabel } from "@/features/knowledge/knowledge-text";
-import { answerBlocks, answerParts, type Message, type Source } from "@/lib/api/agent";
+import {
+  answerBlocks,
+  answerParts,
+  type Message,
+  type Source,
+  STEP_RESULT_LABEL,
+  type StepResult,
+  ticketDetails,
+} from "@/lib/api/agent";
 import { fileHref } from "@/lib/api/knowledge";
+import { cn } from "@/lib/utils";
 
-/** Where "Raise a ticket" goes, with the question already in the form. */
-export function ticketHref(question: string | null): string {
-  return question ? `/tickets/new?details=${encodeURIComponent(question)}` : "/tickets/new";
+/** Where "Raise a ticket" goes, with what to say already in the form. */
+export function ticketHref(details: string | null): string {
+  return details ? `/tickets/new?details=${encodeURIComponent(details)}` : "/tickets/new";
 }
 
 const sourceId = (messageId: string, n: number) => `source-${messageId}-${n}`;
 
 /**
- * Copilot's reply, worded from its evidence state (PROJECT_OVERVIEW.md
- * §18.7). Only `answered` shows model text; every other state is this
- * screen's own sentence, so nothing reads as an answer that is not one.
+ * Copilot's reply. Only answers, steps and clarifying questions show model
+ * text; every other reply is this screen's own sentence, worded from the
+ * message's kind and evidence state (PROJECT_OVERVIEW.md §18.7), so nothing
+ * reads as an answer that is not one.
  */
 export function Reply({
+  message,
+  messages,
+  question,
+  onAskAgain,
+  onStepResult,
+  asking,
+}: {
+  message: Message;
+  /** The whole conversation, for what a ticket should say. */
+  messages: Message[];
+  /** The question it replies to, for "Raise a ticket". */
+  question: string | null;
+  /** Ask the same question again; only offered on the latest reply. */
+  onAskAgain?: () => void;
+  /** Say whether the waiting step worked. */
+  onStepResult?: (step: number, result: StepResult) => void;
+  asking: boolean;
+}) {
+  switch (message.kind) {
+    case "clarify":
+      // A question to the person, not a statement of fact.
+      return <p>{message.text}</p>;
+    case "step":
+      return <StepReply message={message} onStepResult={onStepResult} asking={asking} />;
+    case "resolved":
+      return <p>Good, that sorted it. If it happens again, ask here.</p>;
+    case "unresolved":
+      return <Unresolved message={message} messages={messages} />;
+    default:
+      return <AnswerReply message={message} question={question} onAskAgain={onAskAgain} asking={asking} />;
+  }
+}
+
+function TicketLink({ details }: { details: string | null }) {
+  return (
+    <Link href={ticketHref(details)} className={buttonVariants({ variant: "secondaryOutline", size: "touch" })}>
+      Raise a ticket
+    </Link>
+  );
+}
+
+function ReviewDue({ sources, what }: { sources: Source[]; what: string }) {
+  if (!sources.some((source) => source.reviewDue)) return null;
+  return (
+    <p className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn-ink">
+      A document {what} uses is past its review date, so it may be out of date. If it does not work, raise a ticket.
+    </p>
+  );
+}
+
+function AnswerReply({
   message,
   question,
   onAskAgain,
   asking,
 }: {
   message: Message;
-  /** The question it replies to, for "Raise a ticket". */
   question: string | null;
-  /** Ask the same question again; only offered on the latest reply. */
   onAskAgain?: () => void;
   asking: boolean;
 }) {
@@ -39,23 +99,13 @@ export function Reply({
       Ask again
     </Button>
   );
-  const ticket = (
-    <Link href={ticketHref(question)} className={buttonVariants({ variant: "secondaryOutline", size: "touch" })}>
-      Raise a ticket
-    </Link>
-  );
 
   switch (message.evidence) {
     case "answered": {
       const cited = message.sources.filter((source) => source.cited);
       return (
         <div className="flex flex-col gap-3">
-          {cited.some((source) => source.reviewDue) && (
-            <p className="rounded-xl bg-warn-soft px-4 py-3 text-[15px] text-warn-ink">
-              A document this answer uses is past its review date, so the answer may be out of date. If it does not
-              work, raise a ticket.
-            </p>
-          )}
+          <ReviewDue sources={cited} what="this answer" />
           <AnswerText messageId={message.id} text={message.text ?? ""} sources={cited} />
           <WordsOnly semantic={message.semantic} />
           <SourceList messageId={message.id} heading="Sources" sources={cited} />
@@ -70,7 +120,9 @@ export function Reply({
             ticket.
           </p>
           <WordsOnly semantic={message.semantic} />
-          <div className="flex flex-wrap gap-2">{ticket}</div>
+          <div className="flex flex-wrap gap-2">
+            <TicketLink details={question} />
+          </div>
         </div>
       );
     case "search_unavailable":
@@ -82,7 +134,7 @@ export function Reply({
           </p>
           <div className="flex flex-wrap gap-2">
             {askAgain}
-            {ticket}
+            <TicketLink details={question} />
           </div>
         </div>
       );
@@ -97,11 +149,124 @@ export function Reply({
           <SourceList messageId={message.id} heading="Documents that may help" sources={message.sources} />
           <div className="flex flex-wrap gap-2">
             {askAgain}
-            {ticket}
+            <TicketLink details={question} />
           </div>
         </div>
       );
   }
+}
+
+/** One troubleshooting step, and on the waiting one, a way to say how it went. */
+function StepReply({
+  message,
+  onStepResult,
+  asking,
+}: {
+  message: Message;
+  onStepResult?: (step: number, result: StepResult) => void;
+  asking: boolean;
+}) {
+  const cited = message.sources.filter((source) => source.cited);
+  const step = message.step;
+  if (!step) return <AnswerText messageId={message.id} text={message.text ?? ""} sources={cited} />;
+  const label = `Step ${step.number} of ${step.total}`;
+  return (
+    <div className="flex flex-col gap-3">
+      {step.intro && <AnswerText messageId={message.id} text={step.intro} sources={cited} />}
+      <ReviewDue sources={cited} what="this step" />
+      <section
+        aria-label={label}
+        className={cn(
+          "flex flex-col gap-3 rounded-2xl border bg-surface p-4",
+          step.awaiting ? "border-terra-border" : "border-line",
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-semibold text-terra-text">{label}</span>
+          <ProgressDots total={step.total} current={step.number - 1} />
+        </div>
+        <AnswerText messageId={message.id} text={message.text ?? ""} sources={cited} />
+        {step.awaiting && onStepResult && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondaryOutline"
+                size="touch"
+                disabled={asking}
+                onClick={() => onStepResult(step.number, "fixed")}
+              >
+                {STEP_RESULT_LABEL.fixed}
+              </Button>
+              <Button
+                variant="secondaryOutline"
+                size="touch"
+                disabled={asking}
+                onClick={() => onStepResult(step.number, "not_fixed")}
+              >
+                {STEP_RESULT_LABEL.not_fixed}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">Or tell Copilot what happened, in the box below.</p>
+          </>
+        )}
+        <StepSources messageId={message.id} sources={cited} />
+      </section>
+      <WordsOnly semantic={message.semantic} />
+    </div>
+  );
+}
+
+/** Where a step comes from, one line per source, inside its card. */
+function StepSources({ messageId, sources }: { messageId: string; sources: Source[] }) {
+  if (sources.length === 0) return null;
+  return (
+    <ul aria-label="Sources" className="flex flex-col gap-1.5 border-t border-line-soft pt-3 text-sm text-ink-3">
+      {sources.map((source) => (
+        <li
+          key={source.number}
+          id={sourceId(messageId, source.number)}
+          className="flex scroll-mt-24 flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-terra-soft px-1 text-[12px] font-semibold text-terra-ink">
+            {source.number}
+          </span>
+          <span>
+            From <span className="font-semibold text-ink-2">{source.title}</span>
+            {source.heading ? ` · ${source.heading}` : ""}
+            {source.page ? ` · page ${source.page}` : ""}
+          </span>
+          {source.reviewDue && <Pill tone="warn">May be out of date</Pill>}
+          {source.available ? (
+            <a href={fileHref(source.documentId)} className="text-terra-text underline underline-offset-[3px]">
+              Open the document
+            </a>
+          ) : (
+            <span>No longer available.</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The steps did not fix it, or could not go on: it needs IT. */
+function Unresolved({ message, messages }: { message: Message; messages: Message[] }) {
+  const step = message.step;
+  // Ended before the last step: the guide behind the next one changed or was withdrawn.
+  const cutShort = step !== null && step.number < step.total;
+  return (
+    <div className="flex flex-col gap-3">
+      <p>
+        {cutShort
+          ? "I can’t go on with these steps: the guide they come from has changed or is no longer available to you."
+          : "That was the last step in the approved guide, and it didn’t fix the problem, so this needs someone from IT."}{" "}
+        Raise a ticket; what you tried is filled in.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <TicketLink details={step ? ticketDetails(messages, step.procedureId) : null} />
+      </div>
+    </div>
+  );
 }
 
 /**

@@ -53,9 +53,19 @@ asks the chat model (Gemini `gemini-3.5-flash-lite`, OpenAI-compatible
 endpoint) to answer only from those passages with `[n]` citations, and
 checks the reply itself. Every reply carries an evidence state (answered,
 not found, search unavailable, answer unavailable); an answer that cites
-nothing is not shown. Conversations are private to their owner. There is no
-LangGraph agent yet. Every other capability in the overview is *planned*,
-not built.
+nothing is not shown. Conversations are private to their owner.
+
+**Implemented:** guided troubleshooting (roadmap step 7, agent level 1,
+overview §7.5, §7.6;
+[ADR 0017](docs/adr/0017-guided-troubleshooting-as-a-langgraph-workflow.md)).
+Each chat turn is a LangGraph workflow: understand the message (fix, info
+or clarify, plus a standalone search), ask one clarifying question, or
+retrieve and then answer or write cited steps. The application walks the
+steps one at a time ("That fixed it" / "Still not working") with no further
+model calls, re-checks permissions before each step, and offers a prefilled
+ticket when the steps do not fix it. Workflow state lives in `procedures`
+and `procedure_steps`, not a checkpointer. Every other capability in the
+overview is *planned*, not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -83,10 +93,11 @@ not built.
   rule (`permissions.py`) and S3 storage (`app/core/storage.py`). `ingestion`
   (extraction, chunking, the Celery queue; worker in `app/worker.py`) and
   `retrieval` (permission-filtered hybrid search) are built; embeddings go
-  through `app/core/embeddings.py`. `agent` holds conversations and
-  grounded answers (`answering.py`, `service.py`); the chat model goes
-  through `app/core/llm.py`. Other modules have no routes yet. LangGraph is
-  not installed. See `backend/README.md` for layout and
+  through `app/core/embeddings.py`. `agent` holds conversations, grounded
+  answers and guided troubleshooting: the LangGraph workflow
+  (`workflow.py`), its prompts and checks (`understanding.py`,
+  `answering.py`, `troubleshooting.py`) and storage (`service.py`); the chat
+  model goes through `app/core/llm.py`. Other modules have no routes yet. See `backend/README.md` for layout and
   commands, and `backend/evaluation/` for the retrieval evaluation.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
   Redis 8 (frontend sessions, Celery broker), Keycloak 26 (local identity provider, realm
@@ -251,7 +262,9 @@ fusion
 the chat model through the same kind of endpoint with `langchain-openai`'s
 `ChatOpenAI` (Gemini `gemini-3.5-flash-lite`), answers as plain text with
 citations checked by the application
-([ADR 0016](docs/adr/0016-grounded-answers-with-cited-sources.md)).
+([ADR 0016](docs/adr/0016-grounded-answers-with-cited-sources.md));
+LangGraph for the chat workflow, without a checkpointer
+([ADR 0017](docs/adr/0017-guided-troubleshooting-as-a-langgraph-workflow.md)).
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation

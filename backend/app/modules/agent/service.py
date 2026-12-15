@@ -1,25 +1,29 @@
-"""Conversations and grounded answers (PROJECT_OVERVIEW.md §7.4, §18.5, §18.7; ADR 0016).
+"""Conversations, answers and guided troubleshooting (PROJECT_OVERVIEW.md §7.4-§7.6, §18.7).
 
-For each question:
+ADR 0016 covers answers and ADR 0017 covers troubleshooting. For each
+message the employee sends:
 
-1. The question is stored, so it is not lost if anything after fails.
-2. Retrieval finds passages the asker may read (the same search and
-   permission rule as /search). Passages the previous answer cited are read
-   again through the same rule, so a follow-up keeps its context.
-3. The application decides the evidence state, not the model:
+1. The message is stored, so it is not lost if anything after fails. A typed
+   message stops any troubleshooting in progress; a step result is checked
+   against the step actually waiting for one.
+2. The turn runs as a LangGraph workflow (workflow.py). It understands the
+   message, then asks one question, answers it, or writes troubleshooting
+   steps, always from passages the asker may read. For a step result it
+   moves on by rule, with no model call.
+3. The application decides the evidence state, not the model (§18.7):
    - nothing found: `not_found`, the same whether documents are missing or
      restricted, unless search by meaning could not run, in which case the
      knowledge was not fully checked: `search_unavailable`;
    - passages found but no model, or the model failed: `answer_unavailable`,
      and the passages are still offered;
-   - otherwise the model writes an answer, which must cite the passages
-     (answering.read_reply), or it is `not_found` after all.
-4. The answer is stored with every passage the model saw and which it cited.
+   - otherwise the reply must cite the passages, or it is `not_found` after
+     all.
+4. The reply is stored with every passage the model saw and which it cited,
+   and new steps with their procedure.
 
 A conversation is its owner's alone: anyone else is told it does not exist.
 """
 
-import logging
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -28,40 +32,37 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.embeddings import Embedder
-from app.core.errors import NotFoundError
-from app.core.llm import ChatError, ChatModel, Speaker
-from app.modules.agent.answering import (
-    HISTORY_EXCHANGES,
-    SYSTEM_PROMPT,
-    question_message,
-    read_reply,
-)
+from app.core.errors import ConflictError, NotFoundError
+from app.core.llm import ChatModel, Speaker
+from app.modules.agent.answering import HISTORY_EXCHANGES
 from app.modules.agent.models import (
     Conversation,
     ConversationMessage,
-    Evidence,
+    MessageKind,
     MessageSource,
+    Procedure,
+    ProcedureStatus,
+    ProcedureStep,
+    StepResult,
 )
 from app.modules.agent.models import Speaker as MessageSpeaker
+from app.modules.agent.troubleshooting import uncited
+from app.modules.agent.workflow import (
+    MAX_CLARIFICATIONS,
+    ActiveStep,
+    Deps,
+    Outcome,
+    Turn,
+    Usage,
+    run_turn,
+)
 from app.modules.identity.service import CurrentUser
 from app.modules.knowledge.models import Document
 from app.modules.knowledge.permissions import readable_by
-from app.modules.retrieval.service import (
-    Passage,
-    Semantic,
-    find_passages,
-    passages_by_id,
-)
-
-logger = logging.getLogger(__name__)
 
 TITLE_LENGTH = 80
-# Passages retrieved for the question, and at most how many the model sees in
-# all, with those the previous answer cited.
-RETRIEVED_PASSAGES = 6
-CONTEXT_PASSAGES = 8
-NO_CHAT_MODEL = "No chat model is configured (LLM_CHAT_MODEL is not set)."
-UNEXPECTED_FAILURE = "Writing the answer failed unexpectedly."
+# How a step result reads in the conversation; the client's buttons say the same.
+STEP_RESULT_TEXT = {StepResult.FIXED: "That fixed it", StepResult.NOT_FIXED: "Still not working"}
 
 
 class ConversationNotFoundError(NotFoundError):
@@ -69,6 +70,15 @@ class ConversationNotFoundError(NotFoundError):
 
     def __init__(self) -> None:
         super().__init__("There is no such conversation, or it is not yours.")
+
+
+class StepNotCurrentError(ConflictError):
+    code = "step_not_current"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "That step is not waiting for a result any more. Load the conversation again."
+        )
 
 
 # ---- Reading --------------------------------------------------------------------------
@@ -90,14 +100,27 @@ class SourceView:
 
 
 @dataclass(frozen=True)
+class StepView:
+    procedure_id: uuid.UUID
+    number: int
+    total: int
+    # What the problem most likely is; on the first step only.
+    intro: str | None
+    # This step is the one waiting for the employee to say how it went.
+    awaiting: bool
+
+
+@dataclass(frozen=True)
 class MessageView:
     id: uuid.UUID
     speaker: str
+    kind: str
     text: str | None
     evidence: str | None
     semantic: str | None
     created_at: datetime
     sources: list[SourceView]
+    step: StepView | None
 
 
 @dataclass(frozen=True)
@@ -130,21 +153,13 @@ async def list_conversations(
     return list(rows)
 
 
-async def get_conversation(
-    session: AsyncSession, user: CurrentUser, conversation_id: uuid.UUID
-) -> ConversationView:
-    conversation = await _owned(session, user, conversation_id)
-    messages = list(
-        await session.scalars(
-            select(ConversationMessage)
-            .where(ConversationMessage.conversation_id == conversation.id)
-            .order_by(ConversationMessage.seq)
-        )
-    )
+async def _sources(
+    session: AsyncSession, user: CurrentUser, message_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[SourceView]]:
     sources = list(
         await session.scalars(
             select(MessageSource)
-            .where(MessageSource.message_id.in_([m.id for m in messages]))
+            .where(MessageSource.message_id.in_(message_ids))
             .order_by(MessageSource.message_id, MessageSource.number)
         )
     )
@@ -171,6 +186,74 @@ async def get_conversation(
                 available=source.document_id in readable,
             )
         )
+    return by_message
+
+
+@dataclass(frozen=True)
+class _ProcedureState:
+    status: str
+    intro: str | None
+    total: int
+    # The first step without a result; None when every step has one.
+    current: int | None
+
+
+async def _procedures(
+    session: AsyncSession, conversation_id: uuid.UUID
+) -> dict[uuid.UUID, _ProcedureState]:
+    procedures = list(
+        await session.scalars(select(Procedure).where(Procedure.conversation_id == conversation_id))
+    )
+    steps = list(
+        await session.scalars(
+            select(ProcedureStep)
+            .where(ProcedureStep.procedure_id.in_([p.id for p in procedures]))
+            .order_by(ProcedureStep.procedure_id, ProcedureStep.number)
+        )
+    )
+    states: dict[uuid.UUID, _ProcedureState] = {}
+    for procedure in procedures:
+        own = [s for s in steps if s.procedure_id == procedure.id]
+        states[procedure.id] = _ProcedureState(
+            status=procedure.status,
+            intro=procedure.intro,
+            total=len(own),
+            current=next((s.number for s in own if s.result is None), None),
+        )
+    return states
+
+
+def _step_view(
+    message: ConversationMessage, procedures: dict[uuid.UUID, _ProcedureState]
+) -> StepView | None:
+    if message.procedure_id is None or message.step_number is None:
+        return None
+    state = procedures[message.procedure_id]
+    is_step = message.kind == MessageKind.STEP
+    return StepView(
+        procedure_id=message.procedure_id,
+        number=message.step_number,
+        total=state.total,
+        intro=state.intro if is_step and message.step_number == 1 else None,
+        awaiting=is_step
+        and state.status == ProcedureStatus.ACTIVE
+        and state.current == message.step_number,
+    )
+
+
+async def get_conversation(
+    session: AsyncSession, user: CurrentUser, conversation_id: uuid.UUID
+) -> ConversationView:
+    conversation = await _owned(session, user, conversation_id)
+    messages = list(
+        await session.scalars(
+            select(ConversationMessage)
+            .where(ConversationMessage.conversation_id == conversation.id)
+            .order_by(ConversationMessage.seq)
+        )
+    )
+    sources = await _sources(session, user, [m.id for m in messages])
+    procedures = await _procedures(session, conversation.id)
     return ConversationView(
         id=conversation.id,
         title=conversation.title,
@@ -180,26 +263,45 @@ async def get_conversation(
             MessageView(
                 id=m.id,
                 speaker=m.speaker,
+                kind=m.kind,
                 text=m.text,
                 evidence=m.evidence,
                 semantic=m.semantic,
                 created_at=m.created_at,
-                sources=by_message.get(m.id, []),
+                sources=sources.get(m.id, []),
+                step=_step_view(m, procedures),
             )
             for m in messages
         ],
     )
 
 
-# ---- Asking ---------------------------------------------------------------------------
+# ---- Context for a turn ---------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class _Context:
-    """What was said before, and what the previous answer cited."""
-
-    turns: list[tuple[Speaker, str]]
+    history: list[tuple[Speaker, str]]
+    # Passages the last reply with sources cited, to keep a follow-up in context.
     carried: list[uuid.UUID]
+    # Steps that did not fix it, so new steps do not repeat them.
+    tried: list[str]
+    may_clarify: bool
+
+
+def _as_turn(message: ConversationMessage) -> tuple[Speaker, str]:
+    """A stored message as the model reads it in the history."""
+    if message.speaker == MessageSpeaker.USER:
+        return "user", message.text or ""
+    match message.kind:
+        case MessageKind.STEP:
+            return "assistant", f"Step {message.step_number}: {message.text}"
+        case MessageKind.RESOLVED:
+            return "assistant", "(The step fixed it.)"
+        case MessageKind.UNRESOLVED:
+            return "assistant", "(The steps did not fix it; IT will need to help.)"
+        case _:
+            return "assistant", message.text or "(No answer was given.)"
 
 
 async def _context(session: AsyncSession, conversation_id: uuid.UUID) -> _Context:
@@ -211,136 +313,110 @@ async def _context(session: AsyncSession, conversation_id: uuid.UUID) -> _Contex
             .limit(HISTORY_EXCHANGES * 2)
         )
     )[::-1]
-    turns: list[tuple[Speaker, str]] = []
-    for message in recent:
-        if message.speaker == MessageSpeaker.USER:
-            turns.append(("user", message.text or ""))
-        else:
-            turns.append(("assistant", message.text or "(No answer was given.)"))
-    # The model expects turns to alternate, starting with the user.
-    while turns and turns[0][0] != "user":
-        turns.pop(0)
+    history = [_as_turn(m) for m in recent]
+    # The model expects turns to start with the user.
+    while history and history[0][0] != "user":
+        history.pop(0)
 
-    last_answer = next((m for m in reversed(recent) if m.speaker == MessageSpeaker.ASSISTANT), None)
+    clarifications = 0
+    for message in reversed(recent):
+        if message.speaker == MessageSpeaker.ASSISTANT:
+            if message.kind != MessageKind.CLARIFY:
+                break
+            clarifications += 1
+
+    last_with_sources = await session.scalar(
+        select(ConversationMessage.id)
+        .join(MessageSource, MessageSource.message_id == ConversationMessage.id)
+        .where(ConversationMessage.conversation_id == conversation_id)
+        .order_by(ConversationMessage.seq.desc())
+        .limit(1)
+    )
     carried: list[uuid.UUID] = []
-    if last_answer is not None:
+    if last_with_sources is not None:
         carried = list(
             await session.scalars(
                 select(MessageSource.chunk_id)
-                .where(MessageSource.message_id == last_answer.id, MessageSource.cited)
+                .where(MessageSource.message_id == last_with_sources, MessageSource.cited)
                 .order_by(MessageSource.number)
             )
         )
-    return _Context(turns=turns, carried=carried)
-
-
-@dataclass(frozen=True)
-class _Outcome:
-    evidence: Evidence
-    text: str | None = None
-    cited: frozenset[int] = frozenset()
-    failure: str | None = None
-    model: str | None = None
-    input_tokens: int | None = None
-    output_tokens: int | None = None
-    latency_ms: int | None = None
-
-
-async def _write(
-    chat: ChatModel | None,
-    turns: list[tuple[Speaker, str]],
-    question: str,
-    passages: list[Passage],
-) -> _Outcome:
-    if chat is None:
-        return _Outcome(Evidence.ANSWER_UNAVAILABLE, failure=NO_CHAT_MODEL)
-    try:
-        completion = await chat.complete(
-            SYSTEM_PROMPT, [*turns, ("user", question_message(question, passages))]
+    tried = [
+        uncited(text)
+        for text in await session.scalars(
+            select(ProcedureStep.text)
+            .join(Procedure, Procedure.id == ProcedureStep.procedure_id)
+            .where(
+                Procedure.conversation_id == conversation_id,
+                ProcedureStep.result == StepResult.NOT_FIXED,
+            )
+            .order_by(Procedure.created_at, ProcedureStep.number)
         )
-    except ChatError as exc:
-        logger.warning("No answer written: %s", exc)
-        return _Outcome(Evidence.ANSWER_UNAVAILABLE, failure=str(exc), model=chat.model_id)
-    except Exception:
-        logger.exception("Unexpected failure writing an answer")
-        return _Outcome(
-            Evidence.ANSWER_UNAVAILABLE, failure=UNEXPECTED_FAILURE, model=chat.model_id
-        )
-    reply = read_reply(completion.text, len(passages))
-    return _Outcome(
-        # A reply that is NO_ANSWER, or cites nothing, is not an answer (§18.7).
-        Evidence.ANSWERED if reply.text is not None else Evidence.NOT_FOUND,
-        text=reply.text,
-        cited=reply.cited,
-        model=completion.model,
-        input_tokens=completion.input_tokens,
-        output_tokens=completion.output_tokens,
-        latency_ms=completion.latency_ms,
+    ]
+    return _Context(
+        history=history,
+        carried=carried,
+        tried=tried,
+        may_clarify=clarifications < MAX_CLARIFICATIONS,
     )
 
 
-async def _answer(
-    session: AsyncSession,
-    user: CurrentUser,
-    conversation: Conversation,
-    question: str,
-    *,
-    embedder: Embedder | None,
-    chat: ChatModel | None,
-    now: datetime,
-) -> None:
-    conversation_id = conversation.id
-    context = await _context(session, conversation_id)
-    session.add(
-        ConversationMessage(
-            conversation_id=conversation_id,
-            speaker=MessageSpeaker.USER.value,
-            text=question,
-            created_at=now,
-        )
-    )
-    conversation.updated_at = now
-    await session.commit()
+# ---- Storing a reply ------------------------------------------------------------------
 
-    found = await find_passages(
-        session, user, question, limit=RETRIEVED_PASSAGES, embedder=embedder
-    )
-    carried = await passages_by_id(session, user, context.carried)
-    passages: list[Passage] = []
-    for passage in [*found.passages, *carried]:
-        if passage.chunk_id not in {p.chunk_id for p in passages}:
-            passages.append(passage)
-    passages = passages[:CONTEXT_PASSAGES]
-    # End the read transaction: the model may take a while.
-    await session.commit()
 
-    if not passages:
-        outcome = _Outcome(
-            Evidence.SEARCH_UNAVAILABLE
-            if found.semantic == Semantic.UNAVAILABLE
-            else Evidence.NOT_FOUND
-        )
-    else:
-        outcome = await _write(chat, context.turns, question, passages)
-
-    answer = ConversationMessage(
+def _message(
+    conversation_id: uuid.UUID, outcome: Outcome, use: Usage, now: datetime
+) -> ConversationMessage:
+    return ConversationMessage(
         conversation_id=conversation_id,
         speaker=MessageSpeaker.ASSISTANT.value,
+        kind=outcome.kind.value,
         text=outcome.text,
-        evidence=outcome.evidence.value,
-        semantic=found.semantic.value,
+        evidence=outcome.evidence.value if outcome.evidence else None,
+        semantic=outcome.semantic.value if outcome.semantic else None,
         failure=outcome.failure,
-        model=outcome.model,
-        input_tokens=outcome.input_tokens,
-        output_tokens=outcome.output_tokens,
-        latency_ms=outcome.latency_ms,
+        model=use.model,
+        input_tokens=use.input_tokens,
+        output_tokens=use.output_tokens,
+        latency_ms=use.latency_ms,
         created_at=now,
     )
-    session.add(answer)
+
+
+async def _store_reply(
+    session: AsyncSession,
+    conversation_id: uuid.UUID,
+    outcome: Outcome,
+    use: Usage,
+    *,
+    issue: str,
+    now: datetime,
+) -> None:
+    """A reply to a typed message: an answer, a question, or the first of new steps."""
+    reply = _message(conversation_id, outcome, use, now)
+    if outcome.plan is not None:
+        procedure = Procedure(
+            conversation_id=conversation_id,
+            status=ProcedureStatus.ACTIVE.value,
+            issue=issue,
+            intro=outcome.plan.intro,
+            created_at=now,
+        )
+        session.add(procedure)
+        await session.flush()
+        session.add_all(
+            ProcedureStep(
+                procedure_id=procedure.id, number=number, text=step.text, cites=sorted(step.cited)
+            )
+            for number, step in enumerate(outcome.plan.steps, start=1)
+        )
+        reply.procedure_id = procedure.id
+        reply.step_number = 1
+    session.add(reply)
     await session.flush()
     session.add_all(
         MessageSource(
-            message_id=answer.id,
+            message_id=reply.id,
             number=number,
             chunk_id=passage.chunk_id,
             document_id=passage.document_id,
@@ -352,9 +428,128 @@ async def _answer(
             next_review_on=passage.next_review_on,
             cited=number in outcome.cited,
         )
-        for number, passage in enumerate(passages, start=1)
+        for number, passage in enumerate(outcome.passages, start=1)
     )
     await session.commit()
+
+
+async def _first_step(session: AsyncSession, procedure_id: uuid.UUID) -> ConversationMessage:
+    message = await session.scalar(
+        select(ConversationMessage).where(
+            ConversationMessage.procedure_id == procedure_id,
+            ConversationMessage.kind == MessageKind.STEP,
+            ConversationMessage.step_number == 1,
+        )
+    )
+    if message is None:
+        raise RuntimeError(f"Procedure {procedure_id} has no first step message")
+    return message
+
+
+async def _store_advance(
+    session: AsyncSession,
+    conversation_id: uuid.UUID,
+    procedure: Procedure,
+    steps: list[ProcedureStep],
+    outcome: Outcome,
+    now: datetime,
+) -> None:
+    """What follows a step result: the next step, or the end of the procedure."""
+    reply = _message(conversation_id, outcome, Usage(None, None, None, None), now)
+    reply.procedure_id = procedure.id
+    reply.step_number = outcome.step_number
+    if outcome.kind == MessageKind.STEP and outcome.step_number is not None:
+        step = steps[outcome.step_number - 1]
+        first = await _first_step(session, procedure.id)
+        reply.text = step.text
+        reply.evidence = first.evidence
+        reply.semantic = first.semantic
+        session.add(reply)
+        await session.flush()
+        # The sources the procedure was written from, numbered as its steps cite them.
+        for source in await session.scalars(
+            select(MessageSource).where(MessageSource.message_id == first.id)
+        ):
+            session.add(
+                MessageSource(
+                    message_id=reply.id,
+                    number=source.number,
+                    chunk_id=source.chunk_id,
+                    document_id=source.document_id,
+                    version=source.version,
+                    title=source.title,
+                    heading=source.heading,
+                    page=source.page,
+                    last_reviewed_on=source.last_reviewed_on,
+                    next_review_on=source.next_review_on,
+                    cited=source.number in step.cites,
+                )
+            )
+    else:
+        procedure.status = (
+            ProcedureStatus.RESOLVED.value
+            if outcome.kind == MessageKind.RESOLVED
+            else ProcedureStatus.UNRESOLVED.value
+        )
+        procedure.closed_at = now
+        session.add(reply)
+    await session.commit()
+
+
+# ---- Asking ---------------------------------------------------------------------------
+
+
+async def _active(session: AsyncSession, conversation_id: uuid.UUID) -> Procedure | None:
+    """The procedure waiting for the employee, locked until the turn is stored."""
+    procedure: Procedure | None = await session.scalar(
+        select(Procedure)
+        .where(
+            Procedure.conversation_id == conversation_id,
+            Procedure.status == ProcedureStatus.ACTIVE,
+        )
+        .with_for_update()
+    )
+    return procedure
+
+
+async def _ask(
+    session: AsyncSession,
+    user: CurrentUser,
+    conversation: Conversation,
+    question: str,
+    *,
+    embedder: Embedder | None,
+    chat: ChatModel | None,
+    now: datetime,
+) -> None:
+    conversation_id = conversation.id
+    context = await _context(session, conversation_id)
+    active = await _active(session, conversation_id)
+    if active is not None:
+        # A typed message moves on from the steps in progress.
+        active.status = ProcedureStatus.STOPPED.value
+        active.closed_at = now
+    session.add(
+        ConversationMessage(
+            conversation_id=conversation_id,
+            speaker=MessageSpeaker.USER.value,
+            kind=MessageKind.QUESTION.value,
+            text=question,
+            created_at=now,
+        )
+    )
+    conversation.updated_at = now
+    await session.commit()
+
+    turn: Turn = {
+        "message": question,
+        "history": context.history,
+        "carried": context.carried,
+        "tried": context.tried,
+        "may_clarify": context.may_clarify,
+    }
+    outcome, use = await run_turn(turn, Deps(session, user, embedder, chat))
+    await _store_reply(session, conversation_id, outcome, use, issue=question, now=now)
 
 
 async def start_conversation(
@@ -371,7 +566,7 @@ async def start_conversation(
     session.add(conversation)
     await session.flush()
     conversation_id = conversation.id
-    await _answer(session, user, conversation, question, embedder=embedder, chat=chat, now=now)
+    await _ask(session, user, conversation, question, embedder=embedder, chat=chat, now=now)
     return conversation_id
 
 
@@ -386,4 +581,67 @@ async def ask(
     now: datetime,
 ) -> None:
     conversation = await _owned(session, user, conversation_id)
-    await _answer(session, user, conversation, question, embedder=embedder, chat=chat, now=now)
+    await _ask(session, user, conversation, question, embedder=embedder, chat=chat, now=now)
+
+
+async def report_step(
+    session: AsyncSession,
+    user: CurrentUser,
+    conversation_id: uuid.UUID,
+    step: int,
+    result: StepResult,
+    *,
+    now: datetime,
+) -> None:
+    """Record how the waiting step went, and move on. No model is called.
+
+    The procedure stays locked from the check to the stored reply, so a
+    repeated click cannot record the same step twice.
+    """
+    conversation = await _owned(session, user, conversation_id)
+    procedure = await _active(session, conversation_id)
+    if procedure is None:
+        raise StepNotCurrentError()
+    steps = list(
+        await session.scalars(
+            select(ProcedureStep)
+            .where(ProcedureStep.procedure_id == procedure.id)
+            .order_by(ProcedureStep.number)
+        )
+    )
+    current = next((s for s in steps if s.result is None), None)
+    if current is None or current.number != step:
+        raise StepNotCurrentError()
+    current.result = result.value
+    session.add(
+        ConversationMessage(
+            conversation_id=conversation_id,
+            speaker=MessageSpeaker.USER.value,
+            kind=MessageKind.STEP_RESULT.value,
+            text=STEP_RESULT_TEXT[result],
+            procedure_id=procedure.id,
+            step_number=step,
+            created_at=now,
+        )
+    )
+    conversation.updated_at = now
+
+    following = steps[step] if step < len(steps) else None
+    next_chunks: list[uuid.UUID] | None = None
+    if following is not None:
+        first = await _first_step(session, procedure.id)
+        next_chunks = list(
+            await session.scalars(
+                select(MessageSource.chunk_id).where(
+                    MessageSource.message_id == first.id,
+                    MessageSource.number.in_(following.cites),
+                )
+            )
+        )
+    turn: Turn = {
+        "step_result": result,
+        "active": ActiveStep(procedure.id, step, len(steps), next_chunks),
+    }
+    # Moving on needs no model, so none is passed.
+    outcome, _ = await run_turn(turn, Deps(session, user, None, None))
+    await _store_advance(session, conversation_id, procedure, steps, outcome, now)

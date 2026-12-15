@@ -188,9 +188,11 @@ screen that needs it.
 **Live since roadmap step 6** ([ADR 0016](../adr/0016-grounded-answers-with-cited-sources.md)).
 The scenario prototype described below was removed: the switcher, sample
 scenarios, step cards, outcome cards, the state machine and `/m/chat`. Chat
-now answers from the approved documents the person may read. What remains
-below is the design reference for guided troubleshooting (§7.5), which
-returns in roadmap step 7. The built screen:
+now answers from the approved documents the person may read and, since
+roadmap step 7, guides a problem one step at a time
+([ADR 0017](../adr/0017-guided-troubleshooting-as-a-langgraph-workflow.md)).
+What remains below is the original scenario design, kept as a reference for
+the handover to IT in step 8. The built screen:
 
 - One centred column of at most 720px. The header is "Chat with Copilot",
   with the conversation's title and a "New conversation" link once one is
@@ -215,6 +217,22 @@ returns in roadmap step 7. The built screen:
   `answer_unavailable` lists the documents found.
 - The composer stays at the bottom of the viewport (`sticky`) at every
   width.
+- Guided troubleshooting (step 7):
+  - A problem gets one step at a time. What the problem most likely is
+    (cited) comes first. Then a card shows "Step N of M" with progress
+    dots, the step with its citations, and one "From {document} · {section}"
+    line per source with "Open the document". The waiting step
+    has a terracotta border and two equal buttons, **That fixed it** and
+    **Still not working**, with "Or tell Copilot what happened, in the box
+    below."
+  - The person's choice appears at once as their bubble, with "One
+    moment…", and the next step replaces the buttons. A choice that could
+    not be recorded raises an alert and reloads the conversation; the
+    question box is left alone.
+  - A vague message gets one clarifying question, shown as plain text.
+  - When a step fixes it: "Good, that sorted it." When every step fails,
+    or the guide changed part-way, the reply says which and offers "Raise
+    a ticket", with the problem and the steps tried filled in.
 
 Two columns that wrap: conversation (`flex: 999 1 520px`) and the "What Copilot
 is doing" rail (`flex: 1 1 300px`, `bg-surface-2`, left border).

@@ -82,15 +82,12 @@ class Reply:
     cited: frozenset[int]
 
 
-def read_reply(reply: str, source_count: int) -> Reply:
-    """Check a reply: keep valid citations, and refuse an answer that cites none.
+def cite(text: str, source_count: int) -> tuple[str, frozenset[int]]:
+    """Text with its citations normalised to [1][2], and the valid numbers it cites.
 
-    Citations are normalised to [1][2]; numbers that name no source are
-    removed. Markdown emphasis is dropped, since the client shows plain text.
+    Numbers that name no source are removed; Markdown emphasis is dropped,
+    since the client shows plain text.
     """
-    text = reply.strip()
-    if not text or text.upper().startswith(NO_ANSWER):
-        return Reply(text=None, cited=frozenset())
     cited: set[int] = set()
 
     def normalise(match: re.Match[str]) -> str:
@@ -100,8 +97,20 @@ def read_reply(reply: str, source_count: int) -> Reply:
         return "".join(f"[{n}]" for n in valid)
 
     text = _CITATION.sub(normalise, text)
-    text = text.replace("**", "").replace("__", "")
+    return text.replace("**", "").replace("__", "").strip(), frozenset(cited)
+
+
+def is_no_answer(reply: str) -> bool:
+    text = reply.strip()
+    return not text or text.upper().startswith(NO_ANSWER)
+
+
+def read_reply(reply: str, source_count: int) -> Reply:
+    """Check a reply: keep valid citations, and refuse an answer that cites none."""
+    if is_no_answer(reply):
+        return Reply(text=None, cited=frozenset())
+    text, cited = cite(reply, source_count)
     # Ungrounded: no statement points at a source the asker may read.
     if not cited:
         return Reply(text=None, cited=frozenset())
-    return Reply(text=text.strip(), cited=frozenset(cited))
+    return Reply(text=text, cited=cited)

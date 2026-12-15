@@ -61,7 +61,8 @@ Production disables both.
 | `GET` | `/api/v1/agent/conversations` | `employee` | The caller's conversations, most recent first: `{conversations: [{id, title, updated_at}]}`. `limit` (1-100, default 30). | Implemented |
 | `POST` | `/api/v1/agent/conversations` | `employee` | Ask a first question: `{question}` (2-2000 characters). 201 with the conversation, answered, and a `Location` header. | Implemented |
 | `GET` | `/api/v1/agent/conversations/{id}` | Owner | One conversation with its messages and sources. | Implemented |
-| `POST` | `/api/v1/agent/conversations/{id}/messages` | Owner | Ask a follow-up: `{question}`. 200 with the whole conversation. | Implemented |
+| `POST` | `/api/v1/agent/conversations/{id}/messages` | Owner | Send a message: `{question}`. 200 with the whole conversation. Stops any troubleshooting steps in progress. | Implemented |
+| `POST` | `/api/v1/agent/conversations/{id}/step-results` | Owner | Say whether the waiting step worked: `{step, result}`, `result` being `fixed` or `not_fixed`. 200 with the whole conversation; 409 `step_not_current` if that step is not waiting. No model is called. | Implemented |
 
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
 `it_administrator`. Module routers are also mounted under
@@ -189,12 +190,35 @@ result has `document_id`, `title`, `version`, `heading`, `page`, `snippet`,
 
 A conversation is `{id, title, created_at, updated_at, messages}`; `title`
 is the first question, shortened. Each message has `id`, `speaker` (`user`
-or `assistant`), `text`, `evidence`, `semantic`, `created_at` and `sources`.
+or `assistant`), `kind`, `text`, `evidence`, `semantic`, `created_at`,
+`sources` and `step`.
+
+- **`kind`** says what the message is
+  ([ADR 0017](../adr/0017-guided-troubleshooting-as-a-langgraph-workflow.md)).
+  - From the person: `question` (typed) or `step_result` (`text` is "That
+    fixed it" or "Still not working").
+  - From Copilot: `answer`, worded from `evidence` (below); `clarify`, one
+    question back to the person, in `text`; `step`, one troubleshooting
+    step; `resolved`, a step fixed it; `unresolved`, the steps ended without
+    fixing it and IT is needed. `resolved` and `unresolved` have no `text`:
+    word them from `kind`.
+- **`step`** is set on steps, step results and how the steps ended:
+  `{procedure_id, number, total, intro, awaiting}`.
+  - `intro` (first step only) says what the problem most likely is, with
+    citations.
+  - `awaiting` is true on the one step waiting for a result; offer "That
+    fixed it" and "Still not working" there only.
+  - On `unresolved`, `number` is the last step tried. When it is below
+    `total`, the steps were cut short because the guide behind the next
+    one changed or can no longer be read by the person.
+- A step's `sources` are those the steps were written from, numbered as
+  every step cites them; `cited` marks the ones this step uses.
 Answers are written only from documents the caller may read
 ([ADR 0016](../adr/0016-grounded-answers-with-cited-sources.md)).
 
-- **`evidence`** (assistant messages only) says what stands behind the
-  reply (§18.7). Word the reply from it; show `text` only for `answered`.
+- **`evidence`** (answers and steps) says what stands behind the reply
+  (§18.7). Word an answer from it; show its `text` only for `answered`.
+  Steps are always `answered`.
   - `answered`: `text` is the answer, citing its sources as `[n]`.
   - `not_found`: no approved document the caller may read answers it. A
     restricted document reads exactly like none. `text` is null.

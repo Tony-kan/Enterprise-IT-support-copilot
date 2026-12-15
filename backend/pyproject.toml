@@ -29,6 +29,9 @@ dependencies = [
     # Embeddings through any OpenAI-compatible endpoint, Gemini's included (ADR 0015).
     "langchain-core>=1.9.5,<2",
     "langchain-openai>=1.8.10,<2",
+    # Guided troubleshooting as an explicit workflow graph (ADR 0017). No checkpointer:
+    # the workflow's state lives in the application's own tables.
+    "langgraph>=1.3.3,<2",
     # The vector column type for SQLAlchemy (pgvector itself is already enabled).
     "pgvector>=0.5.1,<0.6",
 ]

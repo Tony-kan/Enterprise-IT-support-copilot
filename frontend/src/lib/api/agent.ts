@@ -50,25 +50,68 @@ const sourceSchema = z
   }));
 export type Source = z.infer<typeof sourceSchema>;
 
+/**
+ * What a message is (ADR 0017). From the person: a typed `question`, or a
+ * `step_result` saying whether a step worked. From Copilot: an `answer`
+ * (worded from its evidence), a `clarify`ing question, a troubleshooting
+ * `step`, or how the steps ended: `resolved`, or `unresolved` (it needs IT).
+ */
+export const messageKindSchema = z.enum([
+  "question",
+  "step_result",
+  "answer",
+  "clarify",
+  "step",
+  "resolved",
+  "unresolved",
+]);
+export type MessageKind = z.infer<typeof messageKindSchema>;
+
+const stepSchema = z
+  .object({
+    procedure_id: z.uuid(),
+    number: z.number().int(),
+    total: z.number().int(),
+    intro: z.string().nullable(),
+    awaiting: z.boolean(),
+  })
+  .transform((s) => ({
+    procedureId: s.procedure_id,
+    /** The step shown, reported on, or the one the steps ended on. */
+    number: s.number,
+    total: s.total,
+    /** What the problem most likely is, with citations; on step 1 only. */
+    intro: s.intro,
+    /** This step waits for the person to say whether it worked. */
+    awaiting: s.awaiting,
+  }));
+export type StepInfo = z.infer<typeof stepSchema>;
+
+export type StepResult = "fixed" | "not_fixed";
+
 const messageSchema = z
   .object({
     id: z.uuid(),
     speaker: z.enum(["user", "assistant"]),
+    kind: messageKindSchema,
     text: z.string().nullable(),
     evidence: evidenceSchema.nullable(),
     semantic: semanticSchema.nullable(),
     created_at: timestamp,
     sources: z.array(sourceSchema),
+    step: stepSchema.nullable(),
   })
   .transform((m) => ({
     id: m.id,
     speaker: m.speaker,
+    kind: m.kind,
     /** The question, or the answer with [n] citations. Null when there is no answer. */
     text: m.text,
     evidence: m.evidence,
     semantic: m.semantic,
     createdAt: m.created_at,
     sources: m.sources,
+    step: m.step,
   }));
 export type Message = z.infer<typeof messageSchema>;
 
@@ -119,6 +162,50 @@ export function startConversation(client: ApiClient, question: string) {
 
 export function askFollowUp(client: ApiClient, id: string, question: string) {
   return client.request(`/agent/conversations/${encodeURIComponent(id)}/messages`, conversationSchema, ask(question));
+}
+
+/** Say whether the waiting step worked. A step that is no longer waiting is refused (409). */
+export function reportStep(client: ApiClient, id: string, step: number, result: StepResult) {
+  return client.request(`/agent/conversations/${encodeURIComponent(id)}/step-results`, conversationSchema, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ step, result }),
+  });
+}
+
+/** How a step result reads in the conversation; the backend stores the same words. */
+export const STEP_RESULT_LABEL: Record<StepResult, string> = {
+  fixed: "That fixed it",
+  not_fixed: "Still not working",
+};
+
+/** Text without its [n] citations, for a ticket. */
+export function withoutCitations(text: string): string {
+  return text.replace(/\s*\[\d{1,3}\]/g, "").trim();
+}
+
+/**
+ * What a ticket raised after troubleshooting should say: the problem as the
+ * person put it, and the steps that did not fix it. Only for steps that ended
+ * unresolved. Roadmap step 8 replaces this with a handover the backend writes.
+ */
+export function ticketDetails(messages: Message[], procedureId: string): string | null {
+  const first = messages.findIndex((m) => m.kind === "step" && m.step?.procedureId === procedureId);
+  if (first < 0) return null;
+  const issue = messages[first - 1]?.speaker === "user" ? messages[first - 1]?.text : null;
+  const tried = messages
+    .filter((m) => m.kind === "step" && m.step?.procedureId === procedureId)
+    .filter((step) =>
+      messages.some(
+        // Steps end at the first that fixes it, so in steps that need IT every
+        // reported step is one that did not.
+        (m) => m.kind === "step_result" && m.step?.procedureId === procedureId && m.step.number === step.step?.number,
+      ),
+    )
+    .map((step) => `${step.step?.number}. ${withoutCitations(step.text ?? "")}`);
+  const lines = [issue ?? "Troubleshooting in chat did not fix the problem."];
+  if (tried.length > 0) lines.push("", "Tried in chat, without fixing it:", ...tried);
+  return lines.join("\n");
 }
 
 export type AnswerPart = { text: string } | { cite: number };

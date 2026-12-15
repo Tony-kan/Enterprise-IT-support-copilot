@@ -13,6 +13,7 @@ from app.modules.agent.schemas import (
     ConversationList,
     ConversationSummary,
     Question,
+    StepReport,
 )
 from app.modules.identity.dependencies import require_any_role
 from app.modules.identity.principal import Role
@@ -31,6 +32,10 @@ ERRORS: dict[int | str, dict[str, Any]] = {
 CONVERSATION_ERRORS: dict[int | str, dict[str, Any]] = {
     **ERRORS,
     404: {"model": Problem, "description": "No such conversation, or not the caller's"},
+}
+STEP_ERRORS: dict[int | str, dict[str, Any]] = {
+    **CONVERSATION_ERRORS,
+    409: {"model": Problem, "description": "That step is not waiting for a result"},
 }
 
 
@@ -109,4 +114,13 @@ async def ask(
         chat=chat,
         now=_now(),
     )
+    return await _detail(session, user, conversation_id)
+
+
+@router.post("/conversations/{conversation_id}/step-results", responses=STEP_ERRORS)
+async def report_step(
+    conversation_id: uuid.UUID, body: StepReport, user: Asker, session: SessionDep
+) -> ConversationDetail:
+    """Say whether the waiting troubleshooting step fixed the problem. No model is called."""
+    await service.report_step(session, user, conversation_id, body.step, body.outcome, now=_now())
     return await _detail(session, user, conversation_id)

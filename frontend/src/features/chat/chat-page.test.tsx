@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Conversation, Message, Source } from "@/lib/api/agent";
+import type { Conversation, Message, Source, StepInfo } from "@/lib/api/agent";
 import { ApiError } from "@/lib/api/errors";
 
 const services = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ const services = vi.hoisted(() => ({
   getConversation: vi.fn(),
   startConversation: vi.fn(),
   askFollowUp: vi.fn(),
+  reportStep: vi.fn(),
 }));
 const replace = vi.fn();
 let search = new URLSearchParams();
@@ -44,11 +45,13 @@ function reply(changes: Partial<Message> = {}): Message {
   return {
     id: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
     speaker: "assistant",
+    kind: "answer",
     text: "1. Reseat the reader cable [1]\n2. Restart the till",
     evidence: "answered",
     semantic: "used",
     createdAt: AT,
     sources: [source()],
+    step: null,
     ...changes,
   };
 }
@@ -63,11 +66,13 @@ function conversation(assistant: Message = reply()): Conversation {
       {
         id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
         speaker: "user",
+        kind: "question",
         text: QUESTION,
         evidence: null,
         semantic: null,
         createdAt: AT,
         sources: [],
+        step: null,
       },
       assistant,
     ],
@@ -290,5 +295,148 @@ describe("ChatPage, an open conversation", () => {
     renderChat();
 
     expect((await screen.findByRole("alert")).textContent).toContain("doesn’t exist, or it isn’t yours");
+  });
+});
+
+const PROCEDURE = "c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f";
+
+function stepInfo(changes: Partial<StepInfo> = {}): StepInfo {
+  return { procedureId: PROCEDURE, number: 1, total: 3, intro: null, awaiting: true, ...changes };
+}
+
+function step(changes: Partial<Message> = {}): Message {
+  return reply({ kind: "step", text: "Reseat the reader cable [1]", step: stepInfo(), ...changes });
+}
+
+function withMessages(...more: Message[]): Conversation {
+  const base = conversation(more[0]);
+  return { ...base, messages: [...base.messages, ...more.slice(1)] };
+}
+
+function userSaid(text: string, number: number): Message {
+  return {
+    id: `d4e5f6a7-b8c9-4d0e-8f1a-3b4c5d6e7f8${number}`,
+    speaker: "user",
+    kind: "step_result",
+    text,
+    evidence: null,
+    semantic: null,
+    createdAt: AT,
+    sources: [],
+    step: stepInfo({ number, awaiting: false }),
+  };
+}
+
+describe("ChatPage, guided troubleshooting", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    search = new URLSearchParams({ c: ID });
+  });
+  afterEach(cleanup);
+
+  it("shows the waiting step with what the problem likely is", async () => {
+    services.getConversation.mockResolvedValue(
+      conversation(step({ step: stepInfo({ intro: "The terminal has lost the card reader [1]." }) })),
+    );
+    renderChat();
+
+    const card = await screen.findByRole("region", { name: "Step 1 of 3" });
+    expect(within(card).getByText("Reseat the reader cable", { exact: false })).toBeTruthy();
+    expect(screen.getByText("The terminal has lost the card reader", { exact: false })).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "That fixed it" })).toBeTruthy();
+    const sources = within(card).getByRole("list", { name: "Sources" });
+    expect(within(sources).getByRole("link", { name: "Open the document" }).getAttribute("href")).toBe(
+      `/api/v1/knowledge/documents/${DOC}/file`,
+    );
+  });
+
+  it("says a step did not work, and shows that at once", async () => {
+    services.getConversation.mockResolvedValue(conversation(step()));
+    services.reportStep.mockReturnValue(new Promise(() => {}));
+    renderChat();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Still not working" }));
+
+    await vi.waitFor(() => expect(services.reportStep).toHaveBeenCalledWith(ID, 1, "not_fixed"));
+    expect(await screen.findByText("One moment…")).toBeTruthy();
+    expect(screen.getAllByText("Still not working").length).toBeGreaterThan(0);
+  });
+
+  it("offers no result buttons on a step that is not waiting", async () => {
+    services.getConversation.mockResolvedValue(
+      withMessages(step({ step: stepInfo({ awaiting: false }) }), userSaid("That fixed it", 1)),
+    );
+    renderChat();
+
+    await screen.findByRole("region", { name: "Step 1 of 3" });
+    expect(screen.queryByRole("button", { name: "That fixed it" })).toBeNull();
+  });
+
+  it("explains when a step result was not recorded, without touching the question box", async () => {
+    services.getConversation.mockResolvedValue(conversation(step()));
+    services.reportStep.mockRejectedValue(
+      new ApiError({ kind: "http", status: 409, code: "step_not_current", message: "Not waiting." }),
+    );
+    renderChat();
+
+    fireEvent.click(await screen.findByRole("button", { name: "That fixed it" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("That was not recorded");
+    expect((screen.getByLabelText("Your question") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("asks a clarifying question as a plain question", async () => {
+    services.getConversation.mockResolvedValue(
+      conversation(reply({ kind: "clarify", evidence: null, text: "Which till is it?", sources: [] })),
+    );
+    renderChat();
+
+    expect(await screen.findByText("Which till is it?")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Raise a ticket" })).toBeNull();
+  });
+
+  it("says when a step fixed it", async () => {
+    services.getConversation.mockResolvedValue(
+      withMessages(
+        step({ step: stepInfo({ awaiting: false }) }),
+        userSaid("That fixed it", 1),
+        reply({ id: "e5f6a7b8-c9d0-4e1f-8a2b-4c5d6e7f8a9b", kind: "resolved", evidence: null, text: null, sources: [], step: stepInfo({ awaiting: false }) }),
+      ),
+    );
+    renderChat();
+
+    expect(await screen.findByText(/Good, that sorted it/)).toBeTruthy();
+  });
+
+  it("hands over to IT after the last step, with what was tried", async () => {
+    const last = stepInfo({ number: 1, total: 1, awaiting: false });
+    services.getConversation.mockResolvedValue(
+      withMessages(
+        step({ step: last }),
+        userSaid("Still not working", 1),
+        reply({ id: "e5f6a7b8-c9d0-4e1f-8a2b-4c5d6e7f8a9b", kind: "unresolved", evidence: null, text: null, sources: [], step: last }),
+      ),
+    );
+    renderChat();
+
+    expect(await screen.findByText(/That was the last step in the approved guide/)).toBeTruthy();
+    const href = screen.getByRole("link", { name: "Raise a ticket" }).getAttribute("href") ?? "";
+    expect(decodeURIComponent(href.split("details=")[1] ?? "")).toBe(
+      `${QUESTION}\n\nTried in chat, without fixing it:\n1. Reseat the reader cable`,
+    );
+  });
+
+  it("says when the steps could not go on because the guide changed", async () => {
+    const early = stepInfo({ number: 1, total: 3, awaiting: false });
+    services.getConversation.mockResolvedValue(
+      withMessages(
+        step({ step: early }),
+        userSaid("Still not working", 1),
+        reply({ id: "e5f6a7b8-c9d0-4e1f-8a2b-4c5d6e7f8a9b", kind: "unresolved", evidence: null, text: null, sources: [], step: early }),
+      ),
+    );
+    renderChat();
+
+    expect(await screen.findByText(/guide they come from has changed/)).toBeTruthy();
   });
 });

@@ -56,11 +56,8 @@ export const APP_AREAS: AppArea[] = [
     icon: MessageSquare,
     audience: "employees",
     status: "live",
-    summary: "Describe an IT problem in your own words and get answers from approved IT documents, with sources.",
-    planned: [
-      "Step-by-step troubleshooting that adapts to each answer (§7.5).",
-      "Create a ticket or ask for a technician without leaving the conversation (§7.8).",
-    ],
+    summary: "Describe an IT problem in your own words and get answers or step-by-step help from approved IT documents.",
+    planned: ["Create a ticket or ask for a technician without leaving the conversation (§7.8)."],
     specification: "§5.1, §7.4–§7.6, §18",
     roles: ["employee"],
   },

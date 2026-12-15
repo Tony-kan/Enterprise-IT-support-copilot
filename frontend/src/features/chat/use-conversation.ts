@@ -2,8 +2,8 @@
 
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { Conversation } from "@/lib/api/agent";
-import { askFollowUp, getConversation, listConversations, startConversation } from "@/services/agent";
+import type { Conversation, StepResult } from "@/lib/api/agent";
+import { askFollowUp, getConversation, listConversations, reportStep, startConversation } from "@/services/agent";
 
 const conversationKey = (id: string) => ["agent", "conversation", id] as const;
 const LIST_KEY = ["agent", "conversations"] as const;
@@ -21,17 +21,25 @@ export function useConversations() {
   return useQuery({ queryKey: LIST_KEY, queryFn: listConversations });
 }
 
-export type Question = { conversationId: string | null; question: string };
+/** What the person sends: a typed question, or whether the waiting step worked. */
+export type Sent =
+  | { conversationId: string | null; question: string }
+  | { conversationId: string; step: number; result: StepResult };
+
+function send(sent: Sent): Promise<Conversation> {
+  if ("result" in sent) return reportStep(sent.conversationId, sent.step, sent.result);
+  return sent.conversationId ? askFollowUp(sent.conversationId, sent.question) : startConversation(sent.question);
+}
 
 /**
- * Ask a question: the first one starts a conversation. The reply comes back
- * with the whole conversation, which replaces the cached one.
+ * Send a question or a step result: the first question starts a
+ * conversation. The reply comes back with the whole conversation, which
+ * replaces the cached one.
  */
 export function useAsk() {
   const client = useQueryClient();
-  return useMutation<Conversation, Error, Question>({
-    mutationFn: ({ conversationId, question }) =>
-      conversationId ? askFollowUp(conversationId, question) : startConversation(question),
+  return useMutation<Conversation, Error, Sent>({
+    mutationFn: send,
     onSuccess: (conversation) => {
       client.setQueryData(conversationKey(conversation.id), conversation);
     },

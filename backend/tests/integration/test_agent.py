@@ -14,7 +14,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
-from tests.chat_support import DownChat, ScriptedChat
+from app.core.llm import ChatError
+from tests.chat_support import DownChat, ScriptedChat, as_problem
 from tests.embedding_support import DownEmbedder, TopicEmbedder
 from tests.identity_support import TokenIssuer
 from tests.integration.library import (
@@ -148,7 +149,8 @@ def test_usage_is_recorded_for_each_answer(thoko: Person, chikondi: Person, engi
                 " WHERE speaker = 'assistant'"
             )
         ).one()
-    assert tuple(row) == ("test-chat", 120, 30, 5)
+    # Two model calls, understanding then the answer, added up.
+    assert tuple(row) == ("test-chat", 240, 60, 10)
 
 
 def test_nothing_found_means_no_model_call_and_not_found(
@@ -389,3 +391,292 @@ def test_chat_needs_the_employee_role_and_a_real_question(
     assert nobody.get(CONVERSATIONS).status_code == 403
     assert chikondi.post(CONVERSATIONS, {"question": "x"}).status_code == 422
     assert chikondi.post(CONVERSATIONS, {"question": "x" * 2001}).status_code == 422
+
+
+# ---- Guided troubleshooting (roadmap step 7) --------------------------------------------
+
+STEPS = (
+    "The VPN client cannot reach the gateway [1].\n"
+    "1. Check that you are on Wi-Fi [1]\n"
+    "2. Open GlobalConnect and sign in again [1]\n"
+    "3. Restart the laptop [1]"
+)
+
+
+def troubleshooting(db_app: FastAPI, steps: str = STEPS, **script: Any) -> ScriptedChat:
+    chat = ScriptedChat(steps, understand=script.get("understand", as_problem))
+    db_app.state.chat_model = chat
+    return chat
+
+
+def report(
+    asker: Person, conversation: str, step: int, result: str, status: int = 200
+) -> dict[str, Any]:
+    response = asker.post(
+        f"{CONVERSATIONS}/{conversation}/step-results", {"step": step, "result": result}
+    )
+    assert response.status_code == status, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_a_problem_is_walked_through_one_cited_step_at_a_time(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    chat = troubleshooting(db_app)
+    document = upload(thoko, "vpn.md", VPN_GUIDE.encode(), title="VPN guide")
+
+    conversation = ask(chikondi, "The VPN won't connect")
+
+    step = reply(conversation)
+    assert step["kind"] == "step"
+    assert step["evidence"] == "answered"
+    assert step["text"] == "Check that you are on Wi-Fi [1]"
+    assert step["step"] == {
+        "procedure_id": step["step"]["procedure_id"],
+        "number": 1,
+        "total": 3,
+        "intro": "The VPN client cannot reach the gateway [1].",
+        "awaiting": True,
+    }
+    cited = [s for s in step["sources"] if s["cited"]]
+    assert [s["document_id"] for s in cited] == [document["id"]]
+    assert "Already tried, without fixing it:\nNothing yet." in chat.prompts[0]
+
+
+def test_a_step_that_did_not_work_leads_to_the_next_without_a_model_call(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    chat = troubleshooting(db_app)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+    conversation = ask(chikondi, "The VPN won't connect")
+
+    after = report(chikondi, conversation["id"], 1, "not_fixed")
+
+    assert [(m["speaker"], m["kind"]) for m in after["messages"][-2:]] == [
+        ("user", "step_result"),
+        ("assistant", "step"),
+    ]
+    assert after["messages"][-2]["text"] == "Still not working"
+    second = reply(after)
+    assert second["text"] == "Open GlobalConnect and sign in again [1]"
+    assert second["step"]["number"] == 2
+    assert second["step"]["intro"] is None
+    assert second["step"]["awaiting"] is True
+    assert [s["number"] for s in second["sources"] if s["cited"]] == [1]
+    # The first step no longer waits, and no model was asked again.
+    assert after["messages"][1]["step"]["awaiting"] is False
+    assert (len(chat.calls), len(chat.understand_calls)) == (1, 1)
+
+
+def test_a_step_that_worked_resolves_the_problem(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    troubleshooting(db_app)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+    conversation = ask(chikondi, "The VPN won't connect")
+
+    after = report(chikondi, conversation["id"], 1, "fixed")
+
+    assert after["messages"][-2]["text"] == "That fixed it"
+    end = reply(after)
+    assert (end["kind"], end["text"], end["step"]["number"]) == ("resolved", None, 1)
+    assert not any(m["step"] and m["step"]["awaiting"] for m in after["messages"])
+    # Nothing waits any more, so a second click is refused.
+    problem = report(chikondi, conversation["id"], 1, "fixed", status=409)
+    assert problem["code"] == "step_not_current"
+
+
+def test_when_every_step_fails_it_needs_it(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    troubleshooting(db_app)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+    conversation = ask(chikondi, "The VPN won't connect")
+
+    for number in (1, 2, 3):
+        after = report(chikondi, conversation["id"], number, "not_fixed")
+
+    end = reply(after)
+    assert (end["kind"], end["step"]["number"], end["step"]["total"]) == ("unresolved", 3, 3)
+
+
+def test_only_the_waiting_step_takes_a_result(
+    db_app: FastAPI, thoko: Person, chikondi: Person, tamanda: Person
+) -> None:
+    troubleshooting(db_app)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+    conversation = ask(chikondi, "The VPN won't connect")
+
+    assert report(chikondi, conversation["id"], 2, "not_fixed", 409)["code"] == "step_not_current"
+    # Someone else's conversation does not exist for them.
+    assert report(tamanda, conversation["id"], 1, "fixed", 404)["code"] == "conversation_not_found"
+    response = chikondi.post(
+        f"{CONVERSATIONS}/{conversation['id']}/step-results", {"step": 1, "result": "maybe"}
+    )
+    assert response.status_code == 422
+    # Answers without steps take no step results either.
+    db_app.state.chat_model = ScriptedChat()
+    plain = ask(chikondi, "How do I connect from home?")
+    assert report(chikondi, plain["id"], 1, "fixed", 409)["code"] == "step_not_current"
+
+
+def test_typing_moves_on_and_new_steps_skip_what_was_tried(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    chat = troubleshooting(db_app)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+    conversation = ask(chikondi, "The VPN won't connect")
+    report(chikondi, conversation["id"], 1, "not_fixed")
+
+    after = ask(chikondi, "It says the gateway cannot be reached", conversation["id"])
+
+    # The old steps stop waiting; the new ones start again from 1.
+    waiting = [
+        m["step"]["number"] for m in after["messages"] if m["step"] and m["step"]["awaiting"]
+    ]
+    assert waiting == [1]
+    assert (
+        reply(after)["step"]["procedure_id"] != conversation["messages"][1]["step"]["procedure_id"]
+    )
+    assert "Already tried, without fixing it:\n- Check that you are on Wi-Fi\n" in chat.prompts[-1]
+    # The understanding saw the steps so far.
+    history = "\n".join(text for _, text in chat.understand_calls[-1][1])
+    assert "Step 2: Open GlobalConnect and sign in again [1]" in history
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        "1. Reinstall the VPN client\n2. Call your manager",
+        "NO_ANSWER",
+    ],
+)
+def test_steps_that_cite_nothing_are_not_shown(
+    db_app: FastAPI, thoko: Person, chikondi: Person, steps: str
+) -> None:
+    troubleshooting(db_app, steps)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    message = reply(ask(chikondi, "The VPN won't connect"))
+
+    assert (message["kind"], message["evidence"], message["text"]) == ("answer", "not_found", None)
+
+
+def test_uncited_steps_are_dropped_and_the_rest_renumbered(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    troubleshooting(db_app, "1. Reinstall the drivers\n2. Open GlobalConnect [1]")
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    step = reply(ask(chikondi, "The VPN won't connect"))
+
+    assert (step["text"], step["step"]["number"], step["step"]["total"]) == (
+        "Open GlobalConnect [1]",
+        1,
+        1,
+    )
+    assert step["step"]["intro"] is None
+
+
+def test_a_cited_reply_without_steps_is_an_answer(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    troubleshooting(db_app, "Open GlobalConnect and sign in with your work account [1].")
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    message = reply(ask(chikondi, "The VPN won't connect"))
+
+    assert (message["kind"], message["evidence"], message["step"]) == ("answer", "answered", None)
+
+
+def test_the_documents_are_searched_with_the_understood_request(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    chat = troubleshooting(db_app, understand="KIND: fix\nSEARCH: GlobalConnect")
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    message = reply(ask(chikondi, "it won't let me in"))
+
+    assert message["kind"] == "step"
+    assert "Open GlobalConnect and sign in" in chat.prompts[0]
+    assert chat.prompts[0].endswith("Problem: it won't let me in")
+
+
+def test_a_vague_problem_gets_one_question_first(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    ask_once = "KIND: clarify\nSEARCH: printer\nASK: Which printer is it, and what does it show?"
+    chat = troubleshooting(db_app, understand=ask_once)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    conversation = ask(chikondi, "it's broken")
+
+    question = reply(conversation)
+    assert (question["kind"], question["text"]) == (
+        "clarify",
+        "Which printer is it, and what does it show?",
+    )
+    assert (question["evidence"], question["sources"], question["step"]) == (None, [], None)
+    # Asking needs no search and no answer.
+    assert chat.calls == []
+
+
+def test_clarifying_stops_after_two_questions_in_a_row(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    always = "KIND: clarify\nSEARCH: GlobalConnect\nASK: Which device is it?"
+    chat = troubleshooting(db_app, understand=always)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    conversation = ask(chikondi, "it's broken")
+    conversation = ask(chikondi, "my laptop", conversation["id"])
+    assert reply(conversation)["kind"] == "clarify"
+    conversation = ask(chikondi, "the work one", conversation["id"])
+
+    # Two questions asked: now it searches with what it has.
+    assert reply(conversation)["kind"] == "step"
+    assert len(chat.calls) == 1
+
+
+def test_a_question_asking_for_a_secret_is_never_sent(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    secret = "KIND: clarify\nSEARCH: GlobalConnect\nASK: What is your password?"
+    troubleshooting(db_app, understand=secret)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    conversation = ask(chikondi, "I can't sign in to the VPN")
+
+    assert reply(conversation)["kind"] == "step"
+    assert "password" not in str(conversation["messages"]).lower()
+
+
+def test_if_understanding_fails_the_message_is_answered_as_a_question(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    def down(_: str) -> str:
+        raise ChatError("The language model provider could not be reached.", transient=True)
+
+    chat = troubleshooting(db_app, "Open GlobalConnect [1].", understand=down)
+    upload(thoko, "vpn.md", VPN_GUIDE.encode())
+
+    message = reply(ask(chikondi, "How do I open GlobalConnect?"))
+
+    assert (message["kind"], message["evidence"]) == ("answer", "answered")
+    assert chat.prompts[0].endswith("Question: How do I open GlobalConnect?")
+
+
+def test_a_next_step_from_a_withdrawn_guide_is_not_shown(
+    db_app: FastAPI, thoko: Person, chikondi: Person
+) -> None:
+    troubleshooting(db_app)
+    document = upload(thoko, "vpn.md", VPN_GUIDE.encode())
+    conversation = ask(chikondi, "The VPN won't connect")
+
+    thoko.post(f"{DOCS}/{document['id']}/archive")
+    after = report(chikondi, conversation["id"], 1, "not_fixed")
+
+    end = reply(after)
+    assert (end["kind"], end["text"], end["step"]["number"]) == ("unresolved", None, 1)
+    assert "Open GlobalConnect and sign in again" not in str(after["messages"])

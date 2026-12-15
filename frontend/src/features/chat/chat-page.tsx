@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
 import { buttonVariants } from "@/components/ui/button";
 import { relativeTime } from "@/features/tickets/ticket-text";
-import type { Conversation } from "@/lib/api/agent";
+import { type Conversation, STEP_RESULT_LABEL, type StepResult } from "@/lib/api/agent";
 import { ApiError } from "@/lib/api/errors";
 
 import { Composer } from "./composer";
@@ -49,7 +49,14 @@ function ChatSession({ id }: { id: string | null }) {
     );
   }
 
-  const pending = ask.isPending ? ask.variables.question : null;
+  function reportStep(step: number, result: StepResult) {
+    if (id) ask.mutate({ conversationId: id, step, result });
+  }
+
+  // What the person just sent, shown at once while Copilot replies.
+  const sent = ask.isPending ? ask.variables : null;
+  const pending = sent && ("result" in sent ? STEP_RESULT_LABEL[sent.result] : sent.question);
+  const stepFailed = ask.isError && "result" in ask.variables;
   const composer = (
     <Composer
       value={draft}
@@ -61,7 +68,9 @@ function ChatSession({ id }: { id: string | null }) {
   );
   const sendError = ask.isError && (
     <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-[15px] text-danger-ink">
-      Copilot could not reply: {ask.error.message} Your question is back in the box; send it again.
+      {stepFailed
+        ? `That was not recorded: ${ask.error.message} The conversation below is as Copilot has it; try again.`
+        : `Copilot could not reply: ${ask.error.message} Your question is back in the box; send it again.`}
     </p>
   );
 
@@ -72,7 +81,7 @@ function ChatSession({ id }: { id: string | null }) {
           title={TITLE}
           subtitle="Ask about an IT problem in your own words. Answers come only from the approved IT documents you’re allowed to read, with their sources."
         />
-        {pending && <Exchange question={pending} />}
+        {pending && <Exchange sent={pending} searching />}
         {sendError}
         {composer}
         {!pending && <RecentConversations />}
@@ -113,7 +122,14 @@ function ChatSession({ id }: { id: string | null }) {
   return (
     <Column>
       <PageHeader title={TITLE} subtitle={conversation.data.title} actions={<NewConversation />} />
-      <Messages conversation={conversation.data} pending={pending} asking={ask.isPending} onAskAgain={send} />
+      <Messages
+        conversation={conversation.data}
+        pending={pending}
+        searching={sent !== null && !("result" in sent)}
+        asking={ask.isPending}
+        onAskAgain={send}
+        onStepResult={reportStep}
+      />
       {sendError}
       <div className="sticky bottom-0 -mx-1 bg-background px-1 pt-2 pb-4">{composer}</div>
     </Column>
@@ -132,14 +148,14 @@ function NewConversation() {
   );
 }
 
-/** A question on its way, and Copilot looking for the answer. */
-function Exchange({ question }: { question: string }) {
+/** What the person sent, on its way, and Copilot working on the reply. */
+function Exchange({ sent, searching }: { sent: string; searching: boolean }) {
   return (
     <>
-      <ChatBubble from="user">{question}</ChatBubble>
+      <ChatBubble from="user">{sent}</ChatBubble>
       <ChatBubble from="assistant">
         <p role="status" className="animate-pulse text-ink-3">
-          Looking through the IT documents…
+          {searching ? "Looking through the IT documents…" : "One moment…"}
         </p>
       </ChatBubble>
     </>
@@ -149,13 +165,17 @@ function Exchange({ question }: { question: string }) {
 function Messages({
   conversation,
   pending,
+  searching,
   asking,
   onAskAgain,
+  onStepResult,
 }: {
   conversation: Conversation;
   pending: string | null;
+  searching: boolean;
   asking: boolean;
   onAskAgain: (question: string) => void;
+  onStepResult: (step: number, result: StepResult) => void;
 }) {
   const latest = useRef<HTMLDivElement>(null);
   const count = conversation.messages.length + (pending ? 1 : 0);
@@ -183,9 +203,11 @@ function Messages({
             <ChatBubble from="assistant">
               <Reply
                 message={message}
+                messages={messages}
                 question={question}
                 asking={asking}
                 onAskAgain={isLast && question && !pending ? () => onAskAgain(question) : undefined}
+                onStepResult={onStepResult}
               />
             </ChatBubble>
           </div>
@@ -193,7 +215,7 @@ function Messages({
       })}
       {pending && (
         <div ref={latest} className="flex scroll-mt-6 flex-col gap-6">
-          <Exchange question={pending} />
+          <Exchange sent={pending} searching={searching} />
         </div>
       )}
     </section>
