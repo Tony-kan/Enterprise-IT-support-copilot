@@ -12,7 +12,7 @@ import {
   tokenResult,
 } from "./oidc";
 import { redisStore } from "./redis-store";
-import { safeReturnTo, signInErrorHref } from "./return-to";
+import { DEFAULT_RETURN_TO, safeReturnTo, signInErrorHref } from "./return-to";
 import { cookiesAreSecure, serverConfig } from "./server-config";
 import {
   LOGIN_STATE_TTL_SECONDS,
@@ -38,9 +38,18 @@ function failed(reason: SignInFailure, returnTo?: string): NextResponse {
   return response;
 }
 
+/**
+ * Marks the state of a sign-in that was started again by the callback (see
+ * `finishSignIn`), so a callback can start one only once and never loop.
+ */
+const RESTARTED_STATE_PREFIX = "restarted.";
+
 /** GET /auth/login: start the authorization-code flow with PKCE. */
-export async function startSignIn(request: NextRequest): Promise<NextResponse> {
-  const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
+export function startSignIn(request: NextRequest): Promise<NextResponse> {
+  return beginSignIn(safeReturnTo(request.nextUrl.searchParams.get("returnTo")));
+}
+
+async function beginSignIn(returnTo: string, { restarted = false } = {}): Promise<NextResponse> {
   let configuration: client.Configuration;
   try {
     configuration = await oidcConfiguration();
@@ -49,7 +58,7 @@ export async function startSignIn(request: NextRequest): Promise<NextResponse> {
     return failed("unavailable", returnTo);
   }
   const codeVerifier = client.randomPKCECodeVerifier();
-  const state = client.randomState();
+  const state = `${restarted ? RESTARTED_STATE_PREFIX : ""}${client.randomState()}`;
   const nonce = client.randomNonce();
   const loginId = await saveLoginState(redisStore, { codeVerifier, state, nonce, returnTo });
 
@@ -73,12 +82,34 @@ export async function startSignIn(request: NextRequest): Promise<NextResponse> {
   return response;
 }
 
+/**
+ * True when the provider signed the person in, but for a sign-in this browser
+ * no longer has: one left open past its ten minutes, or replaced by a later
+ * one (two tabs sent to sign-in at once share the one login cookie), or
+ * already finished.
+ */
+function isStaleSuccess(request: NextRequest): boolean {
+  const params = request.nextUrl.searchParams;
+  const state = params.get("state");
+  return params.has("code") && !!state && !state.startsWith(RESTARTED_STATE_PREFIX);
+}
+
 /** GET /auth/callback: finish sign-in and open a server-side session. */
 export async function finishSignIn(request: NextRequest): Promise<NextResponse> {
   const loginId = request.cookies.get(LOGIN_COOKIE)?.value;
   // Single use: a replayed or second callback finds nothing.
-  const login = loginId ? await takeLoginState(redisStore, loginId) : null;
-  if (!login) return failed("expired");
+  const pending = loginId ? await takeLoginState(redisStore, loginId) : null;
+  // A different state means the cookie now belongs to a later sign-in, started
+  // in another tab, and this one was replaced.
+  const login = pending?.state === request.nextUrl.searchParams.get("state") ? pending : null;
+  if (!login) {
+    // The code is discarded; it belongs to no sign-in this browser still has.
+    // Starting a new one is safe: whoever completes it signs in as themselves.
+    // The provider now has a session, so it usually comes straight back
+    // without asking again. A restarted sign-in that also fails is reported.
+    if (isStaleSuccess(request)) return beginSignIn(DEFAULT_RETURN_TO, { restarted: true });
+    return failed("expired");
+  }
 
   let configuration: client.Configuration;
   try {

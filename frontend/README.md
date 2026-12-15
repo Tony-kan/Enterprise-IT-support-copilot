@@ -53,7 +53,10 @@ The Next.js server is a backend-for-frontend
   the provider's page carries this app's design through a Keycloak theme
   (`infrastructure/keycloak/themes/itsc`), so people see one sign-in page in
   one design. A failed attempt lands on `/auth/error?error=…`, which explains
-  it and offers "Try again". Tokens are stored in Redis; the browser gets
+  it and offers "Try again". A successful return from the provider for a
+  sign-in this browser no longer holds (left open past ten minutes, or
+  replaced by one started in another tab) starts sign-in again once instead,
+  and lands on chat. Tokens are stored in Redis; the browser gets
   only a random session id in an httpOnly cookie. `POST /auth/logout` ends
   both the ITSC session and the provider's, then shows `/auth/signed-out`.
 - **Calling the API.** The browser calls `/api/v1/*` on this app. The route

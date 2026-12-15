@@ -93,8 +93,13 @@ async function signInStarted(returnTo = "/tickets") {
   return { response, loginId };
 }
 
-function callback(loginId: string | null) {
-  return new NextRequest(`${APP}/auth/callback?code=abc&state=xyz`, {
+/** The state the most recent sign-in sent to the provider, which it echoes back. */
+function lastState(): string {
+  return mocks.buildAuthorizationUrl.mock.lastCall?.[1].state ?? "never-started";
+}
+
+function callback(loginId: string | null, query = `code=abc&state=${lastState()}`) {
+  return new NextRequest(`${APP}/auth/callback?${query}`, {
     headers: loginId ? { cookie: `${LOGIN_COOKIE}=${loginId}` } : {},
   });
 }
@@ -170,21 +175,67 @@ describe("finishSignIn", () => {
     expect(checks.pkceCodeVerifier).toBeTruthy();
   });
 
-  it("refuses a callback that no sign-in started", async () => {
+  it("starts sign-in again, once, when the provider signed the person in for a sign-in this browser no longer has", async () => {
     const response = await finishSignIn(callback(null));
+
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.origin).toBe("http://idp.test");
+    expect(location.searchParams.get("state")).toMatch(/^restarted\./);
+    expect(cookie(response, LOGIN_COOKIE)).toBeDefined();
+    expect(cookie(response, SESSION_COOKIE)).toBeUndefined();
+    expect(mocks.authorizationCodeGrant).not.toHaveBeenCalled();
+  });
+
+  it("finishes the restarted sign-in and lands on the default page", async () => {
+    mocks.authorizationCodeGrant.mockResolvedValue(tokenResponse());
+    const restarted = await finishSignIn(callback(null));
+    const loginId = cookie(restarted, LOGIN_COOKIE)?.split(";")[0].split("=")[1] ?? "";
+    const state = new URL(restarted.headers.get("location") ?? "").searchParams.get("state");
+
+    const response = await finishSignIn(callback(loginId, `code=def&state=${state}`));
+
+    expect(response.headers.get("location")).toBe(`${APP}/chat`);
+    expect(cookie(response, SESSION_COOKIE)).toBeDefined();
+  });
+
+  it("reports a restarted sign-in that comes back stale as well, rather than looping", async () => {
+    const response = await finishSignIn(callback(null, "code=abc&state=restarted.xyz"));
+
+    expect(response.headers.get("location")).toBe(`${APP}/auth/error?error=expired`);
+    expect(cookie(response, LOGIN_COOKIE)).not.toMatch(/^itsc_login=[^;]/);
+  });
+
+  it("starts sign-in again when another tab's later sign-in replaced this one", async () => {
+    mocks.authorizationCodeGrant.mockResolvedValue(tokenResponse());
+    await signInStarted("/search");
+    const { loginId } = await signInStarted("/chat");
+
+    const response = await finishSignIn(callback(loginId, "code=abc&state=from-the-first-tab"));
+
+    expect(new URL(response.headers.get("location") ?? "").searchParams.get("state")).toMatch(/^restarted\./);
+    expect(cookie(response, SESSION_COOKIE)).toBeUndefined();
+    expect(mocks.authorizationCodeGrant).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an error from the provider", "error=access_denied&state=xyz"],
+    ["no code", "state=xyz"],
+    ["no state", "code=abc"],
+  ])("reports a callback no sign-in started, with %s, as expired", async (_case, query) => {
+    const response = await finishSignIn(callback(null, query));
 
     expect(response.headers.get("location")).toBe(`${APP}/auth/error?error=expired`);
     expect(mocks.authorizationCodeGrant).not.toHaveBeenCalled();
   });
 
-  it("refuses a replayed callback", async () => {
+  it("never exchanges a replayed callback's code", async () => {
     mocks.authorizationCodeGrant.mockResolvedValue(tokenResponse());
     const { loginId } = await signInStarted();
     await finishSignIn(callback(loginId));
 
     const replay = await finishSignIn(callback(loginId));
 
-    expect(replay.headers.get("location")).toBe(`${APP}/auth/error?error=expired`);
+    expect(mocks.authorizationCodeGrant).toHaveBeenCalledTimes(1);
     expect(cookie(replay, SESSION_COOKIE)).toBeUndefined();
   });
 
