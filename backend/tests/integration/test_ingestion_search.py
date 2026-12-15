@@ -13,7 +13,6 @@ import asyncio
 import os
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -23,13 +22,11 @@ from sqlalchemy import Engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.embeddings import NOT_CONFIGURED as EMBEDDING_NOT_CONFIGURED
-from app.core.embeddings import Embedder
 from app.db.session import create_session_factory
 from app.embed_missing import versions_to_embed
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser, DepartmentRef
 from app.modules.ingestion.queue import NOT_CONFIGURED, NOT_STARTED
-from app.modules.ingestion.service import process_version
 from app.modules.retrieval.service import (
     HIGHLIGHT_END,
     HIGHLIGHT_START,
@@ -40,6 +37,15 @@ from app.modules.retrieval.service import (
 from tests.embedding_support import DownEmbedder, TopicEmbedder
 from tests.files_support import docx, pdf_with_text
 from tests.identity_support import TokenIssuer
+from tests.integration.library import (
+    DOCS,
+    VPN_GUIDE,
+    DownQueue,
+    InlineQueue,
+    finance_id,
+    person,
+    upload,
+)
 from tests.integration.people import Person
 from tests.storage_support import MemoryObjectStore
 
@@ -51,37 +57,7 @@ pytestmark = [
     pytest.mark.usefixtures("clean_database"),
 ]
 
-DOCS = "/api/v1/knowledge/documents"
 SEARCH = "/api/v1/retrieval/search"
-
-
-class InlineQueue:
-    """Processes a version at once, as the worker would."""
-
-    def __init__(self, store: MemoryObjectStore) -> None:
-        self.store = store
-        self.embedder: Embedder | None = None
-        self.queued: list[uuid.UUID] = []
-
-    def enqueue(self, version_id: uuid.UUID) -> None:
-        self.queued.append(version_id)
-        asyncio.run(self._process(version_id))
-
-    async def _process(self, version_id: uuid.UUID) -> None:
-        assert TEST_DATABASE_URL is not None
-        engine = create_async_engine(TEST_DATABASE_URL)
-        try:
-            async with create_session_factory(engine)() as session:
-                await process_version(
-                    session, self.store, self.embedder, version_id, now=datetime.now(UTC)
-                )
-        finally:
-            await engine.dispose()
-
-
-class DownQueue:
-    def enqueue(self, version_id: uuid.UUID) -> None:
-        raise ConnectionError("broker down")
 
 
 @pytest.fixture
@@ -100,16 +76,6 @@ def client(db_app: FastAPI, store: MemoryObjectStore, queue: InlineQueue) -> Ite
     db_app.state.processing_queue = queue
     with TestClient(db_app) as test_client:
         yield test_client
-
-
-def person(
-    client: TestClient, issuer: TokenIssuer, username: str, department: str, roles: list[str] | None
-) -> Person:
-    someone = Person(
-        client, issuer, username, name=username.title(), department=department, roles=roles
-    )
-    someone.me()
-    return someone
 
 
 @pytest.fixture
@@ -133,13 +99,6 @@ def tamanda(client: TestClient, token_issuer: TokenIssuer) -> Person:
     return person(client, token_issuer, "tamanda.chirwa", "Finance and Accounting", ["employee"])
 
 
-def upload(admin: Person, filename: str, data: bytes, **fields: Any) -> dict[str, Any]:
-    response = admin.upload(DOCS, filename, data, **fields)
-    assert response.status_code == 201, response.text
-    body: dict[str, Any] = response.json()
-    return body
-
-
 def searched(viewer: Person, q: str) -> dict[str, Any]:
     response = viewer.get(SEARCH, q=q)
     assert response.status_code == 200, response.text
@@ -159,22 +118,6 @@ def meaning(db_app: FastAPI, queue: InlineQueue) -> TopicEmbedder:
     queue.embedder = embedder
     db_app.state.embedder = embedder
     return embedder
-
-
-def finance_id(admin: Person) -> str:
-    return str(
-        next(
-            d["id"]
-            for d in admin.get("/api/v1/knowledge/options").json()["departments"]
-            if d["name"] == "Finance and Accounting"
-        )
-    )
-
-
-VPN_GUIDE = (
-    "# VPN guide\nInstall the client first.\n\n"
-    "## Connecting\nOpen GlobalConnect and sign in with your work account.\n"
-)
 
 
 # ---- Processing ---------------------------------------------------------------------

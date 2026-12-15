@@ -81,6 +81,12 @@ class Settings(BaseSettings):
     # local server. Embeddings use these too unless EMBEDDING_* overrides them.
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
+    # The model that writes answers (docs/adr/0016). When unset, chat still
+    # searches and shows the documents it found, but writes no answer.
+    llm_chat_model: str | None = None
+    # Seconds to wait for an answer, and retries on rate limits and errors.
+    llm_timeout_seconds: float = Field(default=60.0, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
 
     # Embeddings for search by meaning. When EMBEDDING_MODEL is unset, search
     # is keyword-only and says so.
@@ -124,6 +130,7 @@ class Settings(BaseSettings):
     @field_validator(
         "llm_base_url",
         "llm_api_key",
+        "llm_chat_model",
         "embedding_model",
         "embedding_base_url",
         "embedding_api_key",

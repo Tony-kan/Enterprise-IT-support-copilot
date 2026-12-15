@@ -1,38 +1,85 @@
 "use client";
 
-import { ArrowUp } from "lucide-react";
+import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { QUESTION_MAX, QUESTION_MIN } from "@/lib/api/agent";
 import { cn } from "@/lib/utils";
 
 /**
- * Message box. Visual only in the prototype: nothing reads what is typed.
- * The send button is not filled: a step's primary option is the one filled
- * button in view (docs/design/frontend-prototype.md §11.3).
- * TODO: send the message to the conversation API once it exists.
+ * Where the person types. Enter sends; Shift+Enter starts a new line. The
+ * text is the parent's, so a question that failed to send comes back here.
  */
-export function Composer({ id = "composer", className }: { id?: string; className?: string }) {
+export function Composer({
+  value,
+  onChange,
+  onSend,
+  sending,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSend: (question: string) => void;
+  sending: boolean;
+  placeholder: string;
+  className?: string;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  function send(event?: FormEvent) {
+    event?.preventDefault();
+    if (sending) return;
+    const question = value.trim();
+    if (question.length < QUESTION_MIN) {
+      setError("Describe the problem in a few words first.");
+      ref.current?.focus();
+      return;
+    }
+    setError(null);
+    onSend(question);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) send(event);
+  }
+
   return (
-    <form
-      className={cn(
-        "flex items-center gap-1 rounded-2xl border border-line-input bg-surface py-1 pr-1 pl-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-terra",
-        className,
-      )}
-      onSubmit={(event) => event.preventDefault()}
-    >
-      <label htmlFor={id} className="sr-only">
-        Message Copilot
+    <form noValidate onSubmit={send} className={cn("flex flex-col gap-1.5", className)}>
+      <label htmlFor="chat-question" className="sr-only">
+        Your question
       </label>
-      <input
-        id={id}
-        type="text"
-        autoComplete="off"
-        placeholder="Reply, or describe a different problem…"
-        className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted-foreground focus-visible:outline-none"
-      />
-      <Button type="submit" variant="ghost" size="icon-touch" className="text-terra-text" aria-label="Send">
-        <ArrowUp aria-hidden />
-      </Button>
+      <div className="flex items-end gap-2 rounded-2xl border border-line-input bg-surface p-2 focus-within:border-terra">
+        <textarea
+          id="chat-question"
+          ref={ref}
+          rows={2}
+          maxLength={QUESTION_MAX}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => {
+            onChange(event.target.value);
+            if (error) setError(null);
+          }}
+          onKeyDown={onKeyDown}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "chat-question-error" : "chat-question-hint"}
+          className="max-h-48 min-h-11 flex-1 resize-none bg-transparent px-2 py-2 text-base text-ink outline-none placeholder:text-muted-foreground"
+        />
+        <Button type="submit" size="touch" disabled={sending}>
+          {sending ? "Asking…" : "Ask"}
+        </Button>
+      </div>
+      {error ? (
+        <p id="chat-question-error" className="text-sm font-semibold text-danger-ink">
+          {error}
+        </p>
+      ) : (
+        <p id="chat-question-hint" className="text-[13px] text-muted-foreground max-sm:sr-only">
+          Enter to send, Shift+Enter for a new line. Never type a password here.
+        </p>
+      )}
     </form>
   );
 }

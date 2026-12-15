@@ -83,6 +83,13 @@ reached, documents stay searchable by keyword, and the library says why.
 
 To measure retrieval, see [evaluation.md](evaluation.md).
 
+### Answers in chat
+
+Chat answers from the documents with `LLM_CHAT_MODEL`
+([ADR 0016](adr/0016-grounded-answers-with-cited-sources.md)), using the
+same `LLM_API_KEY`. Without it, chat still searches and lists the documents
+it found, but writes no answer. Restart the API after changing it.
+
 ## Running from the repository root
 
 After each application has been set up once (above), the root `package.json`

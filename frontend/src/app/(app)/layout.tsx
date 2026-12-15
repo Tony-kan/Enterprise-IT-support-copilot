@@ -15,9 +15,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <Separator orientation="vertical" className="max-sm:hidden data-vertical:h-4 data-vertical:self-auto" />
           {/* PROJECT_OVERVIEW.md §20.11: keep what works apart from what is shown. */}
           <p className="text-sm text-muted-foreground">
-            <span className="font-semibold text-ink-3">Prototype.</span> Sign-in, tickets, the
-            knowledge library and search are real. Chat, the incident workspace and analytics use
-            sample data for the fictional CRDG and save nothing.
+            <span className="font-semibold text-ink-3">Prototype.</span> Sign-in, chat, tickets, the
+            knowledge library and search are real. The incident workspace and analytics use sample
+            data for the fictional CRDG and save nothing.
           </p>
         </header>
         {/* Always renders the page; each page applies its own role gate (AreaGate). */}

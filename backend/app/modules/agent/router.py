@@ -1,3 +1,112 @@
-from fastapi import APIRouter
+import uuid
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+
+from app.core.errors import Problem
+from app.core.llm import ChatModel
+from app.db.session import SessionDep
+from app.modules.agent import service
+from app.modules.agent.schemas import (
+    ConversationDetail,
+    ConversationList,
+    ConversationSummary,
+    Question,
+)
+from app.modules.identity.dependencies import require_any_role
+from app.modules.identity.principal import Role
+from app.modules.identity.service import CurrentUser
+from app.modules.retrieval.router import EmbedderDep
 
 router = APIRouter(prefix="/agent", tags=["agent"])
+
+# Chat is for employees (PROJECT_OVERVIEW.md §5.1); IT staff hold that role too.
+Asker = Annotated[CurrentUser, Depends(require_any_role(Role.EMPLOYEE))]
+
+ERRORS: dict[int | str, dict[str, Any]] = {
+    401: {"model": Problem, "description": "No valid access token"},
+    403: {"model": Problem, "description": "The caller does not hold the employee role"},
+}
+CONVERSATION_ERRORS: dict[int | str, dict[str, Any]] = {
+    **ERRORS,
+    404: {"model": Problem, "description": "No such conversation, or not the caller's"},
+}
+
+
+def chat_model(request: Request) -> ChatModel | None:
+    model: ChatModel | None = request.app.state.chat_model
+    return model
+
+
+ChatDep = Annotated[ChatModel | None, Depends(chat_model)]
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+async def _detail(
+    session: SessionDep, user: CurrentUser, conversation_id: uuid.UUID
+) -> ConversationDetail:
+    view = await service.get_conversation(session, user, conversation_id)
+    return ConversationDetail.of(view, today=_now().date())
+
+
+@router.get("/conversations", responses=ERRORS)
+async def list_conversations(
+    user: Asker, session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 30
+) -> ConversationList:
+    """The caller's conversations, most recent first."""
+    rows = await service.list_conversations(session, user, limit=limit)
+    return ConversationList(
+        conversations=[
+            ConversationSummary(id=c.id, title=c.title, updated_at=c.updated_at) for c in rows
+        ]
+    )
+
+
+@router.post("/conversations", status_code=status.HTTP_201_CREATED, responses=ERRORS)
+async def start_conversation(
+    body: Question,
+    user: Asker,
+    session: SessionDep,
+    embedder: EmbedderDep,
+    chat: ChatDep,
+    response: Response,
+) -> ConversationDetail:
+    """Ask a first question. The reply is grounded in documents the caller may read."""
+    conversation_id = await service.start_conversation(
+        session, user, body.question.strip(), embedder=embedder, chat=chat, now=_now()
+    )
+    response.headers["Location"] = f"{router.prefix}/conversations/{conversation_id}"
+    return await _detail(session, user, conversation_id)
+
+
+@router.get("/conversations/{conversation_id}", responses=CONVERSATION_ERRORS)
+async def get_conversation(
+    conversation_id: uuid.UUID, user: Asker, session: SessionDep
+) -> ConversationDetail:
+    return await _detail(session, user, conversation_id)
+
+
+@router.post("/conversations/{conversation_id}/messages", responses=CONVERSATION_ERRORS)
+async def ask(
+    conversation_id: uuid.UUID,
+    body: Question,
+    user: Asker,
+    session: SessionDep,
+    embedder: EmbedderDep,
+    chat: ChatDep,
+) -> ConversationDetail:
+    """Ask a follow-up question in one of the caller's conversations."""
+    await service.ask(
+        session,
+        user,
+        conversation_id,
+        body.question.strip(),
+        embedder=embedder,
+        chat=chat,
+        now=_now(),
+    )
+    return await _detail(session, user, conversation_id)

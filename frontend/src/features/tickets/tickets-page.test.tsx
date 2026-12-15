@@ -218,6 +218,15 @@ describe("New ticket", () => {
     expect(push).toHaveBeenCalledWith("/tickets?ticket=INC-1042");
   });
 
+  it("starts from the question chat could not answer", async () => {
+    search = new URLSearchParams({ details: "How do I reset the label printer?" });
+    renderTickets("new");
+
+    const details = (await screen.findByLabelText("What’s happening?")) as HTMLTextAreaElement;
+    expect(details.value).toBe("How do I reset the label printer?");
+    expect(screen.getByText(/Your question from chat is filled in/)).toBeTruthy();
+  });
+
   it("keeps the text and explains when the ticket was not logged", async () => {
     services.raiseTicket.mockRejectedValue(new ApiError({ kind: "network", message: "The server could not be reached." }));
     renderTickets("new");

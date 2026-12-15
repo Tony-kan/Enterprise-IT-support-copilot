@@ -24,3 +24,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0013](0013-document-storage-through-the-s3-api.md) | Document storage through the S3 API, SeaweedFS locally | Accepted |
 | [0014](0014-background-processing-and-keyword-search.md) | Background document processing with Celery, keyword search in PostgreSQL | Accepted |
 | [0015](0015-hybrid-retrieval-with-gemini-embeddings.md) | Hybrid retrieval: Gemini embeddings in pgvector, fused with keyword search | Accepted |
+| [0016](0016-grounded-answers-with-cited-sources.md) | Grounded answers in chat, with cited sources and a named evidence state | Accepted |

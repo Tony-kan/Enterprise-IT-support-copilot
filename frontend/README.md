@@ -99,6 +99,7 @@ src/
 │   └── ui/                # shadcn/ui components
 ├── features/
 │   ├── identity/          # useCurrentUser()
+│   ├── chat/              # Chat with Copilot: conversation, composer, replies by evidence state
 │   ├── tickets/           # My tickets: list, detail, new ticket, hooks, text helpers
 │   ├── knowledge/         # Knowledge library: list, detail, document form, versions, processing
 │   ├── search/            # Search knowledge: query, highlighted passages
@@ -120,7 +121,7 @@ src/
 ### Prototype screens and sample data
 
 Screens read data through `src/services`, whose functions return Promises.
-`tickets.ts`, `knowledge.ts` and `retrieval.ts` call the backend. The others still resolve the fixtures in
+`agent.ts`, `tickets.ts`, `knowledge.ts` and `retrieval.ts` call the backend. The others still resolve the fixtures in
 `src/mocks`: invented figures for the fictional Chuma Retail & Distribution
 Group in Malawi. When the backend gains
 an endpoint, its service switches to `api` and the screen stays as it is. The

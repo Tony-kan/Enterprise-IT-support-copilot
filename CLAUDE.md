@@ -44,9 +44,18 @@ Processing embeds each passage with Gemini (`gemini-embedding-2`, through its
 OpenAI-compatible endpoint) into pgvector; search fuses keyword and meaning
 rankings, both inside the permission rule, and falls back to keywords (and
 says so) when the model is unreachable. `pnpm eval:retrieval` measures it on
-a fictional question set ([docs/evaluation.md](docs/evaluation.md)). No
-answers are generated yet. Every other capability in the overview is
-*planned*, not built.
+a fictional question set ([docs/evaluation.md](docs/evaluation.md)).
+
+**Implemented:** grounded answers in chat (roadmap step 6, overview §7.4,
+§18.7; [ADR 0016](docs/adr/0016-grounded-answers-with-cited-sources.md)).
+Employees ask in their own words; the backend searches what they may read,
+asks the chat model (Gemini `gemini-3.5-flash-lite`, OpenAI-compatible
+endpoint) to answer only from those passages with `[n]` citations, and
+checks the reply itself. Every reply carries an evidence state (answered,
+not found, search unavailable, answer unavailable); an answer that cites
+nothing is not shown. Conversations are private to their owner. There is no
+LangGraph agent yet. Every other capability in the overview is *planned*,
+not built.
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and a clickable **prototype** of the screens, built one screen per step
@@ -54,9 +63,9 @@ answers are generated yet. Every other capability in the overview is
   Prototype screens run on sample data (`src/mocks`) through `src/services`;
   they are not features. Areas not yet built show a planned placeholder. Call
   the backend only through `api` in `src/lib/api` (Zod-validated, rejects with
-  `ApiError`). My tickets (`/tickets`), the ticket queue (`/queue`), the
-  knowledge library (`/knowledge`) and search (`/search`) run on the
-  backend. Sign-in is real: the Next.js server is a backend-for-frontend
+  `ApiError`). Chat (`/chat`), my tickets (`/tickets`), the ticket queue
+  (`/queue`), the knowledge library (`/knowledge`) and search (`/search`)
+  run on the backend. Sign-in is real: the Next.js server is a backend-for-frontend
   (`src/lib/auth`, `src/app/auth`, `src/app/api/v1`) that keeps tokens in a
   Redis session and forwards API calls with the access token. Each page wraps
   its content in `AreaGate` (UX only). See `frontend/README.md`.
@@ -74,8 +83,10 @@ answers are generated yet. Every other capability in the overview is
   rule (`permissions.py`) and S3 storage (`app/core/storage.py`). `ingestion`
   (extraction, chunking, the Celery queue; worker in `app/worker.py`) and
   `retrieval` (permission-filtered hybrid search) are built; embeddings go
-  through `app/core/embeddings.py`. Other modules have no routes yet.
-  LangGraph is not installed. See `backend/README.md` for layout and
+  through `app/core/embeddings.py`. `agent` holds conversations and
+  grounded answers (`answering.py`, `service.py`); the chat model goes
+  through `app/core/llm.py`. Other modules have no routes yet. LangGraph is
+  not installed. See `backend/README.md` for layout and
   commands, and `backend/evaluation/` for the retrieval evaluation.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
   Redis 8 (frontend sessions, Celery broker), Keycloak 26 (local identity provider, realm
@@ -236,7 +247,11 @@ extraction, PostgreSQL full-text search for keyword search
 embeddings through any OpenAI-compatible endpoint with `langchain-openai`
 (Gemini for now), vectors in pgvector, hybrid search by reciprocal rank
 fusion
-([ADR 0015](docs/adr/0015-hybrid-retrieval-with-gemini-embeddings.md)).
+([ADR 0015](docs/adr/0015-hybrid-retrieval-with-gemini-embeddings.md));
+the chat model through the same kind of endpoint with `langchain-openai`'s
+`ChatOpenAI` (Gemini `gemini-3.5-flash-lite`), answers as plain text with
+citations checked by the application
+([ADR 0016](docs/adr/0016-grounded-answers-with-cited-sources.md)).
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation

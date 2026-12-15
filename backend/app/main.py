@@ -9,6 +9,7 @@ from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.embeddings import create_embedder
 from app.core.errors import register_exception_handlers
+from app.core.llm import create_chat_model
 from app.core.storage import create_object_store
 from app.db.session import create_engine, create_session_factory
 from app.modules.identity.tokens import RemoteSigningKeys, TokenVerifier
@@ -52,6 +53,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.processing_queue = create_queue(settings)
     # Embeds search queries. None when EMBEDDING_MODEL is unset: keyword only.
     app.state.embedder = create_embedder(settings)
+    # Writes answers in chat. None when LLM_CHAT_MODEL is unset: chat then
+    # offers the documents it found, without an answer.
+    app.state.chat_model = create_chat_model(settings)
     app.state.token_verifier = TokenVerifier(
         settings,
         RemoteSigningKeys(

@@ -16,43 +16,6 @@ export type Organization = {
   shortName: string;
 };
 
-// ── Chat ────────────────────────────────────────────────────────────────────
-
-export type ScenarioId = "A" | "B" | "C" | "D";
-
-export type Source = { id: string; title: string };
-
-export type StepOptionKind = "next" | "resolved" | "ticket";
-
-export type StepOption = { label: string; kind: StepOptionKind; primary?: boolean };
-
-/** `src` is shown only in the chat's details panel, not on each step. */
-export type Step = { title: string; body: string; src: string; options: StepOption[] };
-
-export type Scenario = {
-  id: ScenarioId;
-  /** Short name on the prototype's demo switcher. */
-  demoLabel: string;
-  ask: string;
-  intro: string;
-  category: string;
-  priority: string;
-  /** Kept for IT screens and analytics; not shown to employees. */
-  confidence: number;
-  guard: string;
-  sources: Source[];
-  steps: Step[];
-  resolved: string;
-  ticket: {
-    heading: string;
-    id: string;
-    team: string;
-    priority: string;
-    next: string;
-    note: string;
-  };
-};
-
 // ── Incident workspace ──────────────────────────────────────────────────────
 
 export type QueueItem = {

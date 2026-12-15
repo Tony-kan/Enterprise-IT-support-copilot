@@ -13,6 +13,8 @@ import { DEMO_TICKET_TEXT } from "@/mocks/tickets";
 import { IMPACT_LABEL, PRIORITY_LABEL } from "./ticket-text";
 import { useRaiseTicket } from "./use-tickets";
 
+const DETAILS_MAX = 5000;
+
 const IMPACT_OPTIONS: { value: Impact; label: string }[] = [
   { value: "me", label: "Just me" },
   { value: "team", label: "My team" },
@@ -33,7 +35,11 @@ export function NewTicketForm({
   onOpen: (ref: string) => void;
 }) {
   const params = useSearchParams();
-  const [details, setDetails] = useState(() => (isDemoMode(params.get("demo")) ? DEMO_TICKET_TEXT : ""));
+  const fromChat = params.has("details");
+  // ?details= carries a question chat could not answer, so it is not typed twice.
+  const [details, setDetails] = useState(
+    () => params.get("details")?.slice(0, DETAILS_MAX) ?? (isDemoMode(params.get("demo")) ? DEMO_TICKET_TEXT : ""),
+  );
   // "Just me" by default: an untouched form never raises the priority.
   const [impact, setImpact] = useState<Impact>("me");
   const [error, setError] = useState<string | null>(null);
@@ -86,13 +92,19 @@ export function NewTicketForm({
         <h2 id="new-heading" className="text-[28px] leading-tight font-bold text-ink">
           New ticket
         </h2>
-        <p className="text-[15px] text-muted-foreground">
-          Faster option:{" "}
-          <Link href="/chat" className="text-terra-text underline underline-offset-[3px]">
-            ask Copilot in chat
-          </Link>
-          . It can often fix things in minutes.
-        </p>
+        {fromChat ? (
+          <p className="text-[15px] text-muted-foreground">
+            Your question from chat is filled in. Add anything else IT should know.
+          </p>
+        ) : (
+          <p className="text-[15px] text-muted-foreground">
+            Faster option:{" "}
+            <Link href="/chat" className="text-terra-text underline underline-offset-[3px]">
+              ask Copilot in chat
+            </Link>
+            . It can often answer from the IT documents straight away.
+          </p>
+        )}
       </div>
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-5">
@@ -104,7 +116,7 @@ export function NewTicketForm({
             id="ticket-details"
             ref={detailsRef}
             rows={4}
-            maxLength={5000}
+            maxLength={DETAILS_MAX}
             value={details}
             onChange={(event) => setDetails(event.target.value)}
             placeholder="e.g. Till 3 says “card reader not found”. I restarted it twice."

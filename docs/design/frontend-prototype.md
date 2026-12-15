@@ -6,10 +6,11 @@ Copilot in running text (it was called Copilot until 2026-12-14); CRDG, the fict
 [PROJECT_OVERVIEW.md §6](../../PROJECT_OVERVIEW.md#6-fictional-reference-customer),
 is the organization it runs for.
 
-**Status:** a prototype. Every screen runs on typed sample data in
-`frontend/src/mocks`, read through `frontend/src/services`. Nothing calls the
-backend except the readiness card on Administration, no model produces
-Copilot's replies, and nothing is saved. The UI says so in its header. Each
+**Status:** a prototype, being replaced screen by screen. Chat, my tickets,
+the ticket queue, the knowledge library and search now run on the backend,
+and a model writes Copilot's answers (roadmap step 6). The other screens run
+on typed sample data in `frontend/src/mocks`, read through
+`frontend/src/services`, and save nothing. The UI says so in its header. Each
 screen is replaced, service by service, as the backend gains the endpoints.
 
 This document adapts a design handed over as a standalone build spec. Where
@@ -108,8 +109,7 @@ emoji. Product mark: `<ProductMark />`.
 | Route | Screen | Sidebar group |
 |---|---|---|
 | `/` | Redirects to `/chat` | — |
-| `/chat` | Chat with Copilot | For employees |
-| `/m/chat` | Mobile chat (scenario D, outside the shell) | — |
+| `/chat` | Chat with Copilot (live since roadmap step 6; `?c=` opens a conversation) | For employees |
 | `/tickets` | My tickets | For employees |
 | `/tickets/new` | Raise a ticket | For employees |
 | `/search` | Search knowledge (live since roadmap step 4) | For employees |
@@ -184,6 +184,37 @@ screen that needs it.
 > below. Where the two differ, §11 wins.
 
 ### 5.1 Chat with Copilot (`/chat`): workflows A–D
+
+**Live since roadmap step 6** ([ADR 0016](../adr/0016-grounded-answers-with-cited-sources.md)).
+The scenario prototype described below was removed: the switcher, sample
+scenarios, step cards, outcome cards, the state machine and `/m/chat`. Chat
+now answers from the approved documents the person may read. What remains
+below is the design reference for guided troubleshooting (§7.5), which
+returns in roadmap step 7. The built screen:
+
+- One centred column of at most 720px. The header is "Chat with Copilot",
+  with the conversation's title and a "New conversation" link once one is
+  open.
+- A new conversation shows the composer and the person's earlier
+  conversations. If that list fails to load, the screen says so and offers
+  a retry; it does not show the person as having none.
+- Composer: a textarea of 2-2000 characters. Enter sends and Shift+Enter
+  starts a new line. The hint says never to type a password. A question that
+  fails to send goes back in the box, with an alert.
+- While Copilot works, the question shows at once with "Looking through the
+  IT documents…" (`role="status"`).
+- Each reply is worded from its evidence state; only `answered` shows model
+  text. Citations `[n]` link to the numbered sources below the answer. Each
+  source shows its title, its section and page, and "Open the document", or
+  that it is no longer available. A warning appears when a cited document is
+  past its review date. A note appears when matching by meaning was
+  unavailable.
+- `not_found` offers "Raise a ticket", which opens `/tickets/new` with the
+  question filled in (`?details=`). `search_unavailable` and
+  `answer_unavailable` offer "Ask again" on the latest reply.
+  `answer_unavailable` lists the documents found.
+- The composer stays at the bottom of the viewport (`sticky`) at every
+  width.
 
 Two columns that wrap: conversation (`flex: 999 1 520px`) and the "What Copilot
 is doing" rail (`flex: 1 1 300px`, `bg-surface-2`, left border).
@@ -314,6 +345,9 @@ what follows was the prototype's starting point. Differences:
     (`CATEGORY_TEAM`): Store Systems for tills, PIN pads and scanners.
 
 ### 5.3 Mobile chat (`/m/chat`, 390×844 reference)
+
+**Removed in roadmap step 6**, with the scenario prototype. `/chat` works at
+every width. This section is kept as a reference for step 7.
 
 Scenario D only, full-height column, outside the app shell:
 
@@ -517,9 +551,10 @@ its own:
 
 - Every route renders; the sidebar highlights the right item with
   `aria-current="page"` and shows the right person for employee and IT routes.
-- Chat: every scenario reaches every outcome its options allow; the status
-  pill, dots, rail stages and "N of M steps tried" stay in step; switching
-  scenario resets; "Start this scenario again" works.
+- Chat (prototype, removed in roadmap step 6): every scenario reaches every
+  outcome its options allow; the status pill, dots, rail stages and "N of M
+  steps tried" stay in step; switching scenario resets; "Start this scenario
+  again" works.
 - Scenario D's ticket card links to `/tickets`, where INC-48213 is selected
   with the matching summary and log.
 - New ticket: the duplicate banner shows; the impact choice changes the

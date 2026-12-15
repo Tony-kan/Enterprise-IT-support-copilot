@@ -58,9 +58,16 @@ Production disables both.
 | `POST` | `/api/v1/knowledge/documents/{id}/reprocess` | IT admin | Process the current version again. | Implemented |
 | `GET` | `/api/v1/retrieval/search` | Any role | Search the documents the caller may read, by keyword and by meaning. `q` (2-200 characters), `limit` (1-50, default 10). | Implemented |
 
+| `GET` | `/api/v1/agent/conversations` | `employee` | The caller's conversations, most recent first: `{conversations: [{id, title, updated_at}]}`. `limit` (1-100, default 30). | Implemented |
+| `POST` | `/api/v1/agent/conversations` | `employee` | Ask a first question: `{question}` (2-2000 characters). 201 with the conversation, answered, and a `Location` header. | Implemented |
+| `GET` | `/api/v1/agent/conversations/{id}` | Owner | One conversation with its messages and sources. | Implemented |
+| `POST` | `/api/v1/agent/conversations/{id}/messages` | Owner | Ask a follow-up: `{question}`. 200 with the whole conversation. | Implemented |
+
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
 `it_administrator`. Module routers are also mounted under
-`/api/v1/ingestion`, `/agent` and `/admin`, with no routes yet.
+`/api/v1/ingestion` and `/admin`, with no routes yet. "Owner" means the
+person who started the conversation; anyone else, administrators included,
+gets 404 `conversation_not_found`.
 
 ### Tickets
 
@@ -177,6 +184,40 @@ result has `document_id`, `title`, `version`, `heading`, `page`, `snippet`,
 - **Limits.** At most two passages per document; an empty list when nothing
   matches. A query of only common words ("the and of") matches nothing by
   keyword.
+
+### Chat
+
+A conversation is `{id, title, created_at, updated_at, messages}`; `title`
+is the first question, shortened. Each message has `id`, `speaker` (`user`
+or `assistant`), `text`, `evidence`, `semantic`, `created_at` and `sources`.
+Answers are written only from documents the caller may read
+([ADR 0016](../adr/0016-grounded-answers-with-cited-sources.md)).
+
+- **`evidence`** (assistant messages only) says what stands behind the
+  reply (§18.7). Word the reply from it; show `text` only for `answered`.
+  - `answered`: `text` is the answer, citing its sources as `[n]`.
+  - `not_found`: no approved document the caller may read answers it. A
+    restricted document reads exactly like none. `text` is null.
+  - `search_unavailable`: the documents could not be searched, so it is not
+    known whether they cover the question. Offer to ask again.
+  - `answer_unavailable`: documents were found (`sources`), but no answer
+    could be written just now. Show them and offer to ask again.
+- **`semantic`** is the same as in search: whether matching by meaning took
+  part in finding the sources.
+- **`sources`** are the passages given to the model, numbered as the answer
+  cites them: `number`, `document_id`, `title`, `version`, `heading`,
+  `page`, `last_reviewed_on`, `review_due`, `cited` and `available`.
+  - `cited`: the answer relies on it. List only cited sources under an
+    answer.
+  - `review_due`: the document is past its review date, so the answer may
+    be out of date.
+  - `available`: the caller may still open the document; it may have been
+    archived or restricted since the answer.
+- **Text** is plain text: paragraphs, numbered steps ("1.") and `[n]`.
+  Render it as text, never as HTML or Markdown.
+- **Timing.** A question waits for the whole answer (a few seconds; at most
+  `LLM_TIMEOUT_SECONDS` per attempt). The question is stored first, so after
+  a failed request, read the conversation again.
 
 ## Authentication errors
 

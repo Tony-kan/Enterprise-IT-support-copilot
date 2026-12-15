@@ -265,19 +265,16 @@ async def _hits(
     return hits
 
 
-async def search(
+async def _choose(
     session: AsyncSession,
     viewer: CurrentUser,
     query: str,
     *,
     limit: int,
     embedder: Embedder | None,
-    rankings: Collection[Ranking] = BOTH,
-) -> SearchOutcome:
-    """The best passages for `query` among those `viewer` may read.
-
-    `rankings` exists for evaluation, to measure each ranking on its own.
-    """
+    rankings: Collection[Ranking],
+) -> tuple[list[tuple[Candidate, float]], Semantic]:
+    """Rank, fuse and pick the best passages; say whether meaning took part."""
     lists: list[list[Candidate]] = []
     if "keyword" in rankings:
         lists.append(await keyword_candidates(session, viewer, query))
@@ -302,4 +299,106 @@ async def search(
             )
 
     chosen = best_per_document(fuse(lists), per_document=PASSAGES_PER_DOCUMENT, limit=limit)
+    return chosen, semantic
+
+
+async def search(
+    session: AsyncSession,
+    viewer: CurrentUser,
+    query: str,
+    *,
+    limit: int,
+    embedder: Embedder | None,
+    rankings: Collection[Ranking] = BOTH,
+) -> SearchOutcome:
+    """The best passages for `query` among those `viewer` may read, as snippets.
+
+    `rankings` exists for evaluation, to measure each ranking on its own.
+    """
+    chosen, semantic = await _choose(
+        session, viewer, query, limit=limit, embedder=embedder, rankings=rankings
+    )
     return SearchOutcome(hits=await _hits(session, viewer, query, chosen), semantic=semantic)
+
+
+# ---- Whole passages, for answers (roadmap step 6) -----------------------------------
+
+
+@dataclass(frozen=True)
+class Passage:
+    """A passage in full, with what an answer needs to cite and date it."""
+
+    chunk_id: uuid.UUID
+    document_id: uuid.UUID
+    title: str
+    version: int
+    heading: str | None
+    page: int | None
+    text: str
+    last_reviewed_on: date | None
+    next_review_on: date | None
+
+
+@dataclass(frozen=True)
+class PassageOutcome:
+    passages: list[Passage]
+    semantic: Semantic
+
+
+async def passages_by_id(
+    session: AsyncSession, viewer: CurrentUser, chunk_ids: Sequence[uuid.UUID]
+) -> list[Passage]:
+    """These passages, in this order, leaving out any the viewer may not read now.
+
+    The permission rule is applied again on every read: a passage cited
+    yesterday may be restricted or archived today.
+    """
+    if not chunk_ids:
+        return []
+    rows = await session.execute(
+        _searchable(
+            select(
+                DocumentChunk.id,
+                DocumentChunk.document_id,
+                DocumentChunk.version_number,
+                DocumentChunk.heading,
+                DocumentChunk.page,
+                DocumentChunk.text,
+                Document.title,
+                Document.last_reviewed_on,
+                Document.next_review_on,
+            ),
+            viewer,
+        ).where(DocumentChunk.id.in_(chunk_ids))
+    )
+    by_id = {
+        row.id: Passage(
+            chunk_id=row.id,
+            document_id=row.document_id,
+            title=row.title,
+            version=row.version_number,
+            heading=row.heading,
+            page=row.page,
+            text=row.text,
+            last_reviewed_on=row.last_reviewed_on,
+            next_review_on=row.next_review_on,
+        )
+        for row in rows
+    }
+    return [by_id[chunk_id] for chunk_id in chunk_ids if chunk_id in by_id]
+
+
+async def find_passages(
+    session: AsyncSession,
+    viewer: CurrentUser,
+    query: str,
+    *,
+    limit: int,
+    embedder: Embedder | None,
+) -> PassageOutcome:
+    """The best whole passages for `query` among those `viewer` may read."""
+    chosen, semantic = await _choose(
+        session, viewer, query, limit=limit, embedder=embedder, rankings=BOTH
+    )
+    passages = await passages_by_id(session, viewer, [c.chunk_id for c, _ in chosen])
+    return PassageOutcome(passages=passages, semantic=semantic)

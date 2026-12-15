@@ -100,6 +100,8 @@ app/
 │   ├── audit.py       # Append-only audit log: model and record_audit_event()
 │   ├── storage.py     # ObjectStore interface and the S3 implementation (ADR 0013)
 │   ├── embeddings.py  # Embedder: any OpenAI-compatible /embeddings, safe errors (ADR 0015)
+│   ├── llm.py         # ChatModel: any OpenAI-compatible chat endpoint (ADR 0016)
+│   ├── providers.py   # Provider errors mapped to safe, transient-or-not errors
 │   ├── config.py      # Settings, read from the environment / .env
 │   └── errors.py      # RFC 9457 problem responses (ADR 0009)
 ├── db/
@@ -129,7 +131,11 @@ app/
     │   └── queue.py         # publishing to Celery; app/worker.py runs the tasks
     ├── retrieval/     # §7.4, §18  permission-aware search, web search
     │   └── service.py       # hybrid search: keyword + meaning, fused; same rule as downloads
-    ├── agent/         # §7.5, §7.6  LangGraph agent and tools
+    ├── agent/         # §7.4-§7.6  conversations; LangGraph agent and tools later
+    │   ├── answering.py     # prompt, quoted sources, checking citations in a reply
+    │   ├── models.py        # conversations, conversation_messages, message_sources
+    │   ├── service.py       # search, answer, evidence state; owner-only
+    │   └── router.py        # /agent/conversations routes
     ├── tickets/       # §7.7, §7.8  tickets and handover
     │   ├── models.py        # tickets, ticket_events, support_teams, ticket_categories
     │   ├── service.py       # visibility, status rules, triage, history

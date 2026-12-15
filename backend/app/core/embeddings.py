@@ -10,24 +10,20 @@ import asyncio
 from collections.abc import Awaitable
 from typing import Protocol, TypeVar
 
-import openai
 from langchain_core.embeddings import Embeddings
 from langchain_openai import OpenAIEmbeddings
 from pydantic import SecretStr
 
 from app.core.config import Settings
+from app.core.providers import ProviderError, guarded
 
 T = TypeVar("T")
 
 NOT_CONFIGURED = "Search by meaning is not set up on this server (EMBEDDING_MODEL is not set)."
 
 
-class EmbeddingError(RuntimeError):
+class EmbeddingError(ProviderError):
     """`str(error)` is safe to show. `transient` says whether trying later may help."""
-
-    def __init__(self, message: str, *, transient: bool) -> None:
-        super().__init__(message)
-        self.transient = transient
 
 
 class Embedder(Protocol):
@@ -82,32 +78,9 @@ class ProviderEmbedder:
 
     @staticmethod
     async def _call(call: Awaitable[T]) -> T:
-        try:
-            return await call
-        except openai.AuthenticationError as exc:
-            raise EmbeddingError(
-                "The embedding provider rejected the API key.", transient=False
-            ) from exc
-        except openai.PermissionDeniedError as exc:
-            raise EmbeddingError(
-                "The embedding provider refused access to the model.", transient=False
-            ) from exc
-        except openai.RateLimitError as exc:
-            raise EmbeddingError(
-                "The embedding provider is limiting requests. Try again later.", transient=True
-            ) from exc
-        except (openai.BadRequestError, openai.NotFoundError) as exc:
-            raise EmbeddingError(
-                # Gemini answers a bad API key with 400, not 401.
-                "The embedding provider rejected the request (check EMBEDDING_MODEL and the"
-                " API key).",
-                transient=False,
-            ) from exc
-        except openai.APIError as exc:
-            # Connection failures, timeouts and server errors.
-            raise EmbeddingError(
-                "The embedding provider could not be reached.", transient=True
-            ) from exc
+        return await guarded(
+            call, EmbeddingError, provider="embedding provider", setting="EMBEDDING_MODEL"
+        )
 
 
 def _check(vectors: list[list[float]], *, expected: int) -> None:
