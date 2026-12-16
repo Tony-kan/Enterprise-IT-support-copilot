@@ -79,7 +79,7 @@ Production disables both.
 | `POST` | `/api/v1/admin/categories` | IT admin | `{name, default_team_id?}`. 201; 409 `name_taken`; 422 `unknown_reference` for a retired or unknown team. | Implemented |
 | `PATCH` | `/api/v1/admin/categories/{id}` | IT admin | `{name?, default_team_id?, retired?}`. Send only what changes; `default_team_id: null` routes to no team. 404 `category_not_found`; 409 `name_taken`; 422 `unknown_reference`. | Implemented |
 | `GET` | `/api/v1/admin/audit` | Admins | The audit log, newest first: `{entries, next_cursor}`. `area` (`identity`, `knowledge`, `agent`, `admin`), `actor_id`, `before` (a `next_cursor`), `limit`. 422 `invalid_cursor`. | Implemented |
-| `GET` | `/api/v1/admin/system` | Admins | Models, model endpoint host, whether prices are set, storage and background processing. Never a secret. | Implemented |
+| `GET` | `/api/v1/admin/system` | Admins | Models, model endpoint host, whether prices are set, storage and background processing, and `web_search` (`provider`, null when off; `depth`, `max_results`, `include_domains`, `exclude_domains`, `blocked_terms`, `max_age_days`). Never a secret. | Implemented |
 | `GET` | `/api/v1/admin/analytics` | IT admin | Support, Copilot, knowledge, AI use and quality over `days` (7, 30 or 90; 422 `invalid_window`). Below. | Implemented |
 
 "IT" means `it_technician` or `it_administrator`; "IT admin" means
@@ -226,7 +226,7 @@ result has `document_id`, `title`, `version`, `heading`, `page`, `snippet`,
 A conversation is `{id, title, created_at, updated_at, messages}`; `title`
 is the first question, shortened. Each message has `id`, `speaker` (`user`
 or `assistant`), `kind`, `text`, `evidence`, `semantic`, `created_at`,
-`sources` and `step`.
+`sources`, `step`, `ticket`, `web` and `web_sources`.
 
 - **`kind`** says what the message is
   ([ADR 0017](../adr/0017-guided-troubleshooting-as-a-langgraph-workflow.md)).
@@ -275,12 +275,26 @@ Answers are written only from documents the caller may read
     be out of date.
   - `available`: the caller may still open the document; it may have been
     archived or restricted since the answer.
+- **`web`** says how a public web search went for the reply
+  ([ADR 0021](../adr/0021-public-web-search-from-the-employees-own-words.md)),
+  or is null when none was considered (web search off, or the question is
+  about the organization).
+  - `used`: the answer comes from public web pages. It cites `web_sources`,
+    not `sources`, and is not company procedure: label it so.
+  - `no_result`: searched, but nothing usable answered it.
+  - `unavailable`: the search could not be done. Never word it as nothing
+    found; offer to ask again.
+  - `withheld`: not searched, because the question holds details that stay
+    inside the organization.
+- **`web_sources`** are the public pages a `used` answer was written from:
+  `number`, `url` (always http or https), `title`, `site`, `published_on`
+  (may be null) and `cited`. Open them in a new tab with `noopener`.
 - **Text** is plain text: paragraphs, numbered steps ("1.") and `[n]`.
   Render it as text, never as HTML or Markdown.
 - **Handing over to IT**
   ([ADR 0018](../adr/0018-handover-to-it-drafted-then-confirmed.md)).
   The draft is `{id, update, title, impact, affected_service, category,
-  team, classified, said, steps, next_step, sources}`:
+  team, classified, said, steps, next_step, sources, web_pages}`:
   - `update` is the open ticket this adds to (`{ref, title, status, team}`),
     or null for a new ticket. For an update, `title`, `impact` and
     `affected_service` are the ticket's own, and only `details` is used when
@@ -293,6 +307,8 @@ Answers are written only from documents the caller may read
     `{text, result}`, `result` being `fixed`, `not_fixed` or null for a step
     not tried. `next_step` is the suggested next step for IT. `sources` are
     `{document_id, title, heading}`, documents the person may open.
+    `web_pages` are `{title, url}`, the public pages Copilot's latest answer
+    came from; IT's note lists them as not company procedure.
   - Show the draft, let the person change it, and send it only when they
     confirm. If anything is said in the conversation in between, sending
     answers 409 `handover_out_of_date`: prepare it again.
@@ -329,6 +345,9 @@ documents, tickets, verdict}`.
 - **Retired teams and categories** keep their tickets, but triage,
   escalation, category routing and Copilot's handover suggestions no longer
   offer them. Setting one on a ticket is 422 `unknown_reference`.
+- **Public web searches are audited** as `agent.web_search.sent`
+  (`{provider, query, recent}`: the exact text sent) and
+  `agent.web_search.withheld` (`{reason}` only, never the text).
 - **Admin changes are audited** as `admin.team.created`,
   `admin.team.updated`, `admin.category.created` and
   `admin.category.updated`. `details` holds the name and a `changes` object
@@ -340,7 +359,7 @@ documents, tickets, verdict}`.
   | `support` | `raised` and `resolved` as `{current, previous}` (`previous` is the window before), `raised_from_chat`, `open_now`, `escalated` and `awaiting_response` (both of the tickets raised in the window), `median_first_response_minutes`, `median_resolution_hours` (null with nothing to measure), and `by_category` (`name` null for uncategorised) |
   | `copilot` | `conversations` (`{current, previous}`), `questions`, `replies` by evidence state (one per question: a guided fix counts once, not once per step), `clarified` (questions answered with a clarifying question), `guided` and `guided_previous` by procedure status, and `handovers_sent` |
   | `knowledge` | `most_cited` documents; `processed` (`ready`, `failed`) and `waiting`; the latest `failures`; `overdue_reviews` and `overdue`; and `gaps` with `recent_gaps` (`{question, asked_at}`, never who asked) |
-  | `ai` | `chat_model`, `embedding_model`, and `features` (`chat`, `handover`, `investigation`), each with `requests`, `failures`, `input_tokens`, `output_tokens` and `median_latency_ms`. `cost` is `{currency, amount}`, the amount a decimal string, or null unless `LLM_INPUT_PRICE_PER_MILLION` and `LLM_OUTPUT_PRICE_PER_MILLION` are set. `failures` is reasons with a count and the last time |
+  | `ai` | `chat_model`, `embedding_model`, and `features` (`chat`, `handover`, `investigation`), each with `requests`, `failures`, `input_tokens`, `output_tokens` and `median_latency_ms`. `cost` is `{currency, amount}`, the amount a decimal string, or null unless `LLM_INPUT_PRICE_PER_MILLION` and `LLM_OUTPUT_PRICE_PER_MILLION` are set. `failures` is reasons with a count and the last time, including `web_search` failures. `web` is `{provider, searched, withheld, used, no_result, unavailable}`: queries sent and withheld, and replies by how the web search went |
   | `quality` | `investigations`, `accurate`, `needs_correction`, and the latest recorded `evaluations` (`{ran_at, model, questions, k, metrics}`) |
 
 ## Authentication errors

@@ -29,3 +29,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0018](0018-handover-to-it-drafted-then-confirmed.md) | Handing a conversation to IT: drafted by the application, sent only on confirmation | Accepted |
 | [0019](0019-technician-investigations-and-past-resolutions.md) | Technician investigations from permitted documents and past resolutions | Accepted |
 | [0020](0020-administration-and-analytics-from-recorded-facts.md) | Administration, and analytics counted from what the application records | Accepted |
+| [0021](0021-public-web-search-from-the-employees-own-words.md) | Public web search, from the employee's own words, when the documents cannot answer | Accepted |

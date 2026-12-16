@@ -21,6 +21,11 @@ ticket for the technician who asked: the likely cause and next steps, cited
 from the documents that technician may read and from past resolved tickets.
 It belongs to that technician, like a conversation to its owner.
 
+An answer from the public web (§18; ADR 0021) keeps the pages it was
+written from in `web_sources`: their address, title and date, never their
+text. A message records how a public search went (`web`), whether or not
+its reply came from the web.
+
 Sources keep the title and section they had when the answer was written, so
 an old answer still reads as it did. Whether a source may be opened is
 decided again on every read.
@@ -124,6 +129,10 @@ class ConversationMessage(Base):
             " 'resolved', 'unresolved', 'handed_over', 'ticket_updated')",
             name="known_kind",
         ),
+        CheckConstraint(
+            "web IS NULL OR web IN ('used', 'no_result', 'unavailable', 'withheld')",
+            name="known_web",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -149,6 +158,10 @@ class ConversationMessage(Base):
     semantic: Mapped[str | None] = mapped_column(Text)
     # Why no answer was written, for administrators; never shown to the asker.
     failure: Mapped[str | None] = mapped_column(Text)
+    # How a public web search went (web.WebStatus); null when none was considered.
+    web: Mapped[str | None] = mapped_column(Text)
+    # Why the web could not be checked, for administrators.
+    web_failure: Mapped[str | None] = mapped_column(Text)
     model: Mapped[str | None] = mapped_column(Text)
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
@@ -177,6 +190,25 @@ class MessageSource(Base):
     page: Mapped[int | None] = mapped_column(Integer)
     last_reviewed_on: Mapped[date | None] = mapped_column(Date)
     next_review_on: Mapped[date | None] = mapped_column(Date)
+    cited: Mapped[bool] = mapped_column(Boolean)
+
+
+class WebSource(Base):
+    """A public web page an answer was written from, numbered as the model saw it."""
+
+    __tablename__ = "web_sources"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversation_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Only http and https addresses are kept (web.usable).
+    url: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    site: Mapped[str] = mapped_column(Text)
+    # When the page was published or last updated, if the provider said.
+    published_on: Mapped[date | None] = mapped_column(Date)
+    provider: Mapped[str] = mapped_column(Text)
     cited: Mapped[bool] = mapped_column(Boolean)
 
 

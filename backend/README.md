@@ -33,7 +33,11 @@ Administration and analytics (roadmap step 10,
 serve `/admin`: people, departments, support teams and categories (which IT
 administrators rename, re-route and retire), the audit log, the
 configuration without secrets, and analytics counted from what the
-application records. `ingestion` has its router mounted but no routes.
+application records. Optional public web search (roadmap step 11,
+[ADR 0021](../docs/adr/0021-public-web-search-from-the-employees-own-words.md))
+lets chat answer a general or current question the documents do not cover
+from Tavily results; it is off unless `TAVILY_ENABLED` and `TAVILY_API_KEY`
+are set. `ingestion` has its router mounted but no routes.
 
 ## Stack
 
@@ -108,6 +112,7 @@ app/
 │   ├── storage.py     # ObjectStore interface and the S3 implementation (ADR 0013)
 │   ├── embeddings.py  # Embedder: any OpenAI-compatible /embeddings, safe errors (ADR 0015)
 │   ├── llm.py         # ChatModel: any OpenAI-compatible chat endpoint (ADR 0016)
+│   ├── web_search.py  # WebSearch interface and Tavily over HTTP, safe errors (ADR 0021)
 │   ├── providers.py   # Provider errors mapped to safe, transient-or-not errors
 │   ├── config.py      # Settings, read from the environment / .env
 │   └── errors.py      # RFC 9457 problem responses (ADR 0009)
@@ -136,7 +141,7 @@ app/
     │   ├── chunking.py      # passages for search
     │   ├── service.py       # queued -> processing -> ready | failed; embeds passages
     │   └── queue.py         # publishing to Celery; app/worker.py runs the tasks
-    ├── retrieval/     # §7.4, §18  permission-aware search, web search
+    ├── retrieval/     # §7.4  permission-aware search
     │   └── service.py       # hybrid search: keyword + meaning, fused; same rule as downloads
     ├── agent/         # §7.4-§7.6, §7.8  conversations, answers, troubleshooting, handover
     │   ├── workflow.py      # one turn as a LangGraph graph; limits (ADR 0017)
@@ -146,6 +151,7 @@ app/
     │   ├── handover.py      # classifying for a ticket, the handover note (ADR 0018)
     │   ├── investigation.py # a technician's investigation: prompt and checks (ADR 0019)
     │   ├── investigating.py # running and storing investigations; the technician's own
+    │   ├── web.py           # §18: what may be sent to web search, which results are used (ADR 0021)
     │   ├── models.py        # conversations, messages, sources, procedures, steps, handovers
     │   ├── service.py       # context, storing replies, step results, handovers; owner-only
     │   └── router.py        # /agent/conversations routes

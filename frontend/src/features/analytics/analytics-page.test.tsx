@@ -61,6 +61,7 @@ function overview(changes: Partial<AnalyticsOverview> = {}): AnalyticsOverview {
       ],
       cost: null,
       failures: [{ feature: "chat", reason: "The provider timed out.", count: 2, lastAt: "2026-12-14T09:00:00+00:00" }],
+      web: { provider: null, searched: 0, withheld: 0, used: 0, noResult: 0, unavailable: 0 },
     },
     quality: {
       investigations: 3,
@@ -166,6 +167,29 @@ describe("AnalyticsPage", () => {
     getAnalytics.mockResolvedValue(overview({ ai: { ...overview().ai, cost: { currency: "EUR", amount: "12.3456" } } }));
     renderAnalytics();
     expect(await screen.findByText(/Cost of the chat model: €12\.35/)).toBeTruthy();
+  });
+
+  it("says when public web search is off, and counts what it sent and held back when on", async () => {
+    renderAnalytics();
+    const ai = await screen.findByRole("region", { name: "AI use and cost" });
+    expect(within(ai).getByText("Off: Copilot answers from the organization’s documents only.")).toBeTruthy();
+
+    cleanup();
+    getAnalytics.mockResolvedValue(
+      overview({
+        ai: {
+          ...overview().ai,
+          web: { provider: "tavily", searched: 7, withheld: 2, used: 4, noResult: 2, unavailable: 1 },
+        },
+      }),
+    );
+    renderAnalytics();
+    const on = await screen.findByRole("region", { name: "AI use and cost" });
+    const row = (label: string) => within(on).getByText(label).nextElementSibling?.textContent;
+    expect(row("Queries sent")).toBe("7");
+    expect(row("Answered from public pages")).toBe("4");
+    expect(row("Could not be checked")).toBe("1");
+    expect(row("Not sent: the question held internal details")).toBe("2");
   });
 
   it("names why model requests failed", async () => {

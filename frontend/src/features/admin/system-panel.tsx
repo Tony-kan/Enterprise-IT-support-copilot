@@ -4,6 +4,8 @@ import { BackendStatus } from "@/components/app-shell/backend-status";
 import { LoadError, LoadingBlock } from "@/components/common/query-state";
 import { StatusDot } from "@/components/common/status-dot";
 
+import type { SystemSettings } from "@/lib/api/admin";
+
 import { useSystem } from "./use-admin";
 
 function OnOff({ on, onText, offText }: { on: boolean; onText: string; offText: string }) {
@@ -11,6 +13,39 @@ function OnOff({ on, onText, offText }: { on: boolean; onText: string; offText: 
     <StatusDot tone="ok">{onText}</StatusDot>
   ) : (
     <StatusDot tone="warn">{offText}</StatusDot>
+  );
+}
+
+/** Public web search (ADR 0021): whether it is on, where it looks, and what never leaves. */
+function WebSearchSettings({ web }: { web: SystemSettings["webSearch"] }) {
+  return (
+    <>
+      <dt className="font-semibold text-ink">Public web search</dt>
+      <dd>
+        <OnOff
+          on={web.provider !== null}
+          onText={`On: ${web.provider}, ${web.depth} search, up to ${web.maxResults} results`}
+          offText="Off: Copilot answers from the organization’s documents only"
+        />
+      </dd>
+      {web.provider !== null && (
+        <>
+          <dt className="font-semibold text-ink">Sites searched</dt>
+          <dd className="break-words text-ink-2">
+            {web.includeDomains.length > 0 ? `Only ${web.includeDomains.join(", ")}` : "The whole web"}
+            {web.excludeDomains.length > 0 ? `, never ${web.excludeDomains.join(", ")}` : ""}
+          </dd>
+          <dt className="font-semibold text-ink">Never sent</dt>
+          <dd className="text-ink-2">
+            Addresses, host names, people’s names, ticket references and anything that looks like a secret
+            {web.blockedTerms.length > 0 ? `, and these words: ${web.blockedTerms.join(", ")}` : ""}. A question
+            holding any of them is not searched.
+          </dd>
+          <dt className="font-semibold text-ink">What is current</dt>
+          <dd className="text-ink-2">Answered only from pages published in the last {web.maxAgeDays} days, or undated</dd>
+        </>
+      )}
+    </>
   );
 }
 
@@ -63,6 +98,7 @@ export function SystemPanel() {
                 offText="Off: uploads are kept but not processed"
               />
             </dd>
+            <WebSearchSettings web={system.data.webSearch} />
           </dl>
         )}
       </section>

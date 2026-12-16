@@ -23,6 +23,7 @@ from sqlalchemy import Select, and_, func, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.core.audit import AuditAction, AuditEvent
 from app.core.config import Settings
 from app.core.errors import UnprocessableError
 from app.modules.admin.models import EvaluationRun
@@ -507,6 +508,22 @@ class FailureReason:
 
 
 @dataclass(frozen=True)
+class WebUse:
+    """Public web search (ADR 0021): queries sent and withheld, and how replies went."""
+
+    # None when web search is off.
+    provider: str | None
+    # Queries sent to the provider, each one in the audit log.
+    searched: int
+    # Not sent: the question held something that stays inside.
+    withheld: int
+    # Replies written from public pages, or by what stopped them.
+    used: int
+    no_result: int
+    unavailable: int
+
+
+@dataclass(frozen=True)
 class AiUse:
     chat_model: str | None
     embedding_model: str | None
@@ -514,6 +531,44 @@ class AiUse:
     # None unless the chat model's prices are configured.
     cost: Cost | None
     failures: list[FailureReason]
+    web: WebUse
+
+
+async def _web_use(session: AsyncSession, window: Window, provider: str | None) -> WebUse:
+    audited = dict(
+        (
+            await session.execute(
+                select(AuditEvent.action, func.count())
+                .where(
+                    window.holds(AuditEvent.occurred_at),
+                    AuditEvent.action.in_(
+                        [AuditAction.WEB_SEARCH, AuditAction.WEB_SEARCH_WITHHELD]
+                    ),
+                )
+                .group_by(AuditEvent.action)
+            )
+        ).all()
+    )
+    replies = dict(
+        (
+            await session.execute(
+                select(ConversationMessage.web, func.count())
+                .where(
+                    window.holds(ConversationMessage.created_at),
+                    ConversationMessage.web.is_not(None),
+                )
+                .group_by(ConversationMessage.web)
+            )
+        ).all()
+    )
+    return WebUse(
+        provider=provider,
+        searched=audited.get(AuditAction.WEB_SEARCH, 0),
+        withheld=audited.get(AuditAction.WEB_SEARCH_WITHHELD, 0),
+        used=replies.get("used", 0),
+        no_result=replies.get("no_result", 0),
+        unavailable=replies.get("unavailable", 0),
+    )
 
 
 def _model_rows(window: Window) -> list[tuple[str, Any, Any]]:
@@ -548,7 +603,9 @@ def _model_rows(window: Window) -> list[tuple[str, Any, Any]]:
     ]
 
 
-async def ai_use(session: AsyncSession, window: Window, settings: Settings) -> AiUse:
+async def ai_use(
+    session: AsyncSession, window: Window, settings: Settings, web_provider: str | None = None
+) -> AiUse:
     features: list[FeatureUse] = []
     reasons: list[FailureReason] = []
     for feature, model, where in _model_rows(window):
@@ -579,6 +636,21 @@ async def ai_use(session: AsyncSession, window: Window, settings: Settings) -> A
             .group_by(model.failure)
         ):
             reasons.append(FailureReason(feature, reason, count, last_at))
+    # Why the public web could not be checked.
+    for reason, count, last_at in await session.execute(
+        select(
+            ConversationMessage.web_failure,
+            func.count(),
+            func.max(ConversationMessage.created_at),
+        )
+        .where(
+            window.holds(ConversationMessage.created_at),
+            ConversationMessage.web_failure.is_not(None),
+        )
+        .group_by(ConversationMessage.web_failure)
+    ):
+        if reason:
+            reasons.append(FailureReason("web_search", reason, count, last_at))
 
     return AiUse(
         chat_model=settings.llm_chat_model,
@@ -586,6 +658,7 @@ async def ai_use(session: AsyncSession, window: Window, settings: Settings) -> A
         features=features,
         cost=_cost(features, settings),
         failures=sorted(reasons, key=lambda r: (-r.count, -r.last_at.timestamp()))[:FAILURES_SHOWN],
+        web=await _web_use(session, window, web_provider),
     )
 
 
@@ -664,7 +737,12 @@ class Overview:
 
 
 async def overview(
-    session: AsyncSession, settings: Settings, *, days: int, now: datetime
+    session: AsyncSession,
+    settings: Settings,
+    *,
+    days: int,
+    now: datetime,
+    web_provider: str | None = None,
 ) -> Overview:
     window = Window(now - timedelta(days=days), now)
     result = Overview(
@@ -674,7 +752,7 @@ async def overview(
         support=await support(session, window),
         copilot=await copilot(session, window),
         knowledge=await knowledge(session, window, now.date()),
-        ai=await ai_use(session, window, settings),
+        ai=await ai_use(session, window, settings, web_provider),
         quality=await quality(session, window),
     )
     await session.rollback()  # read only

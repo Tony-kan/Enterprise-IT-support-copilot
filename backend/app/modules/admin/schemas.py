@@ -45,3 +45,19 @@ class SystemOut(BaseModel):
     model_prices_configured: bool
     document_storage: bool
     background_processing: bool
+    web_search: "WebSearchOut"
+
+
+class WebSearchOut(BaseModel):
+    """Public web search (ADR 0021). The provider's key is never included."""
+
+    # None when it is off: chat answers from the organization's documents only.
+    provider: str | None
+    depth: str
+    max_results: int
+    # Only these sites are searched; empty means the whole web.
+    include_domains: list[str]
+    exclude_domains: list[str]
+    # Words that stop a search, besides what is detected by rule.
+    blocked_terms: list[str]
+    max_age_days: int

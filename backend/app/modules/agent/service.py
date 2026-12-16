@@ -30,7 +30,7 @@ A conversation is its owner's alone: anyone else is told it does not exist.
 
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from sqlalchemy import func, select
@@ -53,9 +53,11 @@ from app.modules.agent.models import (
     ProcedureStatus,
     ProcedureStep,
     StepResult,
+    WebSource,
 )
 from app.modules.agent.models import Speaker as MessageSpeaker
 from app.modules.agent.troubleshooting import uncited
+from app.modules.agent.web import WebStatus
 from app.modules.agent.workflow import (
     MAX_CLARIFICATIONS,
     NO_CHAT_MODEL,
@@ -64,6 +66,7 @@ from app.modules.agent.workflow import (
     Outcome,
     Turn,
     Usage,
+    WebAccess,
     run_turn,
 )
 from app.modules.identity.service import CurrentUser
@@ -151,6 +154,16 @@ class SourceView:
 
 
 @dataclass(frozen=True)
+class WebSourceView:
+    number: int
+    url: str
+    title: str
+    site: str
+    published_on: date | None
+    cited: bool
+
+
+@dataclass(frozen=True)
 class StepView:
     procedure_id: uuid.UUID
     number: int
@@ -183,6 +196,9 @@ class MessageView:
     sources: list[SourceView]
     step: StepView | None
     ticket: TicketLinkView | None = None
+    # How a public web search went, and the pages a web answer came from.
+    web: str | None = None
+    web_sources: list[WebSourceView] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -246,6 +262,28 @@ async def _sources(
                 next_review_on=source.next_review_on,
                 cited=source.cited,
                 available=source.document_id in readable,
+            )
+        )
+    return by_message
+
+
+async def _web_sources(
+    session: AsyncSession, message_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[WebSourceView]]:
+    by_message: dict[uuid.UUID, list[WebSourceView]] = {}
+    for source in await session.scalars(
+        select(WebSource)
+        .where(WebSource.message_id.in_(message_ids))
+        .order_by(WebSource.message_id, WebSource.number)
+    ):
+        by_message.setdefault(source.message_id, []).append(
+            WebSourceView(
+                number=source.number,
+                url=source.url,
+                title=source.title,
+                site=source.site,
+                published_on=source.published_on,
+                cited=source.cited,
             )
         )
     return by_message
@@ -332,6 +370,7 @@ async def get_conversation(
         )
     )
     sources = await _sources(session, user, [m.id for m in messages])
+    web_sources = await _web_sources(session, [m.id for m in messages])
     procedures = await _procedures(session, conversation.id)
     linked = await _ticket_links(session, {m.ticket_id for m in messages if m.ticket_id})
     return ConversationView(
@@ -351,6 +390,8 @@ async def get_conversation(
                 sources=sources.get(m.id, []),
                 step=_step_view(m, procedures),
                 ticket=linked.get(m.ticket_id) if m.ticket_id else None,
+                web=m.web,
+                web_sources=web_sources.get(m.id, []),
             )
             for m in messages
         ],
@@ -368,6 +409,9 @@ class _Context:
     # Steps that did not fix it, so new steps do not repeat them.
     tried: list[str]
     may_clarify: bool
+    # Everything the employee typed in the conversation: the only words a
+    # public search may use (web.py).
+    typed: list[str]
 
 
 def _as_turn(message: ConversationMessage) -> tuple[Speaker, str]:
@@ -438,11 +482,23 @@ async def _context(session: AsyncSession, conversation_id: uuid.UUID) -> _Contex
             .order_by(Procedure.created_at, ProcedureStep.number)
         )
     ]
+    typed = [
+        text
+        for text in await session.scalars(
+            select(ConversationMessage.text).where(
+                ConversationMessage.conversation_id == conversation_id,
+                ConversationMessage.speaker == MessageSpeaker.USER.value,
+                ConversationMessage.kind == MessageKind.QUESTION.value,
+            )
+        )
+        if text
+    ]
     return _Context(
         history=history,
         carried=carried,
         tried=tried,
         may_clarify=clarifications < MAX_CLARIFICATIONS,
+        typed=typed,
     )
 
 
@@ -460,6 +516,8 @@ def _message(
         evidence=outcome.evidence.value if outcome.evidence else None,
         semantic=outcome.semantic.value if outcome.semantic else None,
         failure=outcome.failure,
+        web=outcome.web.value if outcome.web else None,
+        web_failure=outcome.web_failure,
         model=use.model,
         input_tokens=use.input_tokens,
         output_tokens=use.output_tokens,
@@ -475,6 +533,7 @@ async def _store_reply(
     use: Usage,
     *,
     issue: str,
+    provider: str | None,
     now: datetime,
 ) -> None:
     """A reply to a typed message: an answer, a question, or the first of new steps."""
@@ -514,6 +573,19 @@ async def _store_reply(
             cited=number in outcome.cited,
         )
         for number, passage in enumerate(outcome.passages, start=1)
+    )
+    session.add_all(
+        WebSource(
+            message_id=reply.id,
+            number=number,
+            url=result.url,
+            title=result.title,
+            site=result.site,
+            published_on=result.published_on,
+            provider=provider or "unknown",
+            cited=number in outcome.cited,
+        )
+        for number, result in enumerate(outcome.web_results, start=1)
     )
     await session.commit()
 
@@ -605,6 +677,7 @@ async def _ask(
     *,
     embedder: Embedder | None,
     chat: ChatModel | None,
+    web: WebAccess | None,
     now: datetime,
 ) -> None:
     conversation_id = conversation.id
@@ -632,9 +705,15 @@ async def _ask(
         "carried": context.carried,
         "tried": context.tried,
         "may_clarify": context.may_clarify,
+        "typed": context.typed,
+        "web_on": web is not None,
     }
-    outcome, use = await run_turn(turn, Deps(session, user, embedder, chat))
-    await _store_reply(session, conversation_id, outcome, use, issue=question, now=now)
+    deps = Deps(session, user, embedder, chat, web, conversation_id=conversation_id, now=now)
+    outcome, use = await run_turn(turn, deps)
+    provider = web.search.provider if web else None
+    await _store_reply(
+        session, conversation_id, outcome, use, issue=question, provider=provider, now=now
+    )
 
 
 async def start_conversation(
@@ -644,6 +723,7 @@ async def start_conversation(
     *,
     embedder: Embedder | None,
     chat: ChatModel | None,
+    web: WebAccess | None = None,
     now: datetime,
 ) -> uuid.UUID:
     title = question if len(question) <= TITLE_LENGTH else question[: TITLE_LENGTH - 1] + "…"
@@ -651,7 +731,9 @@ async def start_conversation(
     session.add(conversation)
     await session.flush()
     conversation_id = conversation.id
-    await _ask(session, user, conversation, question, embedder=embedder, chat=chat, now=now)
+    await _ask(
+        session, user, conversation, question, embedder=embedder, chat=chat, web=web, now=now
+    )
     return conversation_id
 
 
@@ -663,10 +745,13 @@ async def ask(
     *,
     embedder: Embedder | None,
     chat: ChatModel | None,
+    web: WebAccess | None = None,
     now: datetime,
 ) -> None:
     conversation = await _owned(session, user, conversation_id)
-    await _ask(session, user, conversation, question, embedder=embedder, chat=chat, now=now)
+    await _ask(
+        session, user, conversation, question, embedder=embedder, chat=chat, web=web, now=now
+    )
 
 
 async def report_step(
@@ -751,6 +836,8 @@ class HandoverDraftView:
     steps: list[handing.TriedStep]
     next_step: str
     sources: list[tickets.HandoverSource]
+    # Public web pages the latest answer came from, as (title, address).
+    web_pages: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -826,6 +913,17 @@ async def _facts(
             ]
     answers = [m for m in messages if m.kind == MessageKind.ANSWER and m.evidence]
     evidence = Evidence(answers[-1].evidence) if answers and answers[-1].evidence else None
+    last_web = WebStatus(answers[-1].web) if answers and answers[-1].web else None
+    web_pages: list[tuple[str, str]] = []
+    if last_web is WebStatus.USED:
+        web_pages = [
+            (source.title, source.url)
+            for source in await session.scalars(
+                select(WebSource)
+                .where(WebSource.message_id == answers[-1].id, WebSource.cited)
+                .order_by(WebSource.number)
+            )
+        ]
 
     # The documents Copilot cited, if the employee may still read them.
     cited = list(
@@ -847,7 +945,12 @@ async def _facts(
             seen.add((source.document_id, source.heading))
             sources.append(tickets.HandoverSource(source.document_id, source.title, source.heading))
     facts = handing.Facts(
-        said=said, steps=tried + untried, procedure_status=status, evidence=evidence
+        said=said,
+        steps=tried + untried,
+        procedure_status=status,
+        evidence=evidence,
+        web=last_web,
+        web_pages=web_pages,
     )
     return facts, sources
 
@@ -951,6 +1054,7 @@ async def draft_handover(
         steps=facts.steps,
         next_step=handing.next_step(facts),
         sources=sources,
+        web_pages=facts.web_pages if facts.web == WebStatus.USED else [],
     )
 
 

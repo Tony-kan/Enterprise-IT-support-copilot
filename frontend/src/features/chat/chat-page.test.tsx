@@ -56,6 +56,8 @@ function reply(changes: Partial<Message> = {}): Message {
     sources: [source()],
     step: null,
     ticket: null,
+    web: null,
+    webSources: [],
     ...changes,
   };
 }
@@ -72,6 +74,8 @@ function conversation(assistant: Message = reply()): Conversation {
         speaker: "user",
         kind: "question",
         text: QUESTION,
+        web: null,
+        webSources: [],
         evidence: null,
         semantic: null,
         createdAt: AT,
@@ -275,6 +279,86 @@ describe("ChatPage, an open conversation", () => {
     expect(screen.getByText(/IT administrators see questions Copilot couldn’t answer, without your name/)).toBeTruthy();
   });
 
+  it("labels an answer from public web pages as not company procedure, with each page's site, date and link", async () => {
+    services.getConversation.mockResolvedValue(
+      conversation(
+        reply({
+          text: "The gateway got a bad reply from the server behind it [1].",
+          sources: [],
+          web: "used",
+          webSources: [
+            {
+              number: 1,
+              url: "https://docs.example.org/http/502",
+              title: "502 Bad Gateway",
+              site: "docs.example.org",
+              publishedOn: "2026-03-11",
+              cited: true,
+            },
+            {
+              number: 2,
+              url: "https://forum.example.net/502",
+              title: "Unused forum post",
+              site: "forum.example.net",
+              publishedOn: null,
+              cited: false,
+            },
+          ],
+        }),
+      ),
+    );
+    renderChat();
+
+    expect(await screen.findByText(/comes from public web pages, not from company procedure/)).toBeTruthy();
+    const pages = screen.getByRole("region", { name: "Public web sources" });
+    expect(pages.textContent).toContain("502 Bad Gateway");
+    expect(pages.textContent).toContain("docs.example.org · Published 11 Mar 2026");
+    expect(pages.textContent).not.toContain("Unused forum post");
+    const open = within(pages).getByRole("link", { name: /Open the page/ });
+    expect(open.getAttribute("href")).toBe("https://docs.example.org/http/502");
+    expect(open.getAttribute("target")).toBe("_blank");
+    expect(open.getAttribute("rel")).toContain("noopener");
+    expect(screen.getByRole("link", { name: "Source 1" }).getAttribute("href")).toBe(
+      `#${within(pages).getByText("502 Bad Gateway").closest("li")?.id}`,
+    );
+    // Not presented as from the organization's documents.
+    expect(screen.queryByRole("region", { name: "Sources" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Hand this to IT" })).toBeTruthy();
+  });
+
+  it.each([
+    ["no_result", /also searched public web pages and found nothing reliable/, false],
+    ["unavailable", /couldn’t check public web pages just now, so I can’t tell/, true],
+    ["withheld", /didn’t search public web pages, because your question includes details that stay inside/, false],
+  ] as const)("says how the web search went when nothing was found (%s)", async (web, said, askAgain) => {
+    services.getConversation.mockResolvedValue(
+      conversation(reply({ evidence: "not_found", text: null, sources: [], web })),
+    );
+    renderChat();
+
+    expect(await screen.findByText(said)).toBeTruthy();
+    // Could not check is not nothing found: it is worth asking again.
+    expect(Boolean(screen.queryByRole("button", { name: "Ask again" }))).toBe(askAgain);
+  });
+
+  it("says when an answer from the documents could not be checked against the web", async () => {
+    services.getConversation.mockResolvedValue(conversation(reply({ web: "unavailable" })));
+    renderChat();
+
+    expect(await screen.findByText(/couldn’t check public web pages for anything newer/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Sources" })).toBeTruthy();
+  });
+
+  it("says nothing about the web when it was not considered", async () => {
+    services.getConversation.mockResolvedValue(
+      conversation(reply({ evidence: "not_found", text: null, sources: [], web: null })),
+    );
+    renderChat();
+
+    await screen.findByText(/couldn’t find this/);
+    expect(screen.queryByText(/public web/)).toBeNull();
+  });
+
   it("never shows model text unless the reply is an answer", async () => {
     services.getConversation.mockResolvedValue(
       conversation(reply({ evidence: "not_found", text: "From memory: restart it.", sources: [] })),
@@ -370,6 +454,8 @@ function userSaid(text: string, number: number): Message {
     id: `d4e5f6a7-b8c9-4d0e-8f1a-3b4c5d6e7f8${number}`,
     speaker: "user",
     kind: "step_result",
+    web: null,
+    webSources: [],
     text,
     evidence: null,
     semantic: null,
@@ -512,6 +598,7 @@ function handoverDraft(changes: Partial<HandoverDraft> = {}): HandoverDraft {
     ],
     nextStep: "They stopped with 1 of the guide’s steps not yet tried.",
     sources: [{ documentId: DOC, title: "POS terminal guide", heading: "Card reader not found" }],
+    webPages: [],
     ...changes,
   };
 }
@@ -568,6 +655,22 @@ describe("ChatPage, handing over to IT", () => {
     expect(screen.queryByRole("region", { name: "What IT will see" })).toBeNull();
     expect(screen.getByLabelText("Your question")).toBeTruthy();
     expect(services.sendHandover).not.toHaveBeenCalled();
+  });
+
+  it("lists the public web pages an answer came from in what IT will see", async () => {
+    services.draftHandover.mockResolvedValue(
+      handoverDraft({
+        sources: [],
+        webPages: [{ title: "502 Bad Gateway", url: "https://www.docs.example.org/http/502" }],
+        nextStep: "Copilot answered from public web pages.",
+      }),
+    );
+    renderChat();
+
+    const sees = await prepare();
+
+    expect(sees.textContent).toContain("Public web pages Copilot answered from");
+    expect(sees.textContent).toContain("502 Bad Gateway · docs.example.org");
   });
 
   it("sends the person's choices and shows where it went", async () => {

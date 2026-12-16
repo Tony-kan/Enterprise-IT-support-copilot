@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -348,8 +349,13 @@ def test_system_settings_name_models_and_never_a_secret(
             "llm_chat_model": "chat-model-x",
             "llm_base_url": "https://models.example/v1/openai/",
             "llm_api_key": "secret-key-value",
+            "tavily_enabled": True,
+            "tavily_api_key": "tvly-secret-value",
+            "tavily_include_domains": "learn.example.com",
+            "web_search_blocked_terms": "CRDG, Chuma Retail",
         }
     )
+    db_app.state.web_search = SimpleNamespace(provider="tavily")
 
     response = thoko.get(f"{ADMIN}/system")
 
@@ -360,8 +366,18 @@ def test_system_settings_name_models_and_never_a_secret(
         "model_prices_configured": False,
         "document_storage": True,
         "background_processing": True,
+        "web_search": {
+            "provider": "tavily",
+            "depth": "basic",
+            "max_results": 5,
+            "include_domains": ["learn.example.com"],
+            "exclude_domains": [],
+            "blocked_terms": ["CRDG", "Chuma Retail"],
+            "max_age_days": 365,
+        },
     }
     assert "secret-key-value" not in response.text
+    assert "tvly-secret-value" not in response.text
 
 
 # ---- Analytics ----------------------------------------------------------------------------------

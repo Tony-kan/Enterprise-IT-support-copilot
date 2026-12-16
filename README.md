@@ -16,11 +16,11 @@ entirely fictional. The product itself is industry-agnostic.
 
 ## Status
 
-**Early build. Roadmap steps 1–10 are implemented**: sign-in and identity,
+**Early build. Roadmap steps 1–11 are implemented**: sign-in and identity,
 tickets, the knowledge library, background processing and hybrid search,
 grounded answers in chat, guided troubleshooting, handover to IT, the
-technician workspace, and administration and analytics. Optional external
-web search (step 11) is planned, not built. See
+technician workspace, administration and analytics, and optional public web
+search (Tavily, off unless switched on; no live call has been made yet). See
 [CLAUDE.md](CLAUDE.md#current-status) and the
 [architecture decisions](docs/adr/README.md) for what each step does.
 
@@ -36,8 +36,10 @@ web search (step 11) is planned, not built. See
   search (keyword and meaning, Gemini embeddings), measured by a retrieval
   evaluation (`pnpm eval:retrieval`). Grounded, cited answers and guided
   troubleshooting as a LangGraph workflow, handover to IT, technicians'
-  investigations, administration of teams and categories, and analytics
-  counted from recorded facts.
+  investigations, administration of teams and categories, analytics
+  counted from recorded facts, and optional public web search for general
+  and current questions the documents do not answer, sent only in the
+  employee's own words and never with anything internal.
 - Infrastructure: Docker Compose for PostgreSQL with pgvector, Redis,
   Keycloak (local identity provider with fictional CRDG demo users) and
   SeaweedFS (S3-compatible document storage).

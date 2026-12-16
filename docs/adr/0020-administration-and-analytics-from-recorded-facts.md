@@ -137,7 +137,8 @@ Most of this is already recorded, and nothing needs to be tracked twice:
   - **Configurable freshness windows** (§18.7).
   - **Editing roles and departments.** They stay with the identity
     provider.
-  - **External web search settings**, which arrive with web search (§18).
+  - **External web search settings**, which arrive with web search (§18;
+    since shown, ADR 0021).
 - **Priorities have no separate rule set yet.** Impact still sets the
   starting priority (ADR 0012), and escalation rules are a category's
   default team.

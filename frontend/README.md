@@ -9,7 +9,8 @@ roadmap step from
 [docs/design/frontend-prototype.md](../docs/design/frontend-prototype.md).
 **Sign-in is real** (roadmap step 1): people sign in through the
 organization's identity provider, and each sees only the areas their roles
-allow. Chat (`/chat`) runs through `src/services/agent.ts`, My tickets
+allow. Chat (`/chat`) runs through `src/services/agent.ts` (answers from
+public web pages are labelled as such, ADR 0021), My tickets
 (`/tickets`) and IT's ticket queue (`/queue`) through
 `src/services/tickets.ts`, the incident workspace (`/workspace`) through
 `src/services/investigations.ts`, the knowledge library (`/knowledge`)

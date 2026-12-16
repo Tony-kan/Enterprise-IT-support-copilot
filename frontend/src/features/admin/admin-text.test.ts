@@ -37,6 +37,21 @@ describe("auditSummary", () => {
     );
   });
 
+  it("shows the exact query sent to the public web, and only why one was withheld", () => {
+    expect(auditSummary(entry("agent.web_search.sent", { provider: "tavily", query: "HTTP error 502" }))).toBe(
+      "Searched the public web (tavily) for “HTTP error 502”",
+    );
+    expect(auditSummary(entry("agent.web_search.withheld", { reason: "network_address" }))).toBe(
+      "Did not search the public web: the question held a network address",
+    );
+    expect(auditSummary(entry("agent.web_search.withheld", { reason: "nothing_left_to_search" }))).toBe(
+      "Did not search the public web: too little of the question to search",
+    );
+    expect(auditSummary(entry("agent.web_search.withheld", { reason: "new_reason" }))).toBe(
+      "Did not search the public web: the question held internal details",
+    );
+  });
+
   it("falls back to the action's name for one this build does not know", () => {
     expect(auditSummary(entry("search.web.queried"))).toBe("search.web.queried");
   });

@@ -50,4 +50,5 @@ export const FEATURE_LABEL: Record<string, string> = {
   chat: "Chat",
   handover: "Handover to IT",
   investigation: "Investigations",
+  web_search: "Public web search",
 };

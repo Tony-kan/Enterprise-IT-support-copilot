@@ -344,9 +344,10 @@ function AiUse({ ai }: { ai: AnalyticsOverview["ai"] }) {
           </tbody>
         </table>
       </div>
+      <WebUse web={ai.web} />
       {ai.failures.length > 0 && (
         <div className="flex flex-col gap-1">
-          <h3 className="text-[15px] font-semibold text-ink">Why model requests failed</h3>
+          <h3 className="text-[15px] font-semibold text-ink">Why requests failed</h3>
           <ul className="flex flex-col gap-1.5">
             {ai.failures.map((failure) => (
               <li key={`${failure.feature}-${failure.reason}`} className="text-[15px] text-ink-2">
@@ -358,6 +359,37 @@ function AiUse({ ai }: { ai: AnalyticsOverview["ai"] }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Public web search (ADR 0021): what was sent, what was held back, and how replies went. */
+function WebUse({ web }: { web: AnalyticsOverview["ai"]["web"] }) {
+  const anything = web.searched + web.withheld + web.used + web.noResult + web.unavailable > 0;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-[15px] font-semibold text-ink">Public web search</h3>
+      {!anything ? (
+        <p className={NOTE}>
+          {web.provider
+            ? "On, but no question needed it in this period."
+            : "Off: Copilot answers from the organization’s documents only."}
+        </p>
+      ) : (
+        <>
+          <p className={NOTE}>
+            Every query sent is in the audit log, exactly as sent. Answers from public pages mean no approved document
+            covers the question: they point to documents worth writing.
+          </p>
+          <ul className={DIVIDER_LIST}>
+            <Figure label="Queries sent" value={web.searched} />
+            <Figure label="Answered from public pages" value={web.used} />
+            <Figure label="Searched, but nothing reliable" value={web.noResult} />
+            <Figure label="Could not be checked" value={web.unavailable} warn={web.unavailable > 0} />
+            <Figure label="Not sent: the question held internal details" value={web.withheld} />
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 

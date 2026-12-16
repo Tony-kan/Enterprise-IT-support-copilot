@@ -23,6 +23,7 @@ from app.modules.admin.schemas import (
     NewTeam,
     SystemOut,
     TeamChange,
+    WebSearchOut,
 )
 from app.modules.identity.dependencies import require_any_role
 from app.modules.identity.principal import Role
@@ -186,6 +187,15 @@ async def system(_: Administrator, request: Request, settings: SettingsDep) -> S
         and settings.llm_output_price_per_million is not None,
         document_storage=request.app.state.object_store is not None,
         background_processing=request.app.state.processing_queue is not None,
+        web_search=WebSearchOut(
+            provider=search.provider if (search := request.app.state.web_search) else None,
+            depth=settings.tavily_search_depth,
+            max_results=settings.tavily_max_results,
+            include_domains=settings.tavily_include_domain_list,
+            exclude_domains=settings.tavily_exclude_domain_list,
+            blocked_terms=settings.web_search_blocked_term_list,
+            max_age_days=settings.web_search_max_age_days,
+        ),
     )
 
 
@@ -195,6 +205,7 @@ async def system(_: Administrator, request: Request, settings: SettingsDep) -> S
 @router.get("/analytics", responses=ERRORS)
 async def overview(
     _: ItAdministrator,
+    request: Request,
     session: SessionDep,
     settings: SettingsDep,
     days: Annotated[int, Query(description="7, 30 or 90")] = 7,
@@ -202,4 +213,7 @@ async def overview(
     """Support, Copilot, knowledge, AI use and quality over the last `days` days."""
     if days not in analytics.WINDOWS:
         raise analytics.InvalidWindowError()
-    return await analytics.overview(session, settings, days=days, now=_now())
+    search = request.app.state.web_search
+    return await analytics.overview(
+        session, settings, days=days, now=_now(), web_provider=search.provider if search else None
+    )

@@ -225,6 +225,18 @@ The built screen:
 - `not_found` offers "Hand this to IT" on the latest reply.
   `search_unavailable` and `answer_unavailable` offer "Ask again".
   `answer_unavailable` lists the documents found.
+- Public web search (step 11, ADR 0021), when the backend has it on:
+  - An answer from the web opens with an info-coloured note: no approved
+    document covers this, it comes from public web pages and not company
+    procedure, and to check with IT before changing settings or installing
+    anything. "Public web sources" lists each cited page with its site, its
+    date ("Date unknown" when there is none) and "Open the page", which
+    opens a new tab. The answer offers "Hand this to IT".
+  - Under any other reply where the web was considered, one muted line says
+    how it went: searched with nothing reliable; could not check (with "Ask
+    again" when nothing was found); or not searched because the question
+    holds details that stay inside the organization.
+  - The handover review lists the public pages an answer came from.
 - Guided troubleshooting (step 7):
   - A problem gets one step at a time. What the problem most likely is
     (cited) comes first. Then a card shows "Step N of M" with progress
@@ -587,7 +599,10 @@ recorded, for IT administrators only.
   due for review.
 - **AI use and cost**: a table per feature (chat, handover, investigations)
   of requests, failures, tokens and median time, and why requests failed.
-  Cost shows only when the chat model's prices are configured.
+  Cost shows only when the chat model's prices are configured. **Public web
+  search** says it is off, or counts queries sent, answers from public
+  pages, searches with nothing reliable, searches that could not be done
+  (warn colour) and questions not sent because they held internal details.
 - **Answer quality**: technicians' ratings of investigations, and recorded
   search evaluations (Recall@k, MRR, NDCG, restricted results shown). A run
   that showed a restricted document is flagged. With none recorded, it says
@@ -610,7 +625,9 @@ Tabs:
   count. Read only: the identity provider owns them.
 - **Audit log**: newest first, filtered by area, with "Show older entries".
 - **AI and services**: chat and embedding models, endpoint host, whether
-  prices are set, storage and background processing, and the backend
+  prices are set, storage and background processing, public web search (on
+  or off; when on, the sites searched, what is never sent and how recent a
+  page must be for a question about what is current), and the backend
   readiness card. No secret is shown.
 
 ## 6. Data

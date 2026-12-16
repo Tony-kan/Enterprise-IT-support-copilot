@@ -6,12 +6,14 @@ import { Fragment } from "react";
 import { Pill } from "@/components/common/pill";
 import { ProgressDots } from "@/components/common/progress-dots";
 import { Button } from "@/components/ui/button";
+import { dayLabel } from "@/features/knowledge/knowledge-text";
 import { STATUS_LABEL } from "@/features/tickets/ticket-text";
 import {
   type Message,
   type Source,
   STEP_RESULT_LABEL,
   type StepResult,
+  type WebSource,
 } from "@/lib/api/agent";
 import { fileHref } from "@/lib/api/knowledge";
 import { cn } from "@/lib/utils";
@@ -128,12 +130,14 @@ function AnswerReply({
 
   switch (message.evidence) {
     case "answered": {
+      if (message.web === "used") return <WebAnswer message={message} onHandOver={onHandOver} asking={asking} />;
       const cited = message.sources.filter((source) => source.cited);
       return (
         <div className="flex flex-col gap-3">
           <ReviewDue sources={cited} what="this answer" />
           <AnswerText messageId={message.id} text={message.text ?? ""} sources={cited} />
           <WordsOnly semantic={message.semantic} />
+          <WebNotice web={message.web} answered />
           <SourceList messageId={message.id} heading="Sources" sources={cited} />
         </div>
       );
@@ -146,12 +150,15 @@ function AnswerReply({
             them and they’ll see what you asked.
           </p>
           <WordsOnly semantic={message.semantic} />
+          <WebNotice web={message.web} />
           {/* ADR 0020: unanswered questions are shown to IT administrators as knowledge gaps. */}
           <p className="text-sm text-muted-foreground">
             IT administrators see questions Copilot couldn’t answer, without your name, so they know which documents
             to write.
           </p>
           <div className="flex flex-wrap gap-2">
+            {/* The web could not be checked: trying again may still find an answer. */}
+            {message.web === "unavailable" && askAgain}
             <HandOverButton onHandOver={onHandOver} asking={asking} />
           </div>
         </div>
@@ -185,6 +192,80 @@ function AnswerReply({
         </div>
       );
   }
+}
+
+/**
+ * An answer from public web pages (ADR 0021): labelled as such, never as
+ * company procedure, with each page's site and date and a link to it.
+ */
+function WebAnswer({ message, onHandOver, asking }: { message: Message; onHandOver?: () => void; asking: boolean }) {
+  const cited = message.webSources.filter((source) => source.cited);
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="rounded-xl bg-info-soft px-4 py-3 text-[15px] text-info-ink">
+        No approved IT document covers this, so this comes from public web pages, not from company procedure. Check
+        with IT before changing settings or installing anything.
+      </p>
+      <CitedText scope={message.id} text={message.text ?? ""} numbers={cited.map((source) => source.number)} />
+      <section
+        aria-label="Public web sources"
+        className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-4 py-3"
+      >
+        <h3 className="text-sm font-semibold text-ink-3">Public web sources</h3>
+        <ol className="flex flex-col gap-3">
+          {cited.map((source) => (
+            <WebSourceItem key={source.number} scope={message.id} source={source} />
+          ))}
+        </ol>
+      </section>
+      <div className="flex flex-wrap gap-2">
+        <HandOverButton onHandOver={onHandOver} asking={asking} />
+      </div>
+    </div>
+  );
+}
+
+function WebSourceItem({ scope, source }: { scope: string; source: WebSource }) {
+  const published = dayLabel(source.publishedOn);
+  return (
+    <li id={citeAnchor(scope, source.number)} className="flex scroll-mt-24 gap-2.5">
+      <CiteNumber n={source.number} />
+      <span className="flex min-w-0 flex-col gap-0.5 text-[15px]">
+        <span className="font-semibold text-ink">{source.title}</span>
+        <span className="text-sm text-muted-foreground">
+          {source.site} · {published ? `Published ${published}` : "Date unknown"}
+        </span>
+        <a
+          href={source.url}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="w-fit text-sm text-terra-text underline underline-offset-[3px]"
+        >
+          Open the page<span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </span>
+    </li>
+  );
+}
+
+/** How a public web search went, under a reply that did not come from it (§18.7). */
+function WebNotice({ web, answered = false }: { web: Message["web"]; answered?: boolean }) {
+  const text = (() => {
+    switch (web) {
+      case "no_result":
+        return "I also searched public web pages and found nothing reliable to answer from.";
+      case "unavailable":
+        return answered
+          ? "I couldn’t check public web pages for anything newer just now, so this is from the approved documents only."
+          : "I couldn’t check public web pages just now, so I can’t tell whether they cover this. Ask again in a moment.";
+      case "withheld":
+        return "I didn’t search public web pages, because your question includes details that stay inside the organization.";
+      default:
+        return null;
+    }
+  })();
+  if (!text) return null;
+  return <p className="text-sm text-muted-foreground">{text}</p>;
 }
 
 /** One troubleshooting step, and on the waiting one, a way to say how it went. */

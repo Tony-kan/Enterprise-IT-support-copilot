@@ -302,6 +302,16 @@ describe("AdminPage", () => {
     expect(screen.queryByRole("button", { name: "Show older entries" })).toBeNull();
   });
 
+  const WEB_OFF = {
+    provider: null,
+    depth: "basic",
+    maxResults: 5,
+    includeDomains: [],
+    excludeDomains: [],
+    blockedTerms: [],
+    maxAgeDays: 365,
+  };
+
   it("shows how the deployment is set up", async () => {
     admin.getSystem.mockResolvedValue({
       chatModel: "chat-model-x",
@@ -310,6 +320,7 @@ describe("AdminPage", () => {
       modelPricesConfigured: false,
       documentStorage: true,
       backgroundProcessing: false,
+      webSearch: WEB_OFF,
     });
     renderAdmin();
     fireEvent.click(screen.getByRole("tab", { name: "AI and services" }));
@@ -318,5 +329,31 @@ describe("AdminPage", () => {
     expect(screen.getByText("None: search uses keywords only")).toBeTruthy();
     expect(screen.getByText("Not set: analytics shows tokens without a cost")).toBeTruthy();
     expect(screen.getByText("Off: uploads are kept but not processed")).toBeTruthy();
+    expect(screen.getByText("Off: Copilot answers from the organization’s documents only")).toBeTruthy();
+    expect(screen.queryByText("Never sent")).toBeNull();
+  });
+
+  it("shows where public web search looks and what it never sends", async () => {
+    admin.getSystem.mockResolvedValue({
+      chatModel: "chat-model-x",
+      embeddingModel: null,
+      modelEndpointHost: "models.example",
+      modelPricesConfigured: false,
+      documentStorage: true,
+      backgroundProcessing: true,
+      webSearch: {
+        ...WEB_OFF,
+        provider: "tavily",
+        includeDomains: ["learn.example.com"],
+        blockedTerms: ["CRDG", "Chuma Retail"],
+      },
+    });
+    renderAdmin();
+    fireEvent.click(screen.getByRole("tab", { name: "AI and services" }));
+
+    expect(await screen.findByText("On: tavily, basic search, up to 5 results")).toBeTruthy();
+    expect(screen.getByText("Only learn.example.com")).toBeTruthy();
+    expect(screen.getByText(/and these words: CRDG, Chuma Retail/)).toBeTruthy();
+    expect(screen.getByText(/published in the last 365 days/)).toBeTruthy();
   });
 });

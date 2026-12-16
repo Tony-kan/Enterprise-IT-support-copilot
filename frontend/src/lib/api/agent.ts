@@ -52,6 +52,40 @@ export const sourceSchema = z
 export type Source = z.infer<typeof sourceSchema>;
 
 /**
+ * How a public web search went for a reply (ADR 0021), when one was
+ * considered. `used`: the answer comes from public web pages, cited from
+ * `webSources`, not from the organization's documents. `no_result`: searched,
+ * but nothing usable answered it. `unavailable`: the search could not be done
+ * just now, which is never "nothing found". `withheld`: not searched, because
+ * the question holds details that stay inside the organization.
+ */
+export const webStatusSchema = z.enum(["used", "no_result", "unavailable", "withheld"]);
+export type WebStatus = z.infer<typeof webStatusSchema>;
+
+/** Only http and https addresses are links: anything else fails validation. */
+const webUrl = z.url({ protocol: /^https?$/ });
+
+export const webSourceSchema = z
+  .object({
+    number: z.number().int(),
+    url: webUrl,
+    title: z.string(),
+    site: z.string(),
+    published_on: z.iso.date().nullable(),
+    cited: z.boolean(),
+  })
+  .transform((s) => ({
+    number: s.number,
+    url: s.url,
+    title: s.title,
+    /** The page's host, without "www.". */
+    site: s.site,
+    publishedOn: s.published_on,
+    cited: s.cited,
+  }));
+export type WebSource = z.infer<typeof webSourceSchema>;
+
+/**
  * What a message is (ADR 0017). From the person: a typed `question`, or a
  * `step_result` saying whether a step worked. From Copilot: an `answer`
  * (worded from its evidence), a `clarify`ing question, a troubleshooting
@@ -115,6 +149,8 @@ const messageSchema = z
     sources: z.array(sourceSchema),
     step: stepSchema.nullable(),
     ticket: ticketLinkSchema.nullable(),
+    web: webStatusSchema.nullable(),
+    web_sources: z.array(webSourceSchema),
   })
   .transform((m) => ({
     id: m.id,
@@ -128,6 +164,9 @@ const messageSchema = z
     sources: m.sources,
     step: m.step,
     ticket: m.ticket,
+    web: m.web,
+    /** Public web pages an answer came from, when `web` is `used`. Not company policy. */
+    webSources: m.web_sources,
   }));
 export type Message = z.infer<typeof messageSchema>;
 
@@ -214,6 +253,7 @@ export const handoverDraftSchema = z
     steps: z.array(z.object({ text: z.string(), result: z.enum(["fixed", "not_fixed"]).nullable() })),
     next_step: z.string(),
     sources: z.array(z.object({ document_id: z.uuid(), title: z.string(), heading: z.string().nullable() })),
+    web_pages: z.array(z.object({ title: z.string(), url: webUrl })),
   })
   .transform((d) => ({
     id: d.id,
@@ -231,6 +271,8 @@ export const handoverDraftSchema = z
     steps: d.steps,
     nextStep: d.next_step,
     sources: d.sources.map((s) => ({ documentId: s.document_id, title: s.title, heading: s.heading })),
+    /** Public web pages Copilot's latest answer came from; listed in the note IT receives. */
+    webPages: d.web_pages,
   }));
 export type HandoverDraft = z.infer<typeof handoverDraftSchema>;
 

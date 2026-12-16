@@ -29,6 +29,8 @@ const raw = {
       sources: [],
       step: null,
       ticket: null,
+      web: null,
+      web_sources: [] as unknown[],
     },
     {
       id: "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
@@ -54,6 +56,8 @@ const raw = {
       ],
       step: null,
       ticket: null,
+      web: null as string | null,
+      web_sources: [] as unknown[],
     },
   ],
 };
@@ -75,6 +79,51 @@ describe("conversationSchema", () => {
   it("rejects an evidence state it does not know, rather than showing it as an answer", () => {
     const changed = structuredClone(raw);
     changed.messages[1]!.evidence = "guessed";
+    expect(conversationSchema.safeParse(changed).success).toBe(false);
+  });
+});
+
+describe("answers from the public web", () => {
+  const page = {
+    number: 1,
+    url: "https://docs.example.org/http/502",
+    title: "502 Bad Gateway",
+    site: "docs.example.org",
+    published_on: "2026-03-11",
+    cited: true,
+  };
+
+  it("reads how the search went and the pages an answer came from", () => {
+    const changed = structuredClone(raw);
+    Object.assign(changed.messages[1]!, { web: "used", sources: [], web_sources: [page] });
+
+    const message = conversationSchema.parse(changed).messages[1];
+
+    expect(message?.web).toBe("used");
+    expect(message?.webSources).toEqual([
+      {
+        number: 1,
+        url: "https://docs.example.org/http/502",
+        title: "502 Bad Gateway",
+        site: "docs.example.org",
+        publishedOn: "2026-03-11",
+        cited: true,
+      },
+    ]);
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,hi", "ftp://docs.example.org/x"])(
+    "never accepts %s as a link",
+    (url) => {
+      const changed = structuredClone(raw);
+      Object.assign(changed.messages[1]!, { web: "used", web_sources: [{ ...page, url }] });
+      expect(conversationSchema.safeParse(changed).success).toBe(false);
+    },
+  );
+
+  it("rejects a search status it does not know", () => {
+    const changed = structuredClone(raw);
+    changed.messages[1]!.web = "maybe";
     expect(conversationSchema.safeParse(changed).success).toBe(false);
   });
 });
@@ -155,6 +204,7 @@ describe("handing over", () => {
     steps: [{ text: "Reseat the cable", result: null }],
     next_step: "Check the reader.",
     sources: [{ document_id: DOC, title: "POS terminal guide", heading: null }],
+    web_pages: [{ title: "502 Bad Gateway", url: "https://docs.example.org/http/502" }],
   };
 
   it("reads a draft into camelCase", () => {
@@ -162,7 +212,13 @@ describe("handing over", () => {
       affectedService: null,
       nextStep: "Check the reader.",
       sources: [{ documentId: DOC, title: "POS terminal guide", heading: null }],
+      webPages: [{ title: "502 Bad Gateway", url: "https://docs.example.org/http/502" }],
     });
+  });
+
+  it("never accepts a web page that is not an http or https link", () => {
+    const pages = [{ title: "x", url: "javascript:alert(1)" }];
+    expect(handoverDraftSchema.safeParse({ ...draft, web_pages: pages }).success).toBe(false);
   });
 
   it("rejects an impact it does not know", () => {

@@ -3,7 +3,11 @@
 Records are append-only; a database trigger rejects UPDATE and DELETE on the
 table (see the migration that creates it). Write an event in the same
 transaction as the change it describes, so neither exists without the other.
-`details` holds identifiers and names, never secrets, tokens or message text.
+`details` holds identifiers and names, never secrets, tokens or message text,
+with one exception the overview requires (§18.4, "outbound audit trail"): a
+public web search records the exact query sent, which has passed the
+sensitivity check and is only the employee's own words. A search withheld
+as sensitive records why, never the text.
 """
 
 import uuid
@@ -34,6 +38,9 @@ class AuditAction:
     # the employee's confirmation.
     TICKET_RAISED_FROM_CONVERSATION = "agent.ticket.raised"
     TICKET_UPDATED_FROM_CONVERSATION = "agent.ticket.updated"
+    # A query sent to the public web search provider, or withheld (docs/adr/0021).
+    WEB_SEARCH = "agent.web_search.sent"
+    WEB_SEARCH_WITHHELD = "agent.web_search.withheld"
     # Organisation data, changed by an IT administrator (docs/adr/0020).
     TEAM_CREATED = "admin.team.created"
     TEAM_UPDATED = "admin.team.updated"

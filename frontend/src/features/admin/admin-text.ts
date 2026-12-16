@@ -37,6 +37,18 @@ function changeList(details: Record<string, unknown>): string {
 }
 
 /** One plain sentence for an audit entry. Unknown actions fall back to their name. */
+/** Why a public web search was withheld, as the audit log records it; never the text itself. */
+export const WITHHELD_REASON: Record<string, string> = {
+  email_address: "an e-mail address",
+  network_address: "a network address",
+  internal_host: "an internal host name",
+  secret: "something that looks like a secret",
+  long_number: "a long number",
+  ticket_reference: "a ticket reference",
+  person_name: "a person’s name",
+  blocked_term: "a word the organization keeps inside",
+};
+
 export function auditSummary(entry: AuditEntry): string {
   const { details } = entry;
   const name = text(details, "name");
@@ -68,6 +80,17 @@ export function auditSummary(entry: AuditEntry): string {
       return "Copilot raised a ticket on the employee’s confirmation";
     case "agent.ticket.updated":
       return "Copilot added to a ticket on the employee’s confirmation";
+    case "agent.web_search.sent": {
+      // The exact text that left, so a reviewer can check nothing internal did (ADR 0021).
+      const query = text(details, "query");
+      const provider = text(details, "provider");
+      return `Searched the public web${provider ? ` (${provider})` : ""} for ${quoted(query)}`;
+    }
+    case "agent.web_search.withheld": {
+      const reason = text(details, "reason");
+      if (reason === "nothing_left_to_search") return "Did not search the public web: too little of the question to search";
+      return `Did not search the public web: the question held ${WITHHELD_REASON[reason ?? ""] ?? "internal details"}`;
+    }
     case "admin.team.created":
       return `Added team ${quoted(name)}`;
     case "admin.team.updated":

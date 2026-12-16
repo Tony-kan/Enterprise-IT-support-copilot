@@ -11,6 +11,7 @@ from app.core.embeddings import create_embedder
 from app.core.errors import register_exception_handlers
 from app.core.llm import create_chat_model
 from app.core.storage import create_object_store
+from app.core.web_search import create_web_search
 from app.db.session import create_engine, create_session_factory
 from app.modules.identity.tokens import RemoteSigningKeys, TokenVerifier
 from app.modules.ingestion.queue import create_queue
@@ -20,6 +21,7 @@ from app.modules.ingestion.queue import create_queue
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
     await app.state.http_client.aclose()
+    await app.state.web_http_client.aclose()
     await app.state.engine.dispose()
 
 
@@ -56,6 +58,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Writes answers in chat. None when LLM_CHAT_MODEL is unset: chat then
     # offers the documents it found, without an answer.
     app.state.chat_model = create_chat_model(settings)
+    # Public web search (ADR 0021). None unless TAVILY_ENABLED: chat then
+    # answers from the organization's documents only. Its own client, so
+    # its timeouts never hold up token validation.
+    app.state.web_http_client = httpx2.AsyncClient(follow_redirects=False)
+    app.state.web_search = create_web_search(settings, app.state.web_http_client)
     app.state.token_verifier = TokenVerifier(
         settings,
         RemoteSigningKeys(

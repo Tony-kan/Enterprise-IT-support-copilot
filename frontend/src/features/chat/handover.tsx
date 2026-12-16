@@ -285,6 +285,18 @@ function WhatItSees({ draft }: { draft: HandoverDraft }) {
           </ul>
         </div>
       )}
+      {draft.webPages.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h3 className="font-semibold text-ink">Public web pages Copilot answered from</h3>
+          <ul className="flex flex-col gap-0.5 text-ink-2">
+            {draft.webPages.map((page) => (
+              <li key={page.url} className="break-words">
+                {page.title} · {new URL(page.url).hostname.replace(/^www\./, "")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p>
         <span className="font-semibold text-ink">Suggested next step: </span>
         {draft.nextStep}

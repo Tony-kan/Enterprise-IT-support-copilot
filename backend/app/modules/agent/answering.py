@@ -46,12 +46,13 @@ steps as numbered lines ("1.", "2."). No Markdown headings, bold or tables.
 HISTORY_EXCHANGES = 3
 
 _CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
-# Tags that quote untrusted text: <source> here, <ticket> in investigations.
-_TAG = re.compile(r"</?\s*(?:source|ticket)", re.IGNORECASE)
+# Tags that quote untrusted text: <source> here, <ticket> in investigations,
+# <web> for public web results (web.py).
+_TAG = re.compile(r"</?\s*(?:source|ticket|web)", re.IGNORECASE)
 
 
 def quoted(text: str) -> str:
-    """Text that cannot open or close a <source> or <ticket> tag."""
+    """Text that cannot open or close a <source>, <ticket> or <web> tag."""
     return _TAG.sub(lambda match: match.group(0).replace("<", "&lt;"), text)
 
 

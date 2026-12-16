@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.core.errors import Problem
 from app.core.llm import ChatModel
+from app.core.web_search import WebSearch
 from app.db.session import SessionDep
 from app.modules.agent import investigating, service
 from app.modules.agent.schemas import (
@@ -21,6 +22,7 @@ from app.modules.agent.schemas import (
     StepReport,
     VerdictIn,
 )
+from app.modules.agent.workflow import WebAccess
 from app.modules.identity.dependencies import require_any_role
 from app.modules.identity.principal import Role
 from app.modules.identity.service import CurrentUser
@@ -70,6 +72,22 @@ def chat_model(request: Request) -> ChatModel | None:
 ChatDep = Annotated[ChatModel | None, Depends(chat_model)]
 
 
+def web_access(request: Request) -> WebAccess | None:
+    """Public web search and its policy, or None when it is off (ADR 0021)."""
+    search: WebSearch | None = getattr(request.app.state, "web_search", None)
+    if search is None:
+        return None
+    settings = request.app.state.settings
+    return WebAccess(
+        search=search,
+        blocked_terms=tuple(settings.web_search_blocked_term_list),
+        max_age_days=settings.web_search_max_age_days,
+    )
+
+
+WebDep = Annotated[WebAccess | None, Depends(web_access)]
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -101,11 +119,14 @@ async def start_conversation(
     session: SessionDep,
     embedder: EmbedderDep,
     chat: ChatDep,
+    web: WebDep,
     response: Response,
 ) -> ConversationDetail:
-    """Ask a first question. The reply is grounded in documents the caller may read."""
+    """Ask a first question. The reply is grounded in documents the caller may read,
+    or for a general or current technical question, public web pages when web
+    search is on."""
     conversation_id = await service.start_conversation(
-        session, user, body.question.strip(), embedder=embedder, chat=chat, now=_now()
+        session, user, body.question.strip(), embedder=embedder, chat=chat, web=web, now=_now()
     )
     response.headers["Location"] = f"{router.prefix}/conversations/{conversation_id}"
     return await _detail(session, user, conversation_id)
@@ -126,6 +147,7 @@ async def ask(
     session: SessionDep,
     embedder: EmbedderDep,
     chat: ChatDep,
+    web: WebDep,
 ) -> ConversationDetail:
     """Ask a follow-up question in one of the caller's conversations."""
     await service.ask(
@@ -135,6 +157,7 @@ async def ask(
         body.question.strip(),
         embedder=embedder,
         chat=chat,
+        web=web,
         now=_now(),
     )
     return await _detail(session, user, conversation_id)

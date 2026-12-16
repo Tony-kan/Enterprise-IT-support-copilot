@@ -99,8 +99,27 @@ counts tickets, Copilot's replies by evidence state, guided fixes, cited
 documents, processing failures, overdue reviews, knowledge gaps (the
 question only, never who asked), AI use per feature with cost when prices
 are configured, technicians' verdicts and recorded retrieval evaluations
-(`pnpm eval:retrieval --record`). Optional web search (step 11) and every
-capability not listed here are *planned*, not built.
+(`pnpm eval:retrieval --record`).
+
+**Implemented:** optional public web search (roadmap step 11, overview §18;
+[ADR 0007](docs/adr/0007-external-web-search-behind-a-provider-interface.md),
+[ADR 0021](docs/adr/0021-public-web-search-from-the-employees-own-words.md)).
+Off unless `TAVILY_ENABLED` and `TAVILY_API_KEY` are set. Understanding
+names a scope (organization, general or current; anything unclear is
+organization). A general question the documents do not answer, or a
+question about what is current, is searched with Tavily, using only words
+the employee typed; a question holding an address, host name, person's
+name, secret-looking value, long number, ticket reference or blocked term
+is not searched at all. Every query is audited, exactly as sent, before it
+leaves. Results are checked (http(s), relevance, freshness), quoted to the
+model as untrusted data, and the reply must cite them. Web answers are
+labelled as public pages, not company procedure; every other reply says
+whether the web could not be checked or was withheld. No live Tavily call
+has been made: no key is configured locally.
+
+Every capability not listed here is *planned*, not built; ADR 0021 lists
+what web search leaves out (mixed answers, conflict detection, a routing
+evaluation).
 
 - `frontend/`: Next.js 16, pnpm. ITSC design system (tokens, fonts, shell)
   and the screens, built one screen per step from
@@ -136,8 +155,10 @@ capability not listed here are *planned*, not built.
   (`workflow.py`), its prompts and checks (`understanding.py`,
   `answering.py`, `troubleshooting.py`, `handover.py`) and storage
   (`service.py`), and technicians' investigations of tickets
-  (`investigation.py`, `investigating.py`); the chat
-  model goes through `app/core/llm.py`. `admin` holds administration
+  (`investigation.py`, `investigating.py`), and public web search
+  (`web.py`: what may be sent and which results are used); the chat
+  model goes through `app/core/llm.py`, the search provider through
+  `app/core/web_search.py`. `admin` holds administration
   (`organisation.py`: people, departments, teams and categories;
   `audit_log.py`), analytics counted from recorded facts (`analytics.py`)
   and recorded evaluation runs (`models.py`). `ingestion` has no routes. See `backend/README.md` for layout and
@@ -311,8 +332,9 @@ LangGraph for the chat workflow, without a checkpointer
 
 Optional external web search (§18) goes through a backend search-provider
 interface with Tavily as the first implementation
-([ADR 0007](docs/adr/0007-external-web-search-behind-a-provider-interface.md)).
-It is built after permission-aware RAG and the agent, not before.
+([ADR 0007](docs/adr/0007-external-web-search-behind-a-provider-interface.md)),
+called over its HTTP API with the httpx the backend already has, not its SDK
+([ADR 0021](docs/adr/0021-public-web-search-from-the-employees-own-words.md)).
 
 Audio interaction (§19) is a possible later capability, not a commitment:
 push-to-talk speech input and optional spoken replies, off by default, going

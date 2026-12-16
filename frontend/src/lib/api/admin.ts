@@ -185,6 +185,15 @@ const systemSchema = z
     model_prices_configured: z.boolean(),
     document_storage: z.boolean(),
     background_processing: z.boolean(),
+    web_search: z.object({
+      provider: z.string().nullable(),
+      depth: z.string(),
+      max_results: z.number().int().nonnegative(),
+      include_domains: z.array(z.string()),
+      exclude_domains: z.array(z.string()),
+      blocked_terms: z.array(z.string()),
+      max_age_days: z.number().int().nonnegative(),
+    }),
   })
   .transform((raw) => ({
     chatModel: raw.chat_model,
@@ -193,6 +202,16 @@ const systemSchema = z
     modelPricesConfigured: raw.model_prices_configured,
     documentStorage: raw.document_storage,
     backgroundProcessing: raw.background_processing,
+    /** Public web search (ADR 0021). `provider` is null when it is off. Its key is never sent. */
+    webSearch: {
+      provider: raw.web_search.provider,
+      depth: raw.web_search.depth,
+      maxResults: raw.web_search.max_results,
+      includeDomains: raw.web_search.include_domains,
+      excludeDomains: raw.web_search.exclude_domains,
+      blockedTerms: raw.web_search.blocked_terms,
+      maxAgeDays: raw.web_search.max_age_days,
+    },
   }));
 export type SystemSettings = z.infer<typeof systemSchema>;
 
@@ -330,6 +349,14 @@ const aiSchema = z
     ),
     cost: z.object({ currency: z.string(), amount: z.string() }).nullable(),
     failures: z.array(z.object({ feature: z.string(), reason: z.string(), count, last_at: timestamp })),
+    web: z.object({
+      provider: z.string().nullable(),
+      searched: count,
+      withheld: count,
+      used: count,
+      no_result: count,
+      unavailable: count,
+    }),
   })
   .transform((raw) => ({
     chatModel: raw.chat_model,
@@ -350,6 +377,15 @@ const aiSchema = z
       count: failure.count,
       lastAt: failure.last_at,
     })),
+    /** Public web search: queries sent (each audited) and withheld, and how replies went. */
+    web: {
+      provider: raw.web.provider,
+      searched: raw.web.searched,
+      withheld: raw.web.withheld,
+      used: raw.web.used,
+      noResult: raw.web.no_result,
+      unavailable: raw.web.unavailable,
+    },
   }));
 
 const evaluationSchema = z

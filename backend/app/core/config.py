@@ -118,6 +118,29 @@ class Settings(BaseSettings):
     # to keyword search.
     embedding_query_timeout_seconds: float = 8.0
 
+    # --- Public web search (PROJECT_OVERVIEW.md §18; ADR 0007, ADR 0021) ---
+    # The organization's switch: off unless TAVILY_ENABLED is true, and then
+    # the key is required. Review Tavily's data-retention terms before
+    # switching it on: every query sent is the employee's own words.
+    tavily_enabled: bool = False
+    tavily_api_key: SecretStr | None = None
+    # basic costs one credit a search, advanced two.
+    tavily_search_depth: Literal["basic", "advanced"] = "basic"
+    tavily_max_results: int = Field(default=5, ge=1, le=10)
+    # Comma-separated domains. Include: only these are searched (for example
+    # vendors' documentation sites); empty means the whole web. Exclude:
+    # never these.
+    tavily_include_domains: str = ""
+    tavily_exclude_domains: str = ""
+    tavily_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # Comma-separated words that never leave in a query, besides what is
+    # detected by rule (addresses, names, secrets): the organization's name,
+    # internal domains, internal system names.
+    web_search_blocked_terms: str = ""
+    # A question about what is latest or current is answered only from
+    # results published within this many days, or undated.
+    web_search_max_age_days: int = Field(default=365, ge=1, le=3650)
+
     @field_validator("database_url")
     @classmethod
     def require_psycopg_driver(cls, value: SecretStr) -> SecretStr:
@@ -148,12 +171,40 @@ class Settings(BaseSettings):
         "embedding_model",
         "embedding_base_url",
         "embedding_api_key",
+        "tavily_api_key",
         mode="before",
     )
     @classmethod
     def blank_is_unset(cls, value: object) -> object:
         # `EMBEDDING_MODEL=` in a .env file switches the feature off, not on.
         return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def web_search_on(self) -> bool:
+        return self.tavily_enabled and self.tavily_api_key is not None
+
+    @staticmethod
+    def _listed(value: str) -> list[str]:
+        return [item.strip() for item in value.split(",") if item.strip()]
+
+    @property
+    def tavily_include_domain_list(self) -> list[str]:
+        return self._listed(self.tavily_include_domains)
+
+    @property
+    def tavily_exclude_domain_list(self) -> list[str]:
+        return self._listed(self.tavily_exclude_domains)
+
+    @property
+    def web_search_blocked_term_list(self) -> list[str]:
+        return self._listed(self.web_search_blocked_terms)
+
+    @model_validator(mode="after")
+    def require_a_key_for_web_search(self) -> Self:
+        # Switched on without a key would read as "no results" on every search.
+        if self.tavily_enabled and self.tavily_api_key is None:
+            raise ValueError("TAVILY_ENABLED is true but TAVILY_API_KEY is not set")
+        return self
 
     @property
     def effective_embedding_base_url(self) -> str | None:

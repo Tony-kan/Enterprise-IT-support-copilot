@@ -14,7 +14,9 @@ from app.modules.agent.service import (
     SourceView,
     StepView,
     TicketLinkView,
+    WebSourceView,
 )
+from app.modules.agent.web import WebStatus
 from app.modules.retrieval.service import Semantic
 from app.modules.tickets.models import Impact, TicketStatus
 
@@ -103,6 +105,31 @@ class TicketLinkOut(BaseModel):
         return cls(ref=link.ref, title=link.title, status=TicketStatus(link.status), team=link.team)
 
 
+class WebSourceOut(BaseModel):
+    """A public web page an answer was written from (ADR 0021). Not company policy."""
+
+    # The [n] the answer cites it by.
+    number: int
+    # Always http or https.
+    url: str
+    title: str
+    # The page's host, without "www.".
+    site: str
+    published_on: date | None
+    cited: bool
+
+    @classmethod
+    def of(cls, source: WebSourceView) -> "WebSourceOut":
+        return cls(
+            number=source.number,
+            url=source.url,
+            title=source.title,
+            site=source.site,
+            published_on=source.published_on,
+            cited=source.cited,
+        )
+
+
 class MessageOut(BaseModel):
     id: uuid.UUID
     speaker: Speaker
@@ -123,6 +150,12 @@ class MessageOut(BaseModel):
     step: StepOut | None
     # For handed_over and ticket_updated.
     ticket: TicketLinkOut | None
+    # Assistant messages only: how a public web search went, when one was
+    # considered (§18.7): used (the answer cites `web_sources`, not
+    # `sources`), no_result, unavailable or withheld (not searched: the
+    # question holds details that stay inside the organization).
+    web: WebStatus | None
+    web_sources: list[WebSourceOut]
 
     @classmethod
     def of(cls, message: MessageView, *, today: date) -> "MessageOut":
@@ -137,6 +170,8 @@ class MessageOut(BaseModel):
             sources=[SourceOut.of(s, today=today) for s in message.sources],
             step=StepOut.of(message.step) if message.step else None,
             ticket=TicketLinkOut.of(message.ticket) if message.ticket else None,
+            web=WebStatus(message.web) if message.web else None,
+            web_sources=[WebSourceOut.of(s) for s in message.web_sources],
         )
 
 
@@ -180,6 +215,11 @@ class HandoverSourceOut(BaseModel):
     heading: str | None
 
 
+class HandoverWebPageOut(BaseModel):
+    title: str
+    url: str
+
+
 class HandoverDraft(BaseModel):
     """Exactly what would be sent to IT. Nothing is sent until it is confirmed."""
 
@@ -202,6 +242,9 @@ class HandoverDraft(BaseModel):
     # The documents Copilot used that the employee may read; each person on
     # the ticket sees only those they may read too.
     sources: list[HandoverSourceOut]
+    # Public web pages Copilot's latest answer came from, listed in the note
+    # IT receives (ADR 0021).
+    web_pages: list[HandoverWebPageOut]
 
     @classmethod
     def of(cls, view: HandoverDraftView) -> "HandoverDraft":
@@ -224,6 +267,7 @@ class HandoverDraft(BaseModel):
                 HandoverSourceOut(document_id=s.document_id, title=s.title, heading=s.heading)
                 for s in view.sources
             ],
+            web_pages=[HandoverWebPageOut(title=t, url=u) for t, u in view.web_pages],
         )
 
 

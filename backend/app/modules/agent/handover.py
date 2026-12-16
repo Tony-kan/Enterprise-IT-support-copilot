@@ -13,9 +13,10 @@ model memory, and the employee sees all of it before it is sent.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.modules.agent.models import Evidence, ProcedureStatus, StepResult
+from app.modules.agent.web import WebStatus
 from app.modules.tickets.models import Impact
 
 TITLE_LENGTH = 80
@@ -57,6 +58,10 @@ class Facts:
     procedure_status: ProcedureStatus | None
     # The evidence state of Copilot's latest answer, if it gave one.
     evidence: Evidence | None
+    # How a public web search went for that answer, if one was considered,
+    # and the pages it was written from, as (title, address).
+    web: WebStatus | None = None
+    web_pages: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -130,6 +135,11 @@ def next_step(facts: Facts) -> str:
         return "A step fixed it at the time. It may have come back, or need a lasting fix."
     if facts.procedure_status in (ProcedureStatus.ACTIVE, ProcedureStatus.STOPPED) and untried:
         return f"They stopped with {untried} of the guide's steps not yet tried."
+    if facts.web == WebStatus.USED:
+        return (
+            "Copilot answered from public web pages, because no approved document covers "
+            "this, and they still asked for IT's help. It may need a knowledge article."
+        )
     if facts.evidence == Evidence.NOT_FOUND:
         return (
             "No approved document Copilot could use covers this, so it offered no steps. "
@@ -141,6 +151,16 @@ def next_step(facts: Facts) -> str:
 
 
 RESULT_TEXT = {StepResult.FIXED: "fixed it", StepResult.NOT_FIXED: "did not fix it"}
+
+# What the public web search came to, so IT does not repeat it (§18.7).
+WEB_TEXT = {
+    WebStatus.NO_RESULT: "Copilot also searched the public web and found nothing to answer from.",
+    WebStatus.UNAVAILABLE: "Copilot could not check the public web at the time.",
+    WebStatus.WITHHELD: (
+        "Copilot did not search the public web: the question holds details that stay "
+        "inside the organization."
+    ),
+}
 
 
 def handover_body(facts: Facts) -> str:
@@ -155,6 +175,12 @@ def handover_body(facts: Facts) -> str:
             if step.result is not None
         ]
         lines += [""]
+    if facts.web == WebStatus.USED and facts.web_pages:
+        lines += ["Public web pages Copilot answered from (not company procedure):"]
+        lines += [f"- {title}: {url}" for title, url in facts.web_pages]
+        lines += [""]
+    elif facts.web in WEB_TEXT:
+        lines += [WEB_TEXT[facts.web], ""]
     lines += [f"Suggested next step: {next_step(facts)}"]
     return "\n".join(lines)
 

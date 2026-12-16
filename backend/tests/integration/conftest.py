@@ -19,7 +19,7 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 # by the audit log's append-only trigger (see its migration).
 TABLES = (
     "investigation_sources, investigation_steps, investigations,"
-    " handovers, message_sources, conversation_messages, procedure_steps, procedures,"
+    " handovers, message_sources, web_sources, conversation_messages, procedure_steps, procedures,"
     " conversations,"
     " document_chunks, document_versions, document_roles, document_departments, documents,"
     " knowledge_categories,"
