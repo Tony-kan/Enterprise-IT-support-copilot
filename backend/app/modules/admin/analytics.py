@@ -683,7 +683,8 @@ class Evaluation:
     ran_at: datetime
     model: str
     questions: int
-    k: int
+    # The cut-off of the @k metrics; None for answer evaluations.
+    k: int | None
     metrics: dict[str, Any]
 
 
@@ -695,6 +696,20 @@ class Quality:
     needs_correction: int
     # The latest recorded retrieval evaluations, whatever the window.
     evaluations: list[Evaluation]
+    # The latest recorded answer evaluations, whatever the window (ADR 0022).
+    answer_evaluations: list[Evaluation]
+
+
+async def _evaluations(session: AsyncSession, kind: str) -> list[Evaluation]:
+    runs = await session.scalars(
+        select(EvaluationRun)
+        .where(EvaluationRun.kind == kind)
+        .order_by(EvaluationRun.ran_at.desc())
+        .limit(EVALUATIONS_SHOWN)
+    )
+    return [
+        Evaluation(run.id, run.ran_at, run.model, run.questions, run.k, run.metrics) for run in runs
+    ]
 
 
 async def quality(session: AsyncSession, window: Window) -> Quality:
@@ -707,17 +722,12 @@ async def quality(session: AsyncSession, window: Window) -> Quality:
             ).where(window.holds(Investigation.created_at))
         )
     ).one()
-    runs = await session.scalars(
-        select(EvaluationRun).order_by(EvaluationRun.ran_at.desc()).limit(EVALUATIONS_SHOWN)
-    )
     return Quality(
         investigations=total,
         accurate=accurate,
         needs_correction=needs_correction,
-        evaluations=[
-            Evaluation(run.id, run.ran_at, run.model, run.questions, run.k, run.metrics)
-            for run in runs
-        ],
+        evaluations=await _evaluations(session, "retrieval"),
+        answer_evaluations=await _evaluations(session, "answers"),
     )
 
 

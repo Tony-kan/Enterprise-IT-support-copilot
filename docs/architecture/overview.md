@@ -22,11 +22,13 @@ implemented, and so are tickets created from a conversation, escalation to
 the right team and handover (item 9), on the employee's confirmation. The
 technician workspace is implemented: investigations cited from permitted
 documents and past resolutions, and escalation between teams. Basic
-administration and analytics (item 10) are implemented, with retrieval
-evaluation results recorded for analytics (part of item 11; generation and
-agent evaluation are not built). Optional external web search (§18) is
-implemented as a second tier behind the documents; mixed answers, conflict
-detection and a routing evaluation are not. Everything below this section is the **target**,
+administration and analytics (item 10) are implemented. Evaluation (part of
+item 11) measures retrieval, and answers, routes and web-search routing
+through the production workflow, judged by rule
+([ADR 0022](../adr/0022-answer-evaluation-judged-by-rule.md)); results are
+recorded for analytics. Observability (tracing) is not built. Optional
+external web search (§18) is implemented as a second tier behind the
+documents; mixed answers and conflict detection are not. Everything below this section is the **target**,
 not the current system.
 
 ## Target architecture (planned)

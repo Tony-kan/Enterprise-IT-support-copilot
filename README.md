@@ -16,7 +16,7 @@ entirely fictional. The product itself is industry-agnostic.
 
 ## Status
 
-**Early build. Roadmap steps 1–11 are implemented**: sign-in and identity,
+**Early build. Roadmap steps 1–12 are implemented**: sign-in and identity,
 tickets, the knowledge library, background processing and hybrid search,
 grounded answers in chat, guided troubleshooting, handover to IT, the
 technician workspace, administration and analytics, and optional public web

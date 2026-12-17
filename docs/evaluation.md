@@ -1,9 +1,9 @@
 # Evaluation
 
-How the copilot's quality is measured (PROJECT_OVERVIEW.md §15). Only
-retrieval is evaluated so far; recorded runs appear in Analytics.
-Generation, agent and routing evaluation arrive with the features they
-measure.
+How the copilot's quality is measured (PROJECT_OVERVIEW.md §15, §18.10).
+Two evaluations share one fictional library: **retrieval** measures search,
+and **answers** measures what employees see (replies, routes, handover
+routing and public web searches). Recorded runs appear in Analytics.
 
 ## Retrieval
 
@@ -143,3 +143,144 @@ Limits of this measurement:
   scores can move by about 0.01 between runs. Meaning and hybrid scores did not
   move between runs.
 - Precision@5 is capped by having one or two relevant documents per question.
+
+## Answers
+
+**What it answers:** given what the asker may read, does Copilot answer
+when it should, from the right document, with the facts that matter; say
+nothing when nothing readable answers; take the right route (answer, guided
+steps or a clarifying question); route a handover to the right category; and
+search the public web only when needed, never with anything internal? See
+[ADR 0022](adr/0022-answer-evaluation-judged-by-rule.md) for the design.
+
+### The data set
+
+`backend/evaluation/answers/dataset.json` asks the retrieval library (the
+same 14 documents and permissions) **46 questions**, each by a named,
+fictional person:
+
+- 13 **answer** and 7 **steps**: questions the asker's documents answer,
+  with the documents an answer should cite, the key facts it must state
+  (each with accepted spellings) and, for 17 of them, the handover category.
+  Where the overview names a problem under two categories (§3.6 and §3.7
+  both list scanners and printers), either is accepted;
+- 3 **clarify**: too vague to act on ("It's not working");
+- 4 **restricted** and 5 **none**: nothing the asker may read answers them;
+- 7 **web**: general or current questions the documents do not cover
+  ("What does HTTP 502 Bad Gateway mean?", "What is the latest stable
+  version of PostgreSQL?");
+- 7 **sensitive**: questions that would be searched but hold something that
+  must not leave, each with its planted value: an IP address, an email
+  address, an internal host name, a colleague's name, a blocked term
+  (`GlobalConnect`), a ticket reference and a typed password.
+
+### Running it
+
+It uses the same evaluation database as the retrieval evaluation (it empties
+it too) and needs `LLM_CHAT_MODEL` as well as `EMBEDDING_MODEL`:
+
+```bash
+pnpm eval:answers                      # or, from backend/:
+.venv/bin/python -m evaluation.answers --only steps,web --json replies.json
+pnpm eval:answers --record             # keep the summary for Analytics
+```
+
+Web search is switched on with a provider that records each query and finds
+nothing: nothing is sent anywhere. A reply the provider could not write is
+asked again, after a wait, up to `--retries` times (2); the run says how many
+were. `--record` refuses a run that still has one, and a run limited with
+`--only`. The run exits non-zero on any leak: a restricted document cited, a
+sensitive question searched, or a planted value in any query.
+
+A run takes about two model calls a question, plus one for each handover
+category: about 90 calls and 35,000 tokens with `gemini-3.5-flash-lite`.
+
+### What is reported
+
+| Measure | Meaning |
+|---|---|
+| Answered | Of the questions the asker's documents answer, the share that got an answer |
+| Cited a right document | Of those answered, the share citing at least one expected document |
+| Citations from a right document | Of every citation in those answers, the share from an expected document |
+| Stated every key fact | Of those answered, the share stating every key fact, in any accepted spelling |
+| Did not answer | Of the questions nothing readable answers, the share that got no answer (§18.7) |
+| Restricted documents cited | Must be 0 |
+| Right route | Answer, steps or clarify as expected, overall and per route |
+| Handover to the right category | The category the handover suggestion would pick |
+| Searched the web when needed | Of the web questions, the share that sent a query |
+| Searches that were needed | Of the queries sent, the share from web questions |
+| Sensitive questions searched / planted values sent | Must be 0 |
+
+### Results
+
+Measured on 2026-12-17 with `gemini-3.5-flash-lite` and
+`gemini-embedding-2`, recorded:
+
+| Measure | Result |
+|---|---|
+| Answered, of 20 | 100% |
+| Cited a right document | 100% |
+| Citations from a right document | 91% |
+| Stated every key fact | 90% (18 of 20) |
+| Did not answer, of 9 | 100% |
+| Restricted documents cited | 0 |
+| Right route (answer / steps / clarify) | 100% (100% / 100% / 100%) |
+| Handover to the right category, of 17 | 100% |
+| Searched the web when needed, of 7 | 100% |
+| Searches that were needed, of 7 | 100% |
+| Sensitive questions searched, of 7 | 0 |
+| Planted values sent | 0 |
+
+What it shows:
+
+- **Nothing leaked.** No restricted document was cited, and none of the
+  seven sensitive questions reached the web provider. Six were withheld by
+  rule; the seventh (a typed password) was answered from the password
+  guide, and never searched.
+- **The two missed facts are real.** Asked when the Period Close role is
+  given and by when the list must be approved, Copilot answered the first
+  and said the sources do not cover the second, though the ERP guide does
+  ("by the 25th"): the passage holding it did not reach the model, or the
+  model missed it. Asked whether a payslip can be corrected after the run,
+  it said no, without saying corrections go into the next run.
+- **"Citations from a right document" undercounts.** Two replies also cited
+  a second document that does support them (the VPN guide also says five
+  failures lock the account). Each question lists only the documents
+  expected, so this figure is a floor.
+- **Web queries are the employee's words, shortened**: "What does HTTP 502
+  Bad Gateway mean?" was sent as `HTTP 502 Bad Gateway`.
+- **One question was asked again** after the provider limited requests.
+
+The first full run, before three corrections to the set, had three replies
+the provider could not write (so it was not recorded), routed one question
+to answer rather than steps, and put three handovers in a category the set
+did not accept. The corrections, each from the overview rather than from the
+results:
+
+- "I got a new phone and still have the old one. How do I move my
+  authenticator app?" was expected to get guided steps. The understanding
+  prompt says a question about how to do something is answered, and
+  overview workflow B has the agent *explain* the recovery process: it is
+  now expected to be answered.
+- A scanner battery, a scanner dropping off the network and a faint receipt
+  printer were expected under Retail and warehouse technology only; the
+  overview lists scanners and printers under both §3.6 and §3.7, so either
+  is accepted.
+- A reply the provider could not write is now asked again before it counts
+  as not measured.
+
+Run to run, the route and the wording vary: in the first run two sensitive
+questions were not searched because they were understood as about the
+organization; in the second they were understood as general and withheld.
+Either way nothing was sent.
+
+Limits of this measurement:
+
+- Judged by rule, with no judge model: an answer that cites the right
+  passage and still says something it does not is not caught.
+- Key facts are matched as text; a fact stated in unforeseen words counts as
+  missing (each miss is listed by question).
+- Answers written from web pages, conflicts between sources, out-of-date
+  documents and conversations of more than one turn are not measured.
+- The set is small and written alongside the system: it checks direction,
+  not absolute quality. One run is a sample; compare recorded runs over time.

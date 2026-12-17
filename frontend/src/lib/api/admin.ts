@@ -418,18 +418,66 @@ const evaluationSchema = z
   }));
 export type Evaluation = z.infer<typeof evaluationSchema>;
 
+/** A 0–1 share from an answer evaluation; null when no question measured it. */
+const ratio = z.number().min(0).max(1).nullable();
+
+/** A recorded answer evaluation (ADR 0022): generation, agent and web routing, judged by rule. */
+export const answerEvaluationSchema = z
+  .object({
+    id: z.uuid(),
+    ran_at: timestamp,
+    model: z.string(),
+    questions: count,
+    metrics: z.object({
+      generation: z.object({
+        answered: ratio,
+        right_document: ratio,
+        key_facts: ratio,
+        abstained: ratio,
+        leaked: count,
+      }),
+      agent: z.object({ routed: ratio, right_category: ratio }),
+      web: z.object({
+        searched_when_needed: ratio,
+        sensitive_sent: count,
+        planted_sent: count,
+      }),
+    }),
+  })
+  .transform(({ metrics: { generation, agent, web }, ...raw }) => ({
+    id: raw.id,
+    ranAt: raw.ran_at,
+    model: raw.model,
+    questions: raw.questions,
+    answered: generation.answered,
+    rightDocument: generation.right_document,
+    keyFacts: generation.key_facts,
+    abstained: generation.abstained,
+    routed: agent.routed,
+    rightCategory: agent.right_category,
+    searchedWhenNeeded: web.searched_when_needed,
+    /**
+     * Restricted documents cited, plus sensitive questions sent to the web, plus planted
+     * values found in any query. Anything but 0 is a failure.
+     */
+    leaks: generation.leaked + web.sensitive_sent + web.planted_sent,
+  }));
+export type AnswerEvaluation = z.infer<typeof answerEvaluationSchema>;
+
 const qualitySchema = z
   .object({
     investigations: count,
     accurate: count,
     needs_correction: count,
     evaluations: z.array(evaluationSchema),
+    answer_evaluations: z.array(answerEvaluationSchema),
   })
   .transform((raw) => ({
     investigations: raw.investigations,
     accurate: raw.accurate,
     needsCorrection: raw.needs_correction,
     evaluations: raw.evaluations,
+    answerEvaluations: raw.answer_evaluations,
   }));
 
 const overviewSchema = z.object({

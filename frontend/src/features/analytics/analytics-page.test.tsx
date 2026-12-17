@@ -81,6 +81,22 @@ function overview(changes: Partial<AnalyticsOverview> = {}): AnalyticsOverview {
           leaked: 0,
         },
       ],
+      answerEvaluations: [
+        {
+          id: "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c",
+          ranAt: "2026-12-16T09:00:00+00:00",
+          model: "chat-x",
+          questions: 46,
+          answered: 0.95,
+          rightDocument: 1,
+          keyFacts: 0.875,
+          abstained: 1,
+          routed: 0.9,
+          rightCategory: null,
+          searchedWhenNeeded: 0.714,
+          leaks: 0,
+        },
+      ],
     },
     ...changes,
   };
@@ -209,6 +225,29 @@ describe("AnalyticsPage", () => {
     getAnalytics.mockResolvedValue(overview({ quality: { ...overview().quality, evaluations: leaking } }));
     renderAnalytics();
     expect(await screen.findByText(/Latest run showed 2 restricted results/)).toBeTruthy();
+  });
+
+  it("reports the latest answer evaluation, and warns when it leaked", async () => {
+    renderAnalytics();
+    const table = await screen.findByRole("table", { name: "Recorded answer evaluations, newest first" });
+    const cells = within(table)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+    expect(cells).toEqual(["chat-x", "46", "95%", "100%", "88%", "100%", "90%", "—", "71%", "0"]);
+    expect(screen.getByText(/cited no restricted document and sent nothing sensitive/)).toBeTruthy();
+    cleanup();
+
+    const leaking = overview().quality.answerEvaluations.map((run) => ({ ...run, leaks: 3 }));
+    getAnalytics.mockResolvedValue(overview({ quality: { ...overview().quality, answerEvaluations: leaking } }));
+    renderAnalytics();
+    expect(await screen.findByText("Latest run showed 3 leaks: Copilot must not ship")).toBeTruthy();
+  });
+
+  it("says how to record an answer evaluation when none is recorded", async () => {
+    getAnalytics.mockResolvedValue(overview({ quality: { ...overview().quality, answerEvaluations: [] } }));
+    renderAnalytics();
+    expect(await screen.findByText(/No answer evaluation is recorded yet/)).toBeTruthy();
+    expect(screen.getByText("pnpm eval:answers --record")).toBeTruthy();
   });
 
   it("says how to record an evaluation when none is recorded", async () => {

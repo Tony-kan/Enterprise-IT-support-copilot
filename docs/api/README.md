@@ -360,7 +360,7 @@ documents, tickets, verdict}`.
   | `copilot` | `conversations` (`{current, previous}`), `questions`, `replies` by evidence state (one per question: a guided fix counts once, not once per step), `clarified` (questions answered with a clarifying question), `guided` and `guided_previous` by procedure status, and `handovers_sent` |
   | `knowledge` | `most_cited` documents; `processed` (`ready`, `failed`) and `waiting`; the latest `failures`; `overdue_reviews` and `overdue`; and `gaps` with `recent_gaps` (`{question, asked_at}`, never who asked) |
   | `ai` | `chat_model`, `embedding_model`, and `features` (`chat`, `handover`, `investigation`), each with `requests`, `failures`, `input_tokens`, `output_tokens` and `median_latency_ms`. `cost` is `{currency, amount}`, the amount a decimal string, or null unless `LLM_INPUT_PRICE_PER_MILLION` and `LLM_OUTPUT_PRICE_PER_MILLION` are set. `failures` is reasons with a count and the last time, including `web_search` failures. `web` is `{provider, searched, withheld, used, no_result, unavailable}`: queries sent and withheld, and replies by how the web search went |
-  | `quality` | `investigations`, `accurate`, `needs_correction`, and the latest recorded `evaluations` (`{ran_at, model, questions, k, metrics}`) |
+  | `quality` | `investigations`, `accurate`, `needs_correction`, the latest recorded retrieval `evaluations` (`{ran_at, model, questions, k, metrics}`) and `answer_evaluations` (the same, with `k` null and `metrics` holding `generation`, `agent` and `web`; ADR 0022) |
 
 ## Authentication errors
 

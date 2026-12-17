@@ -30,3 +30,4 @@ Copy [template.md](template.md) and number the file sequentially.
 | [0019](0019-technician-investigations-and-past-resolutions.md) | Technician investigations from permitted documents and past resolutions | Accepted |
 | [0020](0020-administration-and-analytics-from-recorded-facts.md) | Administration, and analytics counted from what the application records | Accepted |
 | [0021](0021-public-web-search-from-the-employees-own-words.md) | Public web search, from the employee's own words, when the documents cannot answer | Accepted |
+| [0022](0022-answer-evaluation-judged-by-rule.md) | Evaluating answers, routes and web searches by rule, through the production workflow | Accepted |

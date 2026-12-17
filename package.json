@@ -12,6 +12,7 @@
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "db:migrate": "cd backend && .venv/bin/alembic upgrade head",
+    "eval:answers": "cd backend && .venv/bin/python -m evaluation.answers",
     "eval:retrieval": "cd backend && .venv/bin/python -m evaluation.retrieval"
   }
 }

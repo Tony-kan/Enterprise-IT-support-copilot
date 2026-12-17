@@ -128,10 +128,10 @@ export const APP_AREAS: AppArea[] = [
     status: "live",
     summary: "How support is going and whether Copilot’s answers can be trusted.",
     planned: [
-      "Generation and agent evaluation (§15): only search is measured so far.",
-      "Measuring when Copilot searches the public web, and when it should not (§18.10).",
+      "Judging whether every sentence of an answer is supported by what it cites (§15, faithfulness).",
+      "Evaluating answers from public web pages, and multi-turn conversations.",
     ],
-    specification: "§7.9, §15, §18.7",
+    specification: "§7.9, §15, §18.7, §18.10",
     roles: ["it_administrator"],
   },
   {

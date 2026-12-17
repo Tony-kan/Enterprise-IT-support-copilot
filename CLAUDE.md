@@ -117,6 +117,17 @@ labelled as public pages, not company procedure; every other reply says
 whether the web could not be checked or was withheld. No live Tavily call
 has been made: no key is configured locally.
 
+**Implemented:** answer evaluation (roadmap step 12, overview §15, §18.10;
+[ADR 0022](docs/adr/0022-answer-evaluation-judged-by-rule.md)).
+`pnpm eval:answers` asks 46 fictional questions through the production chat
+workflow, with the configured models, over the retrieval evaluation's corpus,
+and judges each reply by rule, with no judge model: answered, right document
+cited, key facts stated, declined when nothing readable answers, the route
+taken (answer, steps, clarify), the handover category, and when the web
+would be searched. The web provider only records queries, so nothing is
+sent. A restricted citation or anything sensitive in a query fails the run.
+`--record` shows the summary in Analytics.
+
 Every capability not listed here is *planned*, not built; ADR 0021 lists
 what web search leaves out (mixed answers, conflict detection, a routing
 evaluation).
@@ -162,7 +173,7 @@ evaluation).
   (`organisation.py`: people, departments, teams and categories;
   `audit_log.py`), analytics counted from recorded facts (`analytics.py`)
   and recorded evaluation runs (`models.py`). `ingestion` has no routes. See `backend/README.md` for layout and
-  commands, and `backend/evaluation/` for the retrieval evaluation.
+  commands, and `backend/evaluation/` for the retrieval and answer evaluations.
 - `docker-compose.yml` + `infrastructure/`: PostgreSQL 18 with pgvector,
   Redis 8 (frontend sessions, Celery broker), Keycloak 26 (local identity provider, realm
   with fictional CRDG users, login theme in the app's design) and SeaweedFS

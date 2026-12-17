@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createApiClient } from "./client";
-import { getAnalytics, listAudit, listPeople, updateCategory } from "./admin";
+import { answerEvaluationSchema, getAnalytics, listAudit, listPeople, updateCategory } from "./admin";
 
 const TEAM = "7c1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601";
 const CATEGORY = "8d1a2b3c-4d5e-4f60-8a71-b2c3d4e5f601";
@@ -50,6 +50,27 @@ describe("admin API", () => {
     const { api } = client({ days: 7, support: {} });
 
     await expect(getAnalytics(api, 7)).rejects.toMatchObject({ kind: "invalid_response" });
+  });
+
+  it("counts every kind of leak in a recorded answer evaluation together", () => {
+    const run = {
+      id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+      ran_at: "2026-12-16T09:00:00+00:00",
+      model: "chat-x",
+      questions: 46,
+      k: null,
+      metrics: {
+        questions: 46,
+        generation: { answered: 0.95, right_document: 1, key_facts: 0.9, abstained: 1, leaked: 1 },
+        agent: { routed: 0.88, right_category: null },
+        web: { searched_when_needed: 0.71, sensitive_sent: 2, planted_sent: 3 },
+      },
+    };
+
+    const parsed = answerEvaluationSchema.parse(run);
+
+    expect(parsed).toMatchObject({ answered: 0.95, rightCategory: null, searchedWhenNeeded: 0.71, leaks: 6 });
+    expect(() => answerEvaluationSchema.parse({ ...run, metrics: { ...run.metrics, web: {} } })).toThrow();
   });
 
   it("keeps a team retired at a time as the time, and a category's team", async () => {

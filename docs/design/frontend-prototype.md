@@ -603,10 +603,14 @@ recorded, for IT administrators only.
   search** says it is off, or counts queries sent, answers from public
   pages, searches with nothing reliable, searches that could not be done
   (warn colour) and questions not sent because they held internal details.
-- **Answer quality**: technicians' ratings of investigations, and recorded
-  search evaluations (Recall@k, MRR, NDCG, restricted results shown). A run
-  that showed a restricted document is flagged. With none recorded, it says
-  how to record one.
+- **Answer quality**: technicians' ratings of investigations, recorded
+  search evaluations (Recall@k, MRR, NDCG, restricted results shown) and,
+  since step 12, recorded answer evaluations
+  ([ADR 0022](../adr/0022-answer-evaluation-judged-by-rule.md)): answered,
+  right document, key facts, declined, right route, right category, web
+  searched when needed, and leaks. A run that showed a restricted document,
+  or sent anything sensitive to the web, is flagged. With none recorded,
+  each says how to record one.
 
 ### 5.7 Administration (`/admin`)
 

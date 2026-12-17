@@ -525,6 +525,13 @@ def test_analytics_names_model_failures_and_shows_recorded_evaluations(
                 ' \'{"recall": 0.9, "mrr": 0.8, "leaked": 0}\')'
             )
         )
+        connection.execute(
+            text(
+                "INSERT INTO evaluation_runs (id, kind, ran_at, model, questions, k, metrics)"
+                " VALUES (gen_random_uuid(), 'answers', now(), 'chat-x', 46, NULL,"
+                ' \'{"questions": 46, "generation": {"answered": 0.95}}\')'
+            )
+        )
 
     figures = ok(thoko.get(f"{ADMIN}/analytics"))
 
@@ -541,6 +548,10 @@ def test_analytics_names_model_failures_and_shows_recorded_evaluations(
     evaluations = figures["quality"]["evaluations"]
     assert [(e["model"], e["questions"], e["metrics"]["mrr"]) for e in evaluations] == [
         ("embed-x", 35, 0.8)
+    ]
+    answers = figures["quality"]["answer_evaluations"]
+    assert [(e["model"], e["k"], e["metrics"]["generation"]) for e in answers] == [
+        ("chat-x", None, {"answered": 0.95})
     ]
 
 

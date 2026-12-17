@@ -37,7 +37,11 @@ application records. Optional public web search (roadmap step 11,
 [ADR 0021](../docs/adr/0021-public-web-search-from-the-employees-own-words.md))
 lets chat answer a general or current question the documents do not cover
 from Tavily results; it is off unless `TAVILY_ENABLED` and `TAVILY_API_KEY`
-are set. `ingestion` has its router mounted but no routes.
+are set. The answer evaluation (roadmap step 12,
+[ADR 0022](../docs/adr/0022-answer-evaluation-judged-by-rule.md)) asks
+fictional questions through the chat workflow and scores the replies by
+rule (`python -m evaluation.answers`). `ingestion` has its router mounted
+but no routes.
 
 ## Stack
 
@@ -98,6 +102,7 @@ Run from `backend/` with the virtual environment active.
 | `python -m app.seed seed/crdg.json`      | Load support teams and ticket categories (idempotent) |
 | `python -m app.embed_missing`            | Queue documents and resolved tickets not yet embedded with the configured model |
 | `python -m evaluation.retrieval`         | Retrieval evaluation; needs `EVAL_DATABASE_URL` (docs/evaluation.md) |
+| `python -m evaluation.answers`           | Answer evaluation through the chat workflow; needs the chat model too (docs/evaluation.md) |
 | `alembic revision --autogenerate -m "…"` | New migration from model changes      |
 
 Interactive API docs are at http://localhost:8000/docs outside production.
@@ -165,10 +170,12 @@ app/
         ├── organisation.py  # people and departments (read only); teams and categories
         ├── audit_log.py     # the audit log, newest first, by cursor
         ├── analytics.py     # every figure counted from recorded rows, per window
-        ├── models.py        # evaluation_runs, written by `evaluation.retrieval --record`
+        ├── models.py        # evaluation_runs, written by the evaluations with `--record`
         └── router.py        # /admin routes
 migrations/            # Alembic environment and versions
-evaluation/retrieval/  # Fictional corpus, questions and the retrieval evaluation
+evaluation/corpus.py   # Loads the fictional corpus for both evaluations
+evaluation/retrieval/  # Fictional corpus, its permissions, and the retrieval evaluation
+evaluation/answers/    # Questions for Copilot's replies and routes, scored by rule (ADR 0022)
 app/embed_missing.py   # Queue documents and resolved tickets for embedding after a model change
 seed/crdg.json         # Organisation data for the fictional CRDG (app/seed.py loads it)
 tests/                 # Unit tests; tests/integration needs a database

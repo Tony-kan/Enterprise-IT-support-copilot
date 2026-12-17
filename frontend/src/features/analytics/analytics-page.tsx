@@ -16,7 +16,7 @@ import { ANALYTICS_WINDOWS, type AnalyticsOverview, type AnalyticsWindow } from 
 import { cn } from "@/lib/utils";
 import { getAnalytics } from "@/services/analytics";
 
-import { countDelta, FEATURE_LABEL, hours, metric, minutes, money, number, share } from "./analytics-text";
+import { countDelta, FEATURE_LABEL, hours, metric, minutes, money, number, percent, share } from "./analytics-text";
 
 const RANGES = ANALYTICS_WINDOWS.map((days) => ({ value: String(days), label: `${days} days` }));
 const SECTION_TITLE = "text-lg font-bold text-ink";
@@ -469,6 +469,98 @@ function Quality({ quality }: { quality: AnalyticsOverview["quality"] }) {
           </p>
         )}
       </div>
+
+      <AnswerEvaluations runs={quality.answerEvaluations} />
     </section>
+  );
+}
+
+const ANSWER_COLUMNS = [
+  "Model",
+  "Questions",
+  "Answered",
+  "Right document",
+  "Key facts",
+  "Declined",
+  "Right route",
+  "Right category",
+  "Web when needed",
+  "Leaks",
+];
+
+/** Recorded answer evaluations (ADR 0022): replies, routes and web searches, judged by rule. */
+function AnswerEvaluations({ runs }: { runs: AnalyticsOverview["quality"]["answerEvaluations"] }) {
+  const latest = runs[0];
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h3 className="text-base font-semibold text-ink">Answer evaluation</h3>
+        {latest &&
+          (latest.leaks === 0 ? (
+            <StatusDot tone="ok" className="text-[15px]">
+              Latest run cited no restricted document and sent nothing sensitive to the web
+            </StatusDot>
+          ) : (
+            <StatusDot tone="warn" className="text-[15px] font-semibold">
+              Latest run showed {latest.leaks} leaks: Copilot must not ship
+            </StatusDot>
+          ))}
+      </div>
+      {latest ? (
+        <>
+          <p className={NOTE}>
+            Answered: questions the documents answer that got an answer. Declined: questions nothing readable
+            answers that got none. Web when needed: general and current questions that would have been searched.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[880px] text-left text-[15px] whitespace-nowrap">
+              <caption className="sr-only">Recorded answer evaluations, newest first</caption>
+              <thead className="text-sm text-muted-foreground">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-semibold">
+                    Run
+                  </th>
+                  {ANSWER_COLUMNS.map((column) => (
+                    <th key={column} scope="col" className="py-2 pl-4 text-right font-semibold">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((run) => (
+                  <tr key={run.id} className="border-t border-line">
+                    <th scope="row" className="py-2 pr-4 font-semibold text-ink">
+                      {eventTime(run.ranAt)}
+                    </th>
+                    {[
+                      run.model,
+                      number(run.questions),
+                      percent(run.answered),
+                      percent(run.rightDocument),
+                      percent(run.keyFacts),
+                      percent(run.abstained),
+                      percent(run.routed),
+                      percent(run.rightCategory),
+                      percent(run.searchedWhenNeeded),
+                      number(run.leaks),
+                    ].map((value, column) => (
+                      <td key={column} className="py-2 pl-4 text-right text-ink tabular-nums">
+                        {value}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <p className={NOTE}>
+          No answer evaluation is recorded yet. Run <code className="font-mono text-sm">pnpm eval:answers --record</code>{" "}
+          to ask the evaluation questions through Copilot and keep the result here.
+        </p>
+      )}
+    </div>
   );
 }

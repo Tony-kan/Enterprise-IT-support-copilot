@@ -46,6 +46,11 @@ export function metric(value: number | null): string {
   return value === null ? "—" : value.toFixed(3);
 }
 
+/** A 0–1 share from an answer evaluation, as a whole percentage. */
+export function percent(value: number | null): string {
+  return value === null ? "—" : `${Math.round(value * 100)}%`;
+}
+
 export const FEATURE_LABEL: Record<string, string> = {
   chat: "Chat",
   handover: "Handover to IT",
